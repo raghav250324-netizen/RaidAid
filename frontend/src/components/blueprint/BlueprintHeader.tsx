@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RulesBadge } from "@/components/war-room/RulesBadge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Run, ScoutMap } from "@/lib/types";
 
@@ -55,6 +56,7 @@ export function BlueprintHeader({ run, scout, onExport, exporting }: Props) {
             </TooltipContent>
           </Tooltip>
         ) : <Badge variant="outline">Risk: Unknown</Badge>}
+        <RulesBadge run={run} />
         {verdict ? <Badge variant="outline" className={verdict.cls}>Critic: {verdict.text}</Badge> : <Badge variant="outline">Critic: not reviewed yet</Badge>}
         <Button variant="secondary" size="sm" onClick={onExport} disabled={!script || exporting}><Download /> {exporting ? "Exporting…" : "Export PNG"}</Button>
       </div>

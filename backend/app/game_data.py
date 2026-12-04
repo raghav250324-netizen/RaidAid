@@ -1,4 +1,4 @@
-﻿"""Static game facts. Never invent values: unknown stays None and is shown as "Unknown"."""
+"""Static game facts. Never invent values: unknown stays None and is shown as "Unknown"."""
 
 import json
 from functools import lru_cache
@@ -57,6 +57,12 @@ def spell_radius(name: str) -> float | None:
     """Radius in tiles at the spell's lowest level (the level is not known from a screenshot), or None if unknown."""
     entry = _definition("spell", name)
     return entry["levels"][0].get("radius") if entry and entry["levels"] else None
+
+
+def building_type(name: str) -> str | None:
+    """The game-data type of a building (Defense, Resource, Army, ...), or None if unknown."""
+    entry = _definition("building", name)
+    return entry.get("type") if entry else None
 
 
 def is_flying(troop_name: str) -> bool | None:

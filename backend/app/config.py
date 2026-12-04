@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     vision_model: str = ""
     text_model: str = ""
     replay: bool = False
+    # Optional price table. Without both prices the UI shows calls and tokens only, never a cost.
+    price_input_per_mtok: float | None = None
+    price_output_per_mtok: float | None = None
+    price_currency: str = "USD"
 
 
 settings = Settings()

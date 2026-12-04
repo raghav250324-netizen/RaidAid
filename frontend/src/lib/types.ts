@@ -135,6 +135,9 @@ export interface Run {
   replayed?: boolean;
   war_note?: string;
   pause_requested?: boolean;
+  rules_check?: RulesCheck;
+  usage?: { live_calls: number; replayed_calls: number; input_tokens: number; output_tokens: number };
+  budget_stop?: { kind: string; message: string } | null;
   war_source?: string | null;
   callouts?: Callout[];
   progression_briefing?: string[];
@@ -434,4 +437,30 @@ export interface Callout {
   kind: string;
   severity: "info" | "warning" | "unknown";
   text: string;
+}
+
+// ---- Rules, rules check, budget stop ----
+export interface PlayerRules {
+  priority_mode: "offense" | "defense" | "balanced";
+  heroes_ready_hours_before_war: number;
+  max_calls_per_run: number;
+  max_tokens_per_run: number;
+  max_calls_per_day: number;
+}
+export interface RulesPayload {
+  rules: PlayerRules;
+  modes: string[];
+  labels: Record<string, string>;
+  limits: Record<string, [number, number]>;
+  price_table_set: boolean;
+}
+export interface RuleResult {
+  rule: string;
+  label: string;
+  status: "passed" | "blocked" | "unknown" | "na";
+  detail: string;
+}
+export interface RulesCheck {
+  status: "passed" | "blocked" | "unknown";
+  rules: RuleResult[];
 }

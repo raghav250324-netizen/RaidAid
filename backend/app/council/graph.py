@@ -1,4 +1,4 @@
-﻿"""The battle-planning council as a LangGraph graph:
+"""The battle-planning council as a LangGraph graph:
 
 strategist -> validate (code) -> critic -> [revise | briefing | ask human] -> end
 
@@ -185,11 +185,15 @@ def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None
     config = {"configurable": {"thread_id": run_id}}
     try:
         graph = get_graph((db.get_run(run_id) or {}).get("kind", "battle"))
-        if fork is not None:
-            graph.update_state(config, fork[0], as_node=fork[1])
-            graph.invoke(None, config=config)
-        else:
-            graph.invoke(Command(resume=resume) if resume is not None else start, config=config)
+        with llm.run_context(run_id):
+            if fork is not None:
+                graph.update_state(config, fork[0], as_node=fork[1])
+                graph.invoke(None, config=config)
+            else:
+                graph.invoke(Command(resume=resume) if resume is not None else start, config=config)
+    except llm.BudgetError as e:  # a budget cap stopped the run: say which one
+        db.update_run(run_id, status="failed", error=str(e), budget_stop={"kind": e.kind, "message": str(e)})
+        emit(run_id, "System", "budget_stop", str(e), {"kind": e.kind})
     except llm.LLMError as e:
         db.update_run(run_id, status="failed", error=str(e))
         emit(run_id, "System", "error", str(e), {})

@@ -14,6 +14,7 @@ import { VillageTab } from "@/components/village/VillageTab";
 import { BattleMapCard } from "@/components/war-room/BattleMapCard";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
 import { DebateFeed } from "@/components/war-room/DebateFeed";
+import { RulesBadge } from "@/components/war-room/RulesBadge";
 import { RiskCard } from "@/components/war-room/RiskCard";
 import { TopBar } from "@/components/war-room/TopBar";
 import { useRun } from "@/hooks/useRun";
@@ -101,8 +102,18 @@ export default function WarRoom() {
     <div className="mx-auto max-w-[1600px] space-y-4 p-4 md:p-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
-        {run?.replayed && <Badge variant="outline">Replay: recorded model responses</Badge>}
+        <div className="flex items-center gap-2">
+          <RulesBadge run={run} />
+          {run?.replayed && <Badge variant="outline">Replay: recorded model responses</Badge>}
+        </div>
       </div>
+      {run?.budget_stop && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm">
+          <AlertCircle className="size-4 shrink-0 text-danger" aria-hidden />
+          <span className="flex-1"><strong>Stopped by a budget cap.</strong> {run.budget_stop.message}</span>
+          <Button nativeButton={false} size="sm" variant="secondary" render={<Link to="/rules" />}>Open Rules</Button>
+        </div>
+      )}
       <TopBar
         run={run}
         usage={usage}

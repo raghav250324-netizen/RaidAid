@@ -147,9 +147,13 @@ def load_rules() -> dict:
         raise VillageError("knowledge/village_rules.json is missing.")
     except ValueError:
         raise VillageError("knowledge/village_rules.json is not valid JSON.")
+    from app import rules as player_rules
+
+    rules["heroes_ready_hours_before_war"] = player_rules.load()["heroes_ready_hours_before_war"]  # the Rules page owns this one
+    rules.setdefault("priority", [])
     problems = []
-    if not isinstance(rules.get("priority"), list) or not rules["priority"] or not all(isinstance(p, str) for p in rules["priority"]):
-        problems.append('"priority" must be a non-empty list of names (heroes, troops, spells, buildings, equipment)')
+    if not isinstance(rules["priority"], list) or not all(isinstance(p, str) for p in rules["priority"]):
+        problems.append('"priority" must be a list of item names (it may be empty: then the Priority rule on the Rules page chooses the order)')
     if not isinstance(rules.get("horizon_days"), int) or not 1 <= rules["horizon_days"] <= 30:
         problems.append('"horizon_days" must be a whole number from 1 to 30')
     if not isinstance(rules.get("heroes_ready_hours_before_war"), (int, float)) or rules["heroes_ready_hours_before_war"] < 0:

@@ -81,9 +81,16 @@ def build_attack_script(run_id: str) -> None:
         db.update_run(run_id, script=script, script_status=status, script_rounds=rounds, script_errors=errors, script_warnings=warnings, script_objections=previous, script_error=None)
         emit(run_id, STRATEGIST, "script", f'Attack script ready: {len(script["waves"])} waves, {len(script["spells"])} spells, {len(script["heroes"])} heroes, {script["duration_s"]} seconds.' + (" Accepted with open issues." if status != "approved" else ""), {"status": status})
     except llm.LLMError as e:
-        db.update_run(run_id, script_status="failed", script_error=str(e))
-        emit(run_id, "System", "error", str(e), {})
+        stop = {"budget_stop": {"kind": e.kind, "message": str(e)}} if isinstance(e, llm.BudgetError) else {}
+        db.update_run(run_id, script_status="failed", script_error=str(e), **stop)
+        emit(run_id, "System", "budget_stop" if stop else "error", str(e), {})
     except Exception:
         logger.exception("attack script for run %s failed", run_id)
         db.update_run(run_id, script_status="failed", script_error="Something went wrong while writing the attack script. Please try again.")
         emit(run_id, "System", "error", "Something went wrong while writing the attack script. Please try again.", {})
+
+
+def run_attack_script(run_id: str) -> None:
+    """Background entry point: model calls made while writing the script are counted against the run's caps."""
+    with llm.run_context(run_id):
+        build_attack_script(run_id)

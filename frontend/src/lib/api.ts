@@ -34,7 +34,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-import type { AgentEvent, Benchmark, DefenseMove, Overlays, Plan, ReplanCard, Run, ScoutItem, ScoutMap, Usage, Vulnerability, WarTargets } from "./types";
+import type { AgentEvent, Benchmark, DefenseMove, Overlays, Plan, ReplanCard, Run, ScoutItem, ScoutMap, Usage, Vulnerability, WarTargets, PlayerRules, RulesPayload } from "./types";
 
 export const api = {
   labels: () => request<{ labels: string[] }>("/scout/labels"),
@@ -69,6 +69,8 @@ export const api = {
   setConstraints: (id: string, pin: string[], veto: string[]) => request<unknown>(`/runs/${id}/constraints`, json("POST", { pin, veto })),
   startScript: (id: string) => request<{ script_status: string }>(`/runs/${id}/script`, json("POST")),
   screenshotUrl: (scoutId: string) => `/api/scout/${scoutId}/image`,
+  rules: () => request<RulesPayload>("/rules"),
+  saveRules: (rules: PlayerRules) => request<RulesPayload>("/rules", json("PUT", rules)),
   usage: () => request<Usage>("/usage"),
   benchmark: () => request<Benchmark>("/benchmark"),
 };

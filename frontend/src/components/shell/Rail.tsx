@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { Crosshair, Flame, Hammer, ScanLine, Swords, Target } from "lucide-react";
+import { Crosshair, Flame, Hammer, ScanLine, SlidersHorizontal, Swords, Target } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 interface Item {
@@ -17,6 +17,7 @@ export function Rail({ lastRun }: { lastRun: string | null }) {
     { to: "/village", label: "Village", icon: Hammer },
     { to: "/targets", label: "Targets", icon: Target },
     { to: "/roast", label: "Roast", icon: Flame },
+    { to: "/rules", label: "Rules", icon: SlidersHorizontal },
   ];
   return (
     <nav aria-label="Main" className="flex w-[var(--rail-width)] shrink-0 flex-col items-stretch gap-1 border-r border-border bg-surface px-1 py-2">

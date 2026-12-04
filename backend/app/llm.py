@@ -1,12 +1,15 @@
-﻿"""The only place that calls a model: budget cap, usage counts, record/replay."""
+"""The only place that calls a model: budget cap, usage counts, record/replay."""
+import contextvars
 import hashlib
 import json
+from contextlib import contextmanager
 from pathlib import Path
 
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
+from app import db, rules
 from app.config import BACKEND_DIR, settings
 
 REPLAY_DIR = BACKEND_DIR / "replay"
@@ -19,6 +22,42 @@ class LLMError(Exception):
     """Message is safe to show to the user."""
 
 
+class BudgetError(LLMError):
+    """A budget cap stopped the call. `kind` is run_calls, run_tokens or day_calls."""
+
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+current_run: contextvars.ContextVar[str | None] = contextvars.ContextVar("current_run", default=None)
+
+
+@contextmanager
+def run_context(run_id: str | None):
+    """Model calls made inside this block are counted against the run (and its caps)."""
+    token = current_run.set(run_id)
+    try:
+        yield
+    finally:
+        current_run.reset(token)
+
+
+def budget_state(run_id: str | None = None) -> dict:
+    """{"blocked": bool, "kind": str | None, "message": str | None}: would the next live call be allowed?"""
+    r = rules.load()
+    day_cap, run_cap, token_cap = r["max_calls_per_day"], r["max_calls_per_run"], r["max_tokens_per_run"]
+    if db.calls_today() >= day_cap:
+        return {"blocked": True, "kind": "day_calls", "message": f"The daily limit of {day_cap:,} model calls is used up. It resets tomorrow (UTC), or raise the limit in Rules."}
+    if run_id:
+        u = db.run_usage(run_id)
+        if u["live_calls"] >= run_cap:
+            return {"blocked": True, "kind": "run_calls", "message": f"This run used its limit of {run_cap:,} model calls. Raise the limit in Rules and start it again."}
+        if u["input_tokens"] + u["output_tokens"] >= token_cap:
+            return {"blocked": True, "kind": "run_tokens", "message": f"This run used its limit of {token_cap:,} tokens. Raise the limit in Rules and start it again."}
+    return {"blocked": False, "kind": None, "message": None}
+
+
 def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes | None = None):
     """Returns (parsed schema instance, replayed: bool)."""
     if not model:
@@ -28,15 +67,20 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     ).hexdigest()
     path: Path = REPLAY_DIR / f"{key}.json"
 
+    run_id = current_run.get()
     if path.exists():
         usage["replayed_calls"] += 1
+        db.log_call(run_id, True)
         return schema.model_validate_json(path.read_text(encoding="utf8")), True
     if settings.replay:
         raise LLMError("Replay mode is on and no recorded response exists for this request.")
     if not settings.gemini_api_key:
         raise LLMError("GEMINI_API_KEY is not set in backend/.env.")
     if usage["live_calls"] >= MAX_CALLS:
-        raise LLMError("Model call budget reached. Restart the server to reset it.")
+        raise BudgetError("server_calls", "Model call budget reached. Restart the server to reset it.")
+    state = budget_state(run_id)
+    if state["blocked"]:
+        raise BudgetError(state["kind"], state["message"])
 
     contents: list = [prompt]
     if image:
@@ -53,8 +97,10 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     except Exception as e:
         raise LLMError("The AI model call failed. Try again.") from e
     meta = resp.usage_metadata
-    usage["input_tokens"] += (meta.prompt_token_count or 0) if meta else 0
-    usage["output_tokens"] += (meta.candidates_token_count or 0) if meta else 0
+    tokens_in, tokens_out = ((meta.prompt_token_count or 0), (meta.candidates_token_count or 0)) if meta else (0, 0)
+    usage["input_tokens"] += tokens_in
+    usage["output_tokens"] += tokens_out
+    db.log_call(run_id, False, tokens_in, tokens_out)
 
     REPLAY_DIR.mkdir(exist_ok=True)
     path.write_text(parsed.model_dump_json(), encoding="utf8")

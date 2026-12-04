@@ -1,4 +1,4 @@
-﻿import { Progress } from "@/components/ui/progress";
+import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Usage } from "@/lib/types";
 
@@ -19,6 +19,8 @@ export function BudgetMeter({ usage }: { usage: Usage | null }) {
         <p className="font-mono text-xs">
           {usage.live_calls} live · {usage.replayed_calls} replayed calls<br />
           {usage.input_tokens} tokens in · {usage.output_tokens} out
+          {usage.budget && <><br />{usage.budget.calls_today} of {usage.budget.max_calls_per_day} calls today</>}
+          {usage.estimated_cost ? <><br />About {usage.estimated_cost.amount.toFixed(2)} {usage.estimated_cost.currency} (from your price table)</> : <><br />No price table set: calls and tokens only</>}
           {usage.replay_mode && <><br />Server is in replay mode</>}
         </p>
       </TooltipContent>

@@ -1,0 +1,104 @@
+"""The player's own rules, saved to knowledge/rules.json. Read by the village planner, the model gateway (budgets) and the rules check.
+Code enforces them; the agents are only told about them."""
+import json
+import os
+from pathlib import Path
+
+from app import game_data
+from app.config import BACKEND_DIR
+
+RULES_FILE = Path(os.environ.get("WAR_COUNCIL_RULES") or BACKEND_DIR.parent / "knowledge" / "rules.json")
+
+MODES = ("offense", "defense", "balanced")
+DEFAULTS = {
+    "priority_mode": "balanced",
+    "heroes_ready_hours_before_war": 12,
+    "max_calls_per_run": 30,
+    "max_tokens_per_run": 300_000,
+    "max_calls_per_day": 300,
+}
+LIMITS = {  # (min, max) for each number
+    "heroes_ready_hours_before_war": (0, 168),
+    "max_calls_per_run": (1, 1000),
+    "max_tokens_per_run": (1000, 10_000_000),
+    "max_calls_per_day": (1, 10_000),
+}
+LABELS = {
+    "priority_mode": "Priority",
+    "heroes_ready_hours_before_war": "Hours heroes must be ready before war",
+    "max_calls_per_run": "Max model calls per run",
+    "max_tokens_per_run": "Max tokens per run",
+    "max_calls_per_day": "Max model calls per day",
+}
+
+
+class RulesError(ValueError):
+    """Message is safe to show to the user."""
+
+
+def validate(data: dict) -> dict:
+    out = {}
+    mode = data.get("priority_mode", DEFAULTS["priority_mode"])
+    if mode not in MODES:
+        raise RulesError(f"Priority must be one of: {', '.join(MODES)}.")
+    out["priority_mode"] = mode
+    for key, (lo, hi) in LIMITS.items():
+        v = data.get(key, DEFAULTS[key])
+        if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+            raise RulesError(f"{LABELS[key]} must be a whole number from {lo:,} to {hi:,}.")
+        out[key] = v
+    return out
+
+
+def load() -> dict:
+    """The saved rules, with defaults for anything missing. A broken file falls back to the defaults (the editor shows them and can repair it)."""
+    try:
+        return validate({**DEFAULTS, **json.loads(RULES_FILE.read_text(encoding="utf8"))})
+    except (OSError, ValueError):
+        return dict(DEFAULTS)
+
+
+def save(data: dict) -> dict:
+    rules = validate(data)
+    RULES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = RULES_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rules, indent=2) + "\n", encoding="utf8")
+    tmp.replace(RULES_FILE)
+    return rules
+
+
+# ---- priority: how "offense / defense / balanced" orders the upgrade candidates ----
+
+def _rank(mode: str, c: dict) -> int:
+    """Lower = earlier. A defense is a building whose game-data type is Defense."""
+    defense = c["lane"] == "builder" and game_data.building_type(c["name"]) == "Defense"
+    order = {
+        "offense": {"hero": 0, "lab": 1, "equipment": 2, "builder": 3, "defense": 4},
+        "defense": {"defense": 0, "hero": 1, "builder": 2, "lab": 3, "equipment": 4},
+        "balanced": {"hero": 0, "defense": 1, "lab": 2, "builder": 3, "equipment": 4},
+    }[mode]
+    return order["defense" if defense else c["lane"]]
+
+
+def priority_names(mode: str, candidates: list[dict]) -> list[str]:
+    """Item names in the order the mode prefers them (stable within a group)."""
+    names: list[str] = []
+    for c in sorted(candidates, key=lambda c: _rank(mode, c)):
+        if c["name"] not in names:
+            names.append(c["name"])
+    return names
+
+
+def priority_violations(mode: str, ranking: list[dict], candidates: list[dict]) -> list[str]:
+    """Pairs where the ranking puts an item before one that the mode prefers."""
+    by_key = {c["key"]: c for c in candidates}
+    ranked = [by_key[r["key"]] for r in ranking if r["key"] in by_key]
+    bad = []
+    for i, a in enumerate(ranked):
+        for b in ranked[i + 1:]:
+            if _rank(mode, b) < _rank(mode, a):
+                bad.append(f'{a["name"]} is ranked before {b["name"]}')
+                break
+        if len(bad) >= 3:
+            break
+    return bad

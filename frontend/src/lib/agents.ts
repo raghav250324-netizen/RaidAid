@@ -32,4 +32,5 @@ export const SYSTEM_STYLE: Record<string, { color: string; label: string }> = {
   Validator: { color: "var(--text-muted)", label: "Code check" },
   Human: { color: "var(--text)", label: "You" },
   System: { color: "var(--text-muted)", label: "System" },
+  Memory: { color: "var(--text-muted)", label: "Memory" },
 };

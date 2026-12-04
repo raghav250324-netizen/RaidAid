@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, data TEXT NOT NULL, create
 CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, round INTEGER NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, agent TEXT NOT NULL, type TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS village_states (id INTEGER PRIMARY KEY AUTOINCREMENT, player_tag TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS model_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, day TEXT NOT NULL, replayed INTEGER NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS scout_images (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS player_profiles (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);
 """
@@ -118,6 +119,25 @@ def latest_village_state(player_tag: str) -> dict | None:
     with connect() as c:
         row = c.execute("SELECT data FROM village_states WHERE player_tag = ? ORDER BY id DESC LIMIT 1", (player_tag,)).fetchone()
     return json.loads(row[0]) if row else None
+
+
+def log_call(run_id: str | None, replayed: bool, input_tokens: int = 0, output_tokens: int = 0) -> None:
+    """Every model call (live or replayed) goes in the log; only live calls count against the caps."""
+    with connect() as c:
+        c.execute("INSERT INTO model_calls (run_id, day, replayed, input_tokens, output_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                  (run_id, _now()[:10], int(replayed), input_tokens, output_tokens, _now()))
+
+
+def run_usage(run_id: str) -> dict:
+    with connect() as c:
+        live = c.execute("SELECT COUNT(*), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0) FROM model_calls WHERE run_id = ? AND replayed = 0", (run_id,)).fetchone()
+        replayed = c.execute("SELECT COUNT(*) FROM model_calls WHERE run_id = ? AND replayed = 1", (run_id,)).fetchone()[0]
+    return {"live_calls": live[0], "replayed_calls": replayed, "input_tokens": live[1], "output_tokens": live[2]}
+
+
+def calls_today() -> int:
+    with connect() as c:
+        return c.execute("SELECT COUNT(*) FROM model_calls WHERE day = ? AND replayed = 0", (_now()[:10],)).fetchone()[0]
 
 
 def save_image(scout_id: str, jpeg: bytes) -> None:

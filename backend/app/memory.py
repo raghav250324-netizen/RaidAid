@@ -1,4 +1,4 @@
-﻿"""Memory across runs: outcomes (what really happened) and lessons (one line the Critic learned).
+"""Memory across runs: outcomes (what really happened) and lessons (one line the Critic learned).
 The `runs` table lives in app/db.py; outcomes and lessons point at it by run_id."""
 import json
 from datetime import datetime, timezone
@@ -57,6 +57,13 @@ def recent_lessons(town_hall: int | None = None, n: int = 3) -> list[dict]:
     with _conn() as c:
         rows = c.execute(sql + " ORDER BY id DESC LIMIT ?", args + [n]).fetchall()
     return [dict(zip(("run_id", "town_hall", "text", "created_at"), r)) for r in rows]
+
+
+def lessons_for(town_hall: int, n: int = 3) -> list[dict]:
+    """The lessons the agents will be shown, newest first, with their ids so the feed can say which one was used."""
+    with _conn() as c:
+        rows = c.execute("SELECT id, text FROM lessons WHERE town_hall = ? ORDER BY id DESC LIMIT ?", (town_hall, n)).fetchall()
+    return [{"id": i, "text": t} for i, t in rows]
 
 
 def lesson_texts(town_hall: int, n: int = 3) -> list[str]:

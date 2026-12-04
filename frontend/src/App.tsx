@@ -9,12 +9,13 @@ import { useLastRun } from "@/hooks/useLastRun";
 import AttackBlueprint from "@/pages/AttackBlueprint";
 import RoastMyBase from "@/pages/RoastMyBase";
 import ScoutReview from "@/pages/ScoutReview";
+import Rules from "@/pages/Rules";
 import Village from "@/pages/Village";
 import WarRoom from "@/pages/WarRoom";
 import WarTargets from "@/pages/WarTargets";
 
 const TITLES: [string, string][] = [
-  ["/scout", "Scout"], ["/war-room", "War Room"], ["/blueprint", "Attack blueprint"], ["/village", "Village"], ["/targets", "War targets"], ["/roast", "Roast my base"],
+  ["/scout", "Scout"], ["/war-room", "War Room"], ["/blueprint", "Attack blueprint"], ["/village", "Village"], ["/targets", "War targets"], ["/roast", "Roast my base"], ["/rules", "Rules"],
 ];
 
 export default function App() {
@@ -44,6 +45,7 @@ export default function App() {
               <Route path="/roast" element={<RoastMyBase />} />
               <Route path="/targets" element={<WarTargets />} />
               <Route path="/village" element={<Village />} />
+              <Route path="/rules" element={<Rules />} />
               <Route path="/war-room" element={<WarRoom />} />
               <Route path="/war-room/:runId" element={<WarRoom />} />
               <Route path="*" element={<Navigate to="/scout" replace />} />

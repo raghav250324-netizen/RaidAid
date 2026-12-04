@@ -98,6 +98,19 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
       </div>
     );
   }
+  if (event.type === "memory") {
+    const lessons = (d.lessons as { id: number; text: string }[] | undefined) ?? [];
+    return (
+      <div className="space-y-2">
+        <p>{event.text}</p>
+        <ul className="flex flex-wrap gap-1" aria-label="Lessons used">
+          {lessons.map((l) => <li key={l.id} title={l.text} className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]">Memory: lesson #{l.id}</li>)}
+        </ul>
+        {lessons.map((l) => <p key={l.id} className="text-xs text-muted-foreground">#{l.id}: {l.text}</p>)}
+      </div>
+    );
+  }
+  if (event.type === "budget_stop") return <p className="text-danger">{event.text}</p>;
   if (event.type === "replan") {
     const card = d as unknown as ReplanCard;
     return (

@@ -3,12 +3,13 @@ import logging
 import coc
 from fastapi import FastAPI, HTTPException
 
-from app import llm
+from app import db, llm, rules
 from app.config import settings
 from app.routes.benchmark import router as benchmark_router
 from app.routes.clan import router as clan_router
 from app.routes.memory import router as memory_router
 from app.routes.runs import router as runs_router
+from app.routes.rules import router as rules_router
 from app.routes.scout import router as scout_router
 from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
@@ -22,6 +23,7 @@ app.include_router(memory_router)
 app.include_router(benchmark_router)
 app.include_router(clan_router)
 app.include_router(village_router)
+app.include_router(rules_router)
 app.include_router(ws_router)
 
 
@@ -33,7 +35,18 @@ async def health():
 @app.get("/usage")
 async def usage():
     """Measured model usage since the server started (for the budget meter). Nothing here is estimated."""
-    return {**llm.usage, "max_live_calls": llm.MAX_CALLS, "replay_mode": settings.replay}
+    state = llm.budget_state(None)
+    r = rules.load()
+    server_cap = llm.usage["live_calls"] >= llm.MAX_CALLS
+    cost = None
+    if settings.price_input_per_mtok is not None and settings.price_output_per_mtok is not None:  # a cost is shown only when the player set a price table
+        cost = {"amount": llm.usage["input_tokens"] / 1e6 * settings.price_input_per_mtok + llm.usage["output_tokens"] / 1e6 * settings.price_output_per_mtok, "currency": settings.price_currency}
+    return {
+        **llm.usage, "max_live_calls": llm.MAX_CALLS, "replay_mode": settings.replay,
+        "blocked": state["blocked"] or server_cap, "blocked_reason": state["message"] or ("Model call budget reached. Restart the server to reset it." if server_cap else None),
+        "budget": {"max_calls_per_run": r["max_calls_per_run"], "max_tokens_per_run": r["max_tokens_per_run"], "max_calls_per_day": r["max_calls_per_day"], "calls_today": db.calls_today()},
+        "estimated_cost": cost,
+    }
 
 
 @app.get("/health/coc")

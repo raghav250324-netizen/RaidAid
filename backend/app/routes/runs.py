@@ -7,8 +7,10 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app import db, llm, memory
+from app import rules as player_rules
+from app.checks.rules_check import check_run
 from app.agents.critic import run_lesson
-from app.agents.script import build_attack_script
+from app.agents.script import run_attack_script
 from app.checks.schedule import build_candidates
 from app.config import BACKEND_DIR
 from app.council.graph import MAX_ROUNDS, run_graph
@@ -65,6 +67,20 @@ class OutcomeRequest(BaseModel):
     clan_tag: str | None = None
 
 
+def _announce_memory(run_id: str, lessons: list[dict]) -> None:
+    """Say in the feed which lessons from earlier runs this run is using."""
+    if lessons:
+        ids = ", ".join(f"#{l["id"]}" for l in lessons)
+        emit(run_id, "Memory", "memory", f"Using {len(lessons)} lesson(s) from earlier runs: {ids}.", {"lessons": lessons})
+
+
+def _rules_check(run: dict) -> dict:
+    """Does the plan obey the player rules right now? Computed on every read, so editing the rules updates it."""
+    village = db.latest_village_state(run["player_tag"]) if run.get("player_tag") else None
+    candidates = build_candidates(village) if village and run.get("kind") == "village" else []
+    return check_run(run, village, candidates, player_rules.load(), db.run_usage(run["id"]), db.calls_today())
+
+
 def _get_run_or_404(run_id: str) -> dict:
     run = db.get_run(run_id)
     if run is None:
@@ -88,18 +104,20 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
          "status": "running", "round": 0, "kind": "battle", "roast": body.roast}
     )
+    lessons = memory.lessons_for(village["town_hall"])
     state = {
         "run_id": run["id"],
         "scout_map": scout_map,
         "village": village,
         "strategies": STRATEGIES_FILE.read_text(encoding="utf8") if STRATEGIES_FILE.exists() else "",
-        "lessons": memory.lesson_texts(village["town_hall"]),
+        "lessons": [l["text"] for l in lessons],
         "round": 0,
         "live_calls": 0,
         "validator_errors": [],
         "warnings": [],
         "objections": [],
     }
+    _announce_memory(run["id"], lessons)
     background.add_task(run_graph, run["id"], state)
     return {"run_id": run["id"], "status": "running"}
 
@@ -117,17 +135,22 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
         typed = {name: amount for name, amount in (("Gold", body.loot.gold), ("Elixir", body.loot.elixir), ("Dark Elixir", body.loot.dark_elixir)) if amount is not None}
         village = {**village, "resources": {**typed, **(village.get("resources") or {})}}
     candidates = build_candidates(village)
+    priority_source = "file" if rules["priority"] else "mode"
+    if not rules["priority"]:  # no custom list: the Priority rule (offense / defense / balanced) chooses the order
+        rules = {**rules, "priority": player_rules.priority_names(player_rules.load()["priority_mode"], candidates)}
+    lessons = memory.lessons_for(village["town_hall"])
     battle = db.latest_run(village["player_tag"], "battle", FINISHED)
     run = db.create_run(
         {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "war_note": war_note, "war_source": (war_windows[0].get("source") if war_windows else None), "battle_run_id": battle["id"] if battle else None}
+         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "war_note": war_note, "war_source": (war_windows[0].get("source") if war_windows else None), "priority_source": priority_source, "battle_run_id": battle["id"] if battle else None}
     )
     state = {
         "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,
         "battle_plan": battle["plan"] if battle else None, "now": datetime.now(timezone.utc).isoformat(),
-        "lessons": memory.lesson_texts(village["town_hall"]),
+        "lessons": [l["text"] for l in lessons],
         "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [], "objections": [], "answers": [],
     }
+    _announce_memory(run["id"], lessons)
     background.add_task(run_graph, run["id"], state)
     return {"run_id": run["id"], "status": "running"}
 
@@ -162,7 +185,7 @@ async def set_constraints(run_id: str, body: ConstraintsRequest, background: Bac
 @router.get("/runs/{run_id}")
 async def get_run(run_id: str):
     run = _get_run_or_404(run_id)
-    return {**run, "plans": db.list_plans(run_id), "outcome": memory.get_outcome(run_id)}
+    return {**run, "plans": db.list_plans(run_id), "outcome": memory.get_outcome(run_id), "usage": db.run_usage(run_id), "rules_check": _rules_check(run)}
 
 
 @router.get("/runs/{run_id}/events")
@@ -245,7 +268,7 @@ async def start_script(run_id: str, background: BackgroundTasks):
     if db.get_scout(run["scout_id"]) is None or db.latest_village_state(run["player_tag"]) is None:
         raise HTTPException(409, "The scout map or the village data is missing. Start a new battle run.")
     db.update_run(run_id, script_status="running", script_error=None)
-    background.add_task(build_attack_script, run_id)
+    background.add_task(run_attack_script, run_id)
     return {"run_id": run_id, "script_status": "running"}
 
 
@@ -261,7 +284,8 @@ async def replan_run(run_id: str, body: ReplanRequest):
         raise HTTPException(404, "Scout map not found.")
     strategies = STRATEGIES_FILE.read_text(encoding="utf8") if STRATEGIES_FILE.exists() else ""
     try:
-        card = await run_in_threadpool(build_replan, run, scout_map, body, strategies)
+        with llm.run_context(run_id):
+            card = await run_in_threadpool(build_replan, run, scout_map, body, strategies)
     except ReplanError as e:
         raise HTTPException(400, str(e))
     except llm.LLMError as e:
