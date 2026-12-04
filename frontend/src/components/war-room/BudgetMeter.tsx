@@ -1,0 +1,28 @@
+﻿import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Usage } from "@/lib/types";
+
+/** Live model calls used out of the server's cap. All numbers are counted by the server. */
+export function BudgetMeter({ usage }: { usage: Usage | null }) {
+  if (!usage) return <span className="text-xs text-muted-foreground">Budget: Unknown</span>;
+  const pct = Math.min(100, (usage.live_calls / usage.max_live_calls) * 100);
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<div className="w-36 space-y-1" tabIndex={0} aria-label={`Model budget: ${usage.live_calls} of ${usage.max_live_calls} live calls used`} />}>
+        <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+          <span>Budget</span>
+          <span>{usage.live_calls}/{usage.max_live_calls}</span>
+        </div>
+        <Progress value={pct} className="h-1.5" />
+      </TooltipTrigger>
+      <TooltipContent>
+        <p className="font-mono text-xs">
+          {usage.live_calls} live · {usage.replayed_calls} replayed calls<br />
+          {usage.input_tokens} tokens in · {usage.output_tokens} out
+          {usage.replay_mode && <><br />Server is in replay mode</>}
+        </p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+

@@ -3,6 +3,7 @@
 import coc
 from fastapi import FastAPI, HTTPException
 
+from app import llm
 from app.config import settings
 from app.routes.memory import router as memory_router
 from app.routes.runs import router as runs_router
@@ -21,6 +22,12 @@ app.include_router(ws_router)
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/usage")
+async def usage():
+    """Measured model usage since the server started (for the budget meter). Nothing here is estimated."""
+    return {**llm.usage, "max_live_calls": llm.MAX_CALLS, "replay_mode": settings.replay}
 
 
 @app.get("/health/coc")
@@ -43,6 +50,7 @@ async def health_coc(tag: str):
         raise HTTPException(502, "Could not reach the Clash of Clans API. Try again.")
     finally:
         await client.close()
+
 
 
 

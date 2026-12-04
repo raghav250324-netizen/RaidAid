@@ -69,7 +69,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         raise HTTPException(400, str(e))
 
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "town_hall": village["town_hall"],
+        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
          "status": "running", "round": 0, "kind": "battle"}
     )
     state = {
@@ -100,8 +100,8 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
     candidates = build_candidates(village)
     battle = db.latest_run(village["player_tag"], "battle", FINISHED)
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "town_hall": village["town_hall"],
-         "status": "running", "round": 0, "kind": "village", "war_note": war_note, "battle_run_id": battle["id"] if battle else None}
+        {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
+         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "war_note": war_note, "battle_run_id": battle["id"] if battle else None}
     )
     state = {
         "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,
@@ -217,3 +217,4 @@ async def record_outcome(run_id: str, body: OutcomeRequest):
     memory.add_lesson(run_id, run["town_hall"], text, outcome_id)
     emit(run_id, "Critic", "lesson", text, {**outcome, "town_hall": run["town_hall"]})
     return {"outcome": {"run_id": run_id, **outcome}, "lesson": text, "replayed": replayed}
+

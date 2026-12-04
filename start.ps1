@@ -10,9 +10,13 @@ if ($Reset) {
 
 Start-Process powershell -WorkingDirectory (Join-Path $root "backend") -ArgumentList "-NoExit", "-Command", "uv run uvicorn app.main:app --reload --port 8000"
 
-if (Test-Path (Join-Path $root "frontend\package.json")) {
-    Start-Process powershell -WorkingDirectory (Join-Path $root "frontend") -ArgumentList "-NoExit", "-Command", "npm run dev"
+$frontend = Join-Path $root "frontend"
+if (Test-Path (Join-Path $frontend "package.json")) {
+    # First run: install dependencies, then start the dev server (port 5173, proxies /api and /ws to 8000).
+    $install = if (Test-Path (Join-Path $frontend "node_modules")) { "" } else { "npm install; " }
+    Start-Process powershell -WorkingDirectory $frontend -ArgumentList "-NoExit", "-Command", "${install}npm run dev"
 }
 
 Write-Host "API docs: http://localhost:8000/docs"
 Write-Host "UI:       http://localhost:5173"
+

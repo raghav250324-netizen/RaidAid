@@ -72,9 +72,16 @@ async def confirm_scout(scout_id: str, body: ScoutUpdate):
     return db.save_scout(scout_map)
 
 
+@router.get("/scout/labels")
+async def get_labels():
+    """The labels the Scout may use (ALLOWED_LABELS), so the UI never keeps its own copy."""
+    return {"labels": list(ALLOWED_LABELS)}
+
+
 @router.get("/scout/{scout_id}")
 async def get_scout(scout_id: str):
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
     return scout_map
+
