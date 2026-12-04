@@ -87,7 +87,7 @@ def escalate_node(state: RunState):
     question = {
         "message": "The council could not settle this plan. Accept it as is, or reject it?",
         "unresolved": _unresolved(state) or ["The Critic asked for a human decision."],
-        "plan": state["plan"],
+        "plan": state.get("plan", state.get("schedule")),
     }
     db.update_run(state["run_id"], status="awaiting_human", pending_question=question)
     emit(state["run_id"], CRITIC, "needs_human", "Waiting for you: some problems are unresolved.", question)
@@ -96,7 +96,7 @@ def escalate_node(state: RunState):
 
 def ask_human_node(state: RunState):
     # Nothing with side effects before interrupt(): this node restarts from the top on resume.
-    answer = interrupt({"unresolved": _unresolved(state), "plan": state["plan"]})
+    answer = interrupt({"unresolved": _unresolved(state), "plan": state.get("plan", state.get("schedule"))})
     emit(state["run_id"], "Human", "human", f'Human decision: {answer["decision"]}.', answer)
     return {"human": answer}
 
@@ -145,19 +145,23 @@ def build_graph(checkpointer):
 _graphs: dict = {}
 
 
-def get_graph():
-    """One compiled graph per database file, using the SQLite checkpointer."""
-    path = str(db.DB_PATH)
-    if path not in _graphs:
-        _graphs[path] = build_graph(SqliteSaver(sqlite3.connect(path, check_same_thread=False)))
-    return _graphs[path]
+def get_graph(kind: str = "battle"):
+    """One compiled graph per database file and run kind, using the SQLite checkpointer."""
+    from app.council.village_graph import build_village_graph  # imported here: village_graph imports this module
+
+    key = (str(db.DB_PATH), kind)
+    if key not in _graphs:
+        saver = SqliteSaver(sqlite3.connect(key[0], check_same_thread=False))
+        _graphs[key] = build_village_graph(saver) if kind == "village" else build_graph(saver)
+    return _graphs[key]
 
 
 def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None) -> None:
     """Start a run (start=initial state) or resume an interrupted one (resume=human answer). Runs in a worker thread."""
     config = {"configurable": {"thread_id": run_id}}
     try:
-        get_graph().invoke(Command(resume=resume) if resume is not None else start, config=config)
+        kind = (db.get_run(run_id) or {}).get("kind", "battle")
+        get_graph(kind).invoke(Command(resume=resume) if resume is not None else start, config=config)
     except llm.LLMError as e:
         db.update_run(run_id, status="failed", error=str(e))
         emit(run_id, "System", "error", str(e), {})
@@ -165,4 +169,5 @@ def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None
         logger.exception("run %s failed", run_id)
         db.update_run(run_id, status="failed", error="Something went wrong while planning. Please try again.")
         emit(run_id, "System", "error", "Something went wrong while planning. Please try again.", {})
+
 

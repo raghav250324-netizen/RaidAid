@@ -1,0 +1,6 @@
+﻿{
+  "horizon_days": 7,
+  "heroes_ready_hours_before_war": 12,
+  "storage_near_full_pct": 90,
+  "priority": []
+}

@@ -66,6 +66,27 @@ class Briefing(BaseModel):
     lines: list[str] = Field(min_length=5, max_length=5)
 
 
+class RankedItem(BaseModel):
+    key: str  # a candidate key, e.g. "hero:Barbarian King"
+    reason: str  # one line
+
+
+class VillageRanking(BaseModel):
+    ranking: list[RankedItem]  # best first
+    answers: list[ObjectionAnswer]  # on a revision: one answer per objection id; first draft: empty
+
+
+class ConflictNote(BaseModel):
+    conflict_id: str
+    explanation: str
+    change: Literal["battle_plan", "village_plan"]  # which plan should change
+    suggestion: str
+
+
+class ConflictNotes(BaseModel):
+    notes: list[ConflictNote]
+
+
 class RunState(TypedDict, total=False):
     run_id: str
     scout_map: dict
@@ -82,4 +103,29 @@ class RunState(TypedDict, total=False):
     human: dict  # the human's answer: {"decision": "accept" | "reject", "note": str}
     briefing: list[str]
     live_calls: int  # model calls that were not replayed
+
+
+
+class VillageRunState(TypedDict, total=False):
+    run_id: str
+    village: dict
+    rules: dict
+    war_windows: list[dict]
+    now: str  # ISO time the run started; every round schedules from the same moment
+    answers: list[dict]  # the Optimizer's answers to the previous objections
+    candidates: list[dict]
+    battle_plan: dict | None  # latest finished battle plan for the same player, if any
+    ranking: list[dict]  # [{key, reason}] best first
+    schedule: dict
+    round: int
+    validator_errors: list[dict]
+    warnings: list[str]
+    objections: list[dict]
+    verdict: str
+    unanswered: list[str]
+    human: dict
+    conflicts: list[dict]
+    conflict_notes: list[dict]
+    live_calls: int
+
 

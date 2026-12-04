@@ -6,8 +6,11 @@ from pydantic import BaseModel
 
 from app import db
 from app.config import BACKEND_DIR
+from datetime import datetime, timezone
+
+from app.checks.schedule import build_candidates
 from app.council.graph import run_graph
-from app.village import VillageError, fetch_village_state, normalize_tag
+from app.village import VillageError, fetch_village_state, fetch_war_windows, load_rules, normalize_tag
 
 router = APIRouter()
 
@@ -17,6 +20,11 @@ STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 class BattleRequest(BaseModel):
     scout_id: str
     player_tag: str
+
+
+class VillageRequest(BaseModel):
+    player_tag: str
+    clan_tag: str
 
 
 class HumanAnswer(BaseModel):
@@ -37,7 +45,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         raise HTTPException(400, str(e))
 
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "status": "running", "round": 0}
+        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "status": "running", "round": 0, "kind": "battle"}
     )
     state = {
         "run_id": run["id"],
@@ -50,6 +58,30 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         "validator_errors": [],
         "warnings": [],
         "objections": [],
+    }
+    background.add_task(run_graph, run["id"], state)
+    return {"run_id": run["id"], "status": "running"}
+
+
+@router.post("/runs/village")
+async def start_village(body: VillageRequest, background: BackgroundTasks):
+    try:
+        rules = load_rules()
+        village = await fetch_village_state(normalize_tag(body.player_tag))
+        war_windows, war_note = await fetch_war_windows(normalize_tag(body.clan_tag))
+    except VillageError as e:
+        raise HTTPException(400, str(e))
+
+    candidates = build_candidates(village)
+    battle = db.latest_run(village["player_tag"], "battle", ("approved", "accepted_with_issues"))
+    run = db.create_run(
+        {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "status": "running", "round": 0,
+         "kind": "village", "war_note": war_note, "battle_run_id": battle["id"] if battle else None}
+    )
+    state = {
+        "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,
+        "battle_plan": battle["plan"] if battle else None, "now": datetime.now(timezone.utc).isoformat(),
+        "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [], "objections": [], "answers": [],
     }
     background.add_task(run_graph, run["id"], state)
     return {"run_id": run["id"], "status": "running"}
@@ -80,3 +112,4 @@ async def resume_run(run_id: str, body: HumanAnswer, background: BackgroundTasks
     db.update_run(run_id, status="running")
     background.add_task(run_graph, run_id, None, body.model_dump())
     return {"run_id": run_id, "status": "running"}
+

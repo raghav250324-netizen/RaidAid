@@ -1,11 +1,19 @@
 ﻿"""VillageState: what the player actually has unlocked, at real levels.
 Built from the official API. Fields the API cannot tell us stay None (= Unknown):
 hero upgrading status and army/spell capacity (these come from the village export, not built yet)."""
+import json
+from datetime import datetime, timezone
+
 import coc
 from coc.utils import correct_tag, is_valid_tag
 
 from app import db
-from app.config import settings
+from app.config import BACKEND_DIR, settings
+
+RULES_FILE = BACKEND_DIR.parent / "knowledge" / "village_rules.json"
+
+# Facts only the village export can give. They stay None (= Unknown) until the export exists.
+EXPORT_KEYS = ("army_capacity", "spell_capacity", "builders", "lab", "lab_level", "resources", "storages", "buildings")
 
 
 class VillageError(Exception):
@@ -26,14 +34,15 @@ def village_state_from_player(player) -> dict:
     ]
     units += [{"name": s.name, "kind": "spell", "level": s.level, "housing_space": s.housing_space} for s in player.spells]
     heroes = [{"name": h.name, "level": h.level, "upgrading": None} for h in player.heroes if getattr(h, "is_home_base", True)]
+    equipment = [{"name": e.name, "level": e.level, "hero": e.hero} for e in player.equipment if getattr(e, "is_home_base", True)]
     return {
         "player_tag": player.tag,
         "name": player.name,
         "town_hall": player.town_hall,
         "units": units,
         "heroes": heroes,
-        "army_capacity": None,
-        "spell_capacity": None,
+        "equipment": equipment,
+        **{key: None for key in EXPORT_KEYS},
         "source": "api",
     }
 
@@ -42,7 +51,7 @@ def merge_known(fresh: dict, previous: dict | None) -> dict:
     """Keep export-only facts (capacity, hero upgrading) from an earlier VillageState."""
     if not previous:
         return fresh
-    for key in ("army_capacity", "spell_capacity"):
+    for key in EXPORT_KEYS:
         fresh[key] = previous.get(key)
     old = {h["name"]: h.get("upgrading") for h in previous.get("heroes", [])}
     for hero in fresh["heroes"]:
@@ -50,20 +59,26 @@ def merge_known(fresh: dict, previous: dict | None) -> dict:
     return fresh
 
 
-async def fetch_village_state(tag: str) -> dict:
+async def _login() -> coc.Client:
     if not settings.coc_email or not settings.coc_password:
         raise VillageError("COC_EMAIL and COC_PASSWORD are not set in backend/.env")
     client = coc.Client()
     try:
         await client.login(settings.coc_email, settings.coc_password)
+    except coc.InvalidCredentials:
+        raise VillageError("Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD.")
+    except Exception:
+        raise VillageError("Could not reach the Clash of Clans API. Try again.")
+    return client
+
+
+async def fetch_village_state(tag: str) -> dict:
+    client = await _login()
+    try:
         player = await client.get_player(tag)
         state = village_state_from_player(player)
     except coc.NotFound:
         raise VillageError("Player not found. Check the tag.")
-    except coc.InvalidCredentials:
-        raise VillageError("Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD.")
-    except VillageError:
-        raise
     except Exception:
         raise VillageError("Could not reach the Clash of Clans API. Try again.")
     finally:
@@ -71,3 +86,49 @@ async def fetch_village_state(tag: str) -> dict:
     state = merge_known(state, db.latest_village_state(state["player_tag"]))
     db.save_village_state(state)
     return state
+
+
+def _utc(ts) -> str:
+    dt = ts.time
+    dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    return dt.isoformat()
+
+
+async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
+    """The clan's current war as [{start, end, state}] plus a note. Later wars are not known to the API, so they are Unknown."""
+    client = await _login()
+    try:
+        war = await client.get_current_war(clan_tag)
+    except coc.NotFound:
+        raise VillageError("Clan not found. Check the clan tag.")
+    except coc.PrivateWarLog:
+        return [], "The clan's war log is private, so the war schedule is Unknown."
+    except Exception:
+        raise VillageError("Could not read the clan's war from the Clash of Clans API. Try again.")
+    finally:
+        await client.close()
+    if war is None or war.state not in ("preparation", "inWar"):
+        return [], "The clan is not in a war right now. Future wars are Unknown."
+    return [{"start": _utc(war.start_time), "end": _utc(war.end_time), "state": war.state}], "Only the current war is known."
+
+
+def load_rules() -> dict:
+    """knowledge/village_rules.json, validated. Raises VillageError with a friendly message."""
+    try:
+        rules = json.loads(RULES_FILE.read_text(encoding="utf8"))
+    except FileNotFoundError:
+        raise VillageError("knowledge/village_rules.json is missing.")
+    except ValueError:
+        raise VillageError("knowledge/village_rules.json is not valid JSON.")
+    problems = []
+    if not isinstance(rules.get("priority"), list) or not rules["priority"] or not all(isinstance(p, str) for p in rules["priority"]):
+        problems.append('"priority" must be a non-empty list of names (heroes, troops, spells, buildings, equipment)')
+    if not isinstance(rules.get("horizon_days"), int) or not 1 <= rules["horizon_days"] <= 30:
+        problems.append('"horizon_days" must be a whole number from 1 to 30')
+    if not isinstance(rules.get("heroes_ready_hours_before_war"), (int, float)) or rules["heroes_ready_hours_before_war"] < 0:
+        problems.append('"heroes_ready_hours_before_war" must be a number, 0 or more')
+    if not isinstance(rules.get("storage_near_full_pct"), (int, float)) or not 1 <= rules["storage_near_full_pct"] <= 100:
+        problems.append('"storage_near_full_pct" must be a number from 1 to 100')
+    if problems:
+        raise VillageError("Fix knowledge/village_rules.json: " + "; ".join(problems) + ".")
+    return rules

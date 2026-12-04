@@ -4,7 +4,7 @@ import json
 from app import llm
 from app.agents.strategist import load_prompt, scout_view
 from app.config import settings
-from app.council.state import Briefing, Critique, RunState
+from app.council.state import Briefing, ConflictNotes, Critique, RunState, VillageRunState
 
 
 def run_critic(state: RunState) -> tuple[dict, bool]:
@@ -16,9 +16,26 @@ def run_critic(state: RunState) -> tuple[dict, bool]:
         "validator_errors": state["validator_errors"],
         "warnings": state["warnings"],
     }
+    return _review("critic", data, state)
+
+
+def run_critic_village(state: VillageRunState) -> tuple[dict, bool]:
+    """Same objection format and rules as run_critic, applied to the village schedule."""
+    data = {
+        "priority": state["rules"]["priority"],
+        "rules": {k: v for k, v in state["rules"].items() if k != "priority"},
+        "ranking": state["ranking"],
+        "schedule": state["schedule"],
+        "validator_errors": state["validator_errors"],
+        "warnings": state["warnings"],
+    }
+    return _review("critic_village", data, state)
+
+
+def _review(prompt_name: str, data: dict, state) -> tuple[dict, bool]:
     if state.get("objections"):
         data["previous_objections"] = state["objections"]
-    prompt = load_prompt("critic") + "\n\nDATA:\n" + json.dumps(data, indent=1)
+    prompt = load_prompt(prompt_name) + "\n\nDATA:\n" + json.dumps(data, indent=1)
     critique, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Critique)
 
     round_ = state.get("round", 0)
@@ -40,3 +57,17 @@ def run_briefing(state: RunState, unresolved: list[str]) -> tuple[list[str], boo
     prompt = load_prompt("briefing") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     briefing, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Briefing)
     return briefing.lines, replayed
+
+
+def run_conflict_notes(state: VillageRunState) -> tuple[list[dict], bool]:
+    """The Critic explains each code-found conflict and says which plan should change. Notes for unknown conflict ids are dropped."""
+    data = {"conflicts": state["conflicts"], "priority": state["rules"]["priority"], "battle_plan": state["battle_plan"]}
+    prompt = load_prompt("conflict_notes") + "\n\nDATA:\n" + json.dumps(data, indent=1)
+    result, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=ConflictNotes)
+    known = {c["id"] for c in state["conflicts"]}
+    notes, seen = [], set()
+    for n in result.notes:
+        if n.conflict_id in known and n.conflict_id not in seen:
+            seen.add(n.conflict_id)
+            notes.append(n.model_dump())
+    return notes, replayed

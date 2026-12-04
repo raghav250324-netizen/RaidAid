@@ -116,3 +116,14 @@ def last_lessons(n: int = 3) -> list[str]:
     with _conn() as c:
         rows = c.execute("SELECT text FROM lessons ORDER BY id DESC LIMIT ?", (n,)).fetchall()
     return [r[0] for r in rows]
+
+
+def latest_run(player_tag: str, kind: str, statuses: tuple[str, ...]) -> dict | None:
+    """Newest run of this kind for the player whose status is one of `statuses`."""
+    with _conn() as c:
+        rows = c.execute("SELECT data FROM runs ORDER BY created_at DESC, rowid DESC").fetchall()
+    for (data,) in rows:
+        run = json.loads(data)
+        if run.get("player_tag") == player_tag and run.get("kind", "battle") == kind and run.get("status") in statuses:
+            return run
+    return None
