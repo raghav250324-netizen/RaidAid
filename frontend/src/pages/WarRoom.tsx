@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentRoster } from "@/components/war-room/AgentRoster";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
 import { DebateFeed } from "@/components/war-room/DebateFeed";
+import { RiskCard } from "@/components/war-room/RiskCard";
 import { TopBar } from "@/components/war-room/TopBar";
 import { useRun } from "@/hooks/useRun";
 import { useRunEvents } from "@/hooks/useRunEvents";
@@ -144,6 +145,7 @@ export default function WarRoom() {
                 <TabsTrigger value="village" className="flex-1">Village</TabsTrigger>
               </TabsList>
               <TabsContent value="battle">
+                {run?.kind !== "village" && <div className="mb-3"><RiskCard run={run} /></div>}
                 <Placeholder title="Battle view" text="The battle map and step timeline will appear here." />
                 {run?.plan && (
                   <Sheet>

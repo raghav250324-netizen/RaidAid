@@ -15,6 +15,7 @@ from app import db, llm
 from app.agents.critic import run_briefing, run_critic
 from app.agents.strategist import run_strategist
 from app.checks.army import validate_plan
+from app.checks.risk import compute_risk
 from app.council.state import RunState
 from app.events import emit
 
@@ -90,7 +91,8 @@ def critic_node(state: RunState):
     emit(run_id, CRITIC, "review", "Reviewing the plan...", {"round": state["round"]})
     result, replayed = run_critic(state)
     live = _live(state, replayed)
-    db.update_run(run_id, objections=result["objections"], verdict=result["verdict"], replayed=live == 0)
+    risk = compute_risk(state["plan"], state["scout_map"], state["village"], state["validator_errors"], state["warnings"], result["objections"])
+    db.update_run(run_id, objections=result["objections"], verdict=result["verdict"], replayed=live == 0, risk=risk)
     n = len(result["objections"])
     emit(run_id, CRITIC, "verdict", f'Verdict: {result["verdict"]} ({n} objection{"s" if n != 1 else ""}).', result)
     return {**result, "live_calls": live}

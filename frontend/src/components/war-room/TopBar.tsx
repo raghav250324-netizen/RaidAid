@@ -5,6 +5,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BudgetMeter } from "@/components/war-room/BudgetMeter";
 import { OverrideDialog } from "@/components/war-room/OverrideDialog";
+import { ReplanDialog } from "@/components/war-room/ReplanDialog";
 import type { Connection } from "@/hooks/useRunEvents";
 import { countdown } from "@/lib/time";
 import type { Run, Usage } from "@/lib/types";
@@ -67,6 +68,7 @@ export function TopBar({ run, usage, connection, mode, onMode, now, onPause, onR
           <Button size="sm" variant="secondary" onClick={onPause} disabled={!canPause}><Pause /> {pausing ? "Pausing…" : "Pause"}</Button>
         )}
         <OverrideDialog run={run} />
+        <ReplanDialog run={run} />
       </div>
     </div>
   );

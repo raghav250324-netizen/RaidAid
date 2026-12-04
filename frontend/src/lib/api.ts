@@ -34,7 +34,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-import type { AgentEvent, Benchmark, Overlays, Plan, Run, ScoutItem, ScoutMap, Usage } from "./types";
+import type { AgentEvent, Benchmark, Overlays, Plan, ReplanCard, Run, ScoutItem, ScoutMap, Usage } from "./types";
 
 export const api = {
   labels: () => request<{ labels: string[] }>("/scout/labels"),
@@ -57,6 +57,8 @@ export const api = {
     request<unknown>(`/runs/${id}/resume`, json("POST", { decision, note })),
   override: (id: string, field: string, value: unknown, note: string) =>
     request<unknown>(`/runs/${id}/override`, json("POST", { field, value, note })),
+  replan: (id: string, body: { surprise: string; custom_text: string; used_so_far: { spells: { unit: string; count: number }[]; heroes_dead: string[]; seconds_elapsed: number | null } }) =>
+    request<ReplanCard>(`/runs/${id}/replan`, json("POST", body)),
   usage: () => request<Usage>("/usage"),
   benchmark: () => request<Benchmark>("/benchmark"),
 };

@@ -7,7 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { AGENT_BY_NAME, SYSTEM_STYLE, agentByKey } from "@/lib/agents";
 import type { Change } from "@/lib/diff";
 import { timeOf } from "@/lib/time";
-import type { AgentEvent, Conflict, ConflictNote, Objection, Run, ValidatorError } from "@/lib/types";
+import type { AgentEvent, Conflict, ConflictNote, Objection, ReplanCard, Run, ValidatorError } from "@/lib/types";
 
 const SEVERITY: Record<Objection["severity"], string> = { high: "#FF5C6C", medium: "#F5B544", low: "#8B93A7" };
 
@@ -95,6 +95,24 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
       <div className="space-y-2">
         <p>{event.text}</p>
         {conflicts.map((c) => <ConflictCard key={c.id} conflict={c} note={notes.find((n) => n.conflict_id === c.id)} />)}
+      </div>
+    );
+  }
+  if (event.type === "replan") {
+    const card = d as unknown as ReplanCard;
+    return (
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">Re-plan after: {card.surprise_text}</p>
+        <p>{card.summary}</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          {card.actions.map((a, i) => (
+            <li key={i}>{a.text} <span className="font-mono text-[11px] text-muted-foreground">{[a.spell, a.hero, a.box_id].filter(Boolean).join(" · ")}</span></li>
+          ))}
+        </ol>
+        <p className="text-xs text-muted-foreground">
+          Left: {card.remaining_spells.length ? card.remaining_spells.map((s) => `${s.count} ${s.unit}`).join(", ") : "no spells"}; heroes: {card.remaining_heroes.join(", ") || "none"}.
+        </p>
+        {card.validator_errors.map((e, i) => <p key={i} className="text-xs text-[#FF5C6C]">{e.text}</p>)}
       </div>
     );
   }

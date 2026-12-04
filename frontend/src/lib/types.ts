@@ -134,6 +134,9 @@ export interface Run {
   replayed?: boolean;
   war_note?: string;
   pause_requested?: boolean;
+  risk?: Risk | null;
+  risk_before?: Risk | null;
+  what_if?: { field: string; value: unknown } | null;
 }
 
 export interface AgentEvent {
@@ -202,4 +205,36 @@ export interface Benchmark {
     string,
     { images: number; detection: { total: LabelMetrics }; latency_s: number; usage: UsageCounts; plans: number; validator_errors: number }
   >;
+}
+
+// ---- Risk score and re-planner ----
+export interface RiskFactor {
+  id: string;
+  label: string;
+  rule: string;
+  points: number;
+  max: number;
+  value: string;
+  detail: string;
+  unknown: boolean;
+}
+export interface Risk {
+  level: "Low" | "Medium" | "High";
+  points: number;
+  max_points: number;
+  bands: Record<string, string>;
+  factors: RiskFactor[];
+  disclaimer: string;
+}
+export interface ReplanCard {
+  surprise: string;
+  surprise_text: string;
+  summary: string;
+  actions: { text: string; spell: string; hero: string; box_id: string }[];
+  remaining_spells: { unit: string; count: number }[];
+  remaining_heroes: string[];
+  validator_errors: ValidatorError[];
+  objections: Objection[];
+  verdict: string;
+  replayed: boolean;
 }

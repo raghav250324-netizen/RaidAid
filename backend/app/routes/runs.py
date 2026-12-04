@@ -13,6 +13,7 @@ from app.config import BACKEND_DIR
 from app.council.graph import MAX_ROUNDS, run_graph
 from app.council.state import Plan, RankedItem
 from app.events import emit
+from app.replan import ReplanError, ReplanRequest, build_replan
 from app.village import VillageError, fetch_player_attack, fetch_village_state, fetch_war_windows, load_rules, normalize_tag
 
 router = APIRouter()
@@ -180,10 +181,35 @@ async def override_run(run_id: str, body: OverrideRequest, background: Backgroun
         db.save_plan(run_id, MAX_ROUNDS, plan)
         values, as_node, changes = {**reset, "plan": plan}, "strategist", {"plan": plan}
 
-    db.update_run(run_id, status="running", pending_question=None, pause_requested=False, briefing=None, round=MAX_ROUNDS, **changes)
+    # What-if: keep the risk of the plan as it was, so the UI can show before -> after for each factor.
+    db.update_run(run_id, status="running", pending_question=None, pause_requested=False, briefing=None, round=MAX_ROUNDS,
+                  risk_before=run.get("risk"), what_if={"field": body.field, "value": body.value}, **changes)
     emit(run_id, "Human", "override", f'You changed {body.field}. Re-checking...', {"field": body.field, "value": body.value, "note": body.note})
     background.add_task(run_graph, run_id, None, None, (values, as_node))
     return {"run_id": run_id, "status": "running"}
+
+
+@router.post("/runs/{run_id}/replan")
+async def replan_run(run_id: str, body: ReplanRequest):
+    """Something went wrong mid-raid. The Strategist suggests what to do with the remaining spells and heroes,
+    code checks the suggestion, the Critic reviews it. It is added to the feed as two short cards."""
+    run = _get_run_or_404(run_id)
+    if run.get("kind", "battle") != "battle" or not run.get("plan") or run["status"] not in FINISHED:
+        raise HTTPException(409, "Only a finished battle plan can be re-planned.")
+    scout_map = db.get_scout(run["scout_id"])
+    if scout_map is None:
+        raise HTTPException(404, "Scout map not found.")
+    strategies = STRATEGIES_FILE.read_text(encoding="utf8") if STRATEGIES_FILE.exists() else ""
+    try:
+        card = await run_in_threadpool(build_replan, run, scout_map, body, strategies)
+    except ReplanError as e:
+        raise HTTPException(400, str(e))
+    except llm.LLMError as e:
+        raise HTTPException(502, str(e))
+    emit(run_id, "Battle Strategist", "replan", card["summary"], card)
+    n = len(card["objections"])
+    emit(run_id, "Critic", "verdict", f'Re-plan verdict: {card["verdict"]} ({n} objection{"s" if n != 1 else ""}).', {"objections": card["objections"], "verdict": card["verdict"]})
+    return card
 
 
 @router.post("/runs/{run_id}/outcome")
