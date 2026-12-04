@@ -1,0 +1,66 @@
+/* The only place colours, radii, spacing and type sizes are defined. Components use these variables, never raw values.
+   Source: CLAUDE.md (Design). Dark theme only. 8px grid. */
+:root {
+  /* surfaces and text */
+  --bg: #0B0D12;
+  --surface: #12151C;
+  --raised: #1A1E28;
+  --border: #262B38;
+  --text: #E8EAF0;
+  --text-muted: #8B93A7;
+
+  /* the one primary action per screen */
+  --action: #6C7BFF;
+  --action-ink: #0B0D12;
+
+  /* status: only for state (ok, caution, error) */
+  --success: #3DD68C;
+  --warning: #F5B544;
+  --danger: #FF5C6C;
+
+  /* agents: always shown with the agent's name or icon */
+  --agent-scout: #3CC6C9;
+  --agent-strategist: #A99BFF;
+  --agent-optimizer: #7BD88F;
+  --agent-critic: #FF8A6B;
+
+  /* map layers on the Attack Blueprint (these mean a kind of map element, nothing else) */
+  --map-entry: #E8EAF0;
+  --map-spell: #4FC3F7;
+  --map-hero: #E6C66A;
+  --map-ground: #E07A5F;
+  --map-air: #7FB5FF;
+  --map-trap: var(--warning);
+
+  /* shape */
+  --radius-card: 12px;
+  --radius-control: 8px;
+
+  /* spacing, 8px grid */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 48px;
+
+  /* type scale */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-title: 28px;
+
+  /* motion */
+  --dur: 180ms;
+  --ease: cubic-bezier(0, 0, 0.2, 1);
+
+  /* layout */
+  --rail-width: 72px;
+  --topbar-height: 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}

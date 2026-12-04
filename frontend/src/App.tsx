@@ -1,9 +1,10 @@
-﻿import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JudgeDrawer } from "@/components/judge/JudgeDrawer";
 import RoastMyBase from "@/pages/RoastMyBase";
 import ScoutReview from "@/pages/ScoutReview";
+import AttackBlueprint from "@/pages/AttackBlueprint";
 import WarRoom from "@/pages/WarRoom";
 import WarTargets from "@/pages/WarTargets";
 
@@ -19,6 +20,7 @@ export default function App() {
             <Link to="/" className="mr-4 font-title text-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">War Council</Link>
             <NavLink to="/scout" className={navClass}>Scout review</NavLink>
             <NavLink to="/war-room" className={navClass}>War Room</NavLink>
+            <NavLink to="/blueprint" className={navClass}>Attack blueprint</NavLink>
             <NavLink to="/roast" className={navClass}>Roast my base</NavLink>
             <NavLink to="/targets" className={navClass}>War targets</NavLink>
             <JudgeDrawer />
@@ -28,6 +30,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/scout" replace />} />
             <Route path="/scout" element={<ScoutReview />} />
+            <Route path="/blueprint" element={<AttackBlueprint />} />
+            <Route path="/blueprint/:runId" element={<AttackBlueprint />} />
             <Route path="/roast" element={<RoastMyBase />} />
             <Route path="/targets" element={<WarTargets />} />
             <Route path="/war-room" element={<WarRoom />} />

@@ -134,6 +134,11 @@ export interface Run {
   replayed?: boolean;
   war_note?: string;
   pause_requested?: boolean;
+  script?: AttackScript | null;
+  script_status?: "running" | "approved" | "accepted_with_issues" | "failed" | null;
+  script_rounds?: ScriptRound[];
+  script_error?: string | null;
+  script_warnings?: string[];
   risk?: Risk | null;
   risk_before?: Risk | null;
   what_if?: { field: string; value: unknown } | null;
@@ -288,4 +293,94 @@ export interface WarTargets {
   unassigned: { member: WarPlayer; reason: string }[];
   critic: { status: "ok" | "skipped" | "unavailable"; reason: string; flags: { member_tag: string; reason: string }[] };
   profiles: { cached: number; fetched: number; unknown: number };
+}
+
+// ---- Attack Script (run.script) ----
+export interface Pt {
+  x: number;
+  y: number;
+}
+export interface Trigger {
+  at_second: number;
+  when: string;
+  when_box_id: string;
+}
+export interface ScriptWave {
+  id: string;
+  second: number;
+  units: { unit: string; count: number; level: number | null }[];
+  deploy_points: Pt[];
+  target_box_ids: string[];
+  purpose: "funnel" | "main_push" | "core" | "cleanup";
+  reason: string;
+}
+export interface ScriptSpell {
+  id: string;
+  spell: string;
+  target_point: Pt | null;
+  target_box_ids: string[];
+  trigger: Trigger;
+  reason: string;
+  radius_tiles: number | null;
+  radius_px: number | null;
+}
+export interface ScriptHero {
+  id: string;
+  hero: string;
+  level: number | null;
+  equipment: { name: string; level: number }[] | null; // null = Unknown
+  deploy_second: number;
+  deploy_point: Pt;
+  target_box_ids: string[];
+  ability: Trigger;
+  ability_reason: string;
+  path: [number, number][];
+}
+export interface ScriptRelease {
+  id: string;
+  second: number;
+  point: Pt;
+  reason: string;
+  machine?: string;
+  request?: { unit: string; count: number }[];
+}
+export interface TrapZone {
+  id: string;
+  kind: "gap" | "air_ring" | "town_hall" | "funnel";
+  guess: string;
+  basis: string;
+  polygon: [number, number][];
+  hole: [number, number][] | null;
+  label: string;
+}
+export interface TimelineStep {
+  second: number;
+  kind: "troop" | "spell" | "hero" | "ability" | "siege" | "castle";
+  text: string;
+  why: string;
+  ref: string;
+  box_ids: string[];
+  estimated: boolean;
+}
+export interface AttackScript {
+  entry: { side: Side; reason: string; scores: { side: Side; total: number; score: number }[]; rule: string };
+  waves: ScriptWave[];
+  spells: ScriptSpell[];
+  heroes: ScriptHero[];
+  siege: ScriptRelease | null;
+  clan_castle: ScriptRelease | null;
+  trap_zones: TrapZone[];
+  timeline: TimelineStep[];
+  duration_s: number;
+  image_size: [number, number];
+  tile_px: number | null;
+  air_army: boolean;
+  notes: string[];
+}
+export interface ScriptRound {
+  round: number;
+  errors: ValidatorError[];
+  objections: Objection[];
+  verdict: string | null;
+  changed_fields: string[];
 }
