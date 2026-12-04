@@ -19,7 +19,7 @@ Nothing has been run against real data yet (no CoC credentials, Gemini key or re
 |---|---|---|---|
 | **Battle & Scouting (30%)** | Base Scout reads a screenshot, paste, drop or shared window and finds key defenses with box ids. Battle Strategist plans; a timed Attack Script with spells, heroes and siege follows. Trap zones are estimated in code. The Critic reviews with trap and path findings before the plan is shown. | `backend/app/agents/scout.py`, `strategist.py`, `critic.py`, `backend/app/checks/scout_counts.py`, `army.py`, `script.py`, `traps.py`, `overlays.py` | Screenshot: `docs/screenshots/attack-blueprint.png` (fixture). Scout accuracy: **not measured yet**, run `cd backend; uv run python ../scripts/benchmark.py --village ../demo_pack/exports/village.json`, then see [docs/EVIDENCE.md](docs/EVIDENCE.md) |
 | **Upgrade & Economy (25%)** | Player state from the official API plus the in-game village export (builders, lab, hero timers). War or CWL schedule with its source and times. Callouts, hero lock before war, pin or veto and re-plan. | `backend/app/village.py`, `village_export.py`, `agents/village_optimizer.py`, `checks/schedule.py`, `checks/callouts.py`, `council/village_graph.py` | Screenshot: `docs/screenshots/village-planner.png` (fixture). Real-data run: **not measured yet** (needs CoC credentials) |
-| **Agent Teamwork & Guardrails (25%)** | Validator, Critic and Strategist or Optimizer revise each other (max two rounds, then a human decides). Lessons from past outcomes. Rules editor with a "Rules check". Per-run, per-token and per-day caps that stop a run. | `backend/app/council/graph.py`, `memory.py`, `rules.py`, `checks/rules_check.py`, `llm.py` | Screenshot: `docs/screenshots/rules-memory.png` (fixture). Tests: `cd backend; uv run pytest -q` (166 passed on the last run, with the model stubbed). Objections that changed a plan, validator repairs, rule checks: [docs/EVIDENCE.md](docs/EVIDENCE.md), **not measured yet** until a run exists: `cd backend; uv run python ../scripts/make_evidence.py` |
+| **Agent Teamwork & Guardrails (25%)** | Validator, Critic and Strategist or Optimizer revise each other (max two rounds, then a human decides). Lessons from past outcomes. Rules editor with a "Rules check". Per-run, per-token and per-day caps that stop a run. | `backend/app/council/graph.py`, `memory.py`, `rules.py`, `checks/rules_check.py`, `llm.py` | Screenshot: `docs/screenshots/rules-memory.png` (fixture). Tests: `cd backend; uv run pytest -q` (244 passed, 1 skipped on the last run, with the model stubbed). Objections that changed a plan, validator repairs, rule checks: [docs/EVIDENCE.md](docs/EVIDENCE.md), **not measured yet** until a run exists: `cd backend; uv run python ../scripts/make_evidence.py` |
 | **Dashboard & Polish (20%)** | War Room live feed with a rationale on every model step, annotated Attack Blueprint, interactive upgrade timeline, Pause and Override on every run, plain-English briefings, Judge view. | `frontend/src/pages/`, `frontend/src/components/war-room/`, `backend/app/routes/ws.py`, `events.py` | Screenshots: `docs/screenshots/war-room.png`, `judge-view.png` (fixture). Browser checks: `scripts/flows.ts` (31 checks, see CRITERIA.md) |
 
 ## Why RaidAid
@@ -109,12 +109,12 @@ uv run python ../scripts/make_evidence.py
 
 ## Screenshots
 
-Six are wanted, in `docs/screenshots/`. Five exist today as synthetic QA-fixture images (layout only, not real data); `scout-review.png` is missing.
+Six screenshots, all in `docs/screenshots/`. All come from the synthetic QA fixture (a drawn base, a stubbed model), so they show layout only, not real results.
 
 | File | Screen |
 |---|---|
 | `docs/screenshots/war-room.png` | War Room |
-| `docs/screenshots/scout-review.png` | Scout Review (not captured yet) |
+| `docs/screenshots/scout-review.png` | Scout Review after a scan, boxes visible. **Replay data**: the fixture's stored scan, replayed through the page |
 | `docs/screenshots/attack-blueprint.png` | Attack Blueprint |
 | `docs/screenshots/village-planner.png` | Village Planner |
 | `docs/screenshots/rules-memory.png` | Rules & Memory |

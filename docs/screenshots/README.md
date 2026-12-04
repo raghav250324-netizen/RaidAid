@@ -5,14 +5,18 @@ Six screenshots are wanted. Use exactly these filenames (1366x768 PNG).
 | File | Screen | Status |
 |---|---|---|
 | `war-room.png` | War Room with a finished run | QA fixture (synthetic, not real data) |
-| `scout-review.png` | Scout Review after a scan, with the boxes visible | **not captured yet** |
+| `scout-review.png` | Scout Review after a scan, with the boxes visible | **Replay data**: the QA fixture's stored scan, replayed through the page (see below) |
 | `attack-blueprint.png` | Attack Blueprint | QA fixture (synthetic, not real data) |
 | `village-planner.png` | War Room, Village tab (upgrade timeline) | QA fixture (synthetic, not real data) |
 | `rules-memory.png` | Rules page (rules, budgets, memory) | QA fixture (synthetic, not real data) |
 | `judge-view.png` | Judge view (measured baseline comparison) | QA fixture (synthetic, not real data) |
 
-The five existing files were produced by `scripts/snap.ts` from the QA fixture: a drawn base, a stubbed model and a player called "QA fixture".
-They show the layout only. They are **not Replay data and not real results**. Replace them with captures from real data before submitting.
+Five files were produced by `scripts/snap.ts` from the QA fixture: a drawn base, a stubbed model and a player called "QA fixture".
+They show the layout only and are **not real results**.
+
+`scout-review.png` was captured with Playwright in Replay mode (`REPLAY=1`, no model key). Scout Review shows boxes only after a scan, and a scan needs a model, so the capture
+uploaded the fixture's own image through the real page and answered that one request with the fixture's stored scan (`GET /scout/<id>`). Nothing was edited. It is **Replay data**, still synthetic, not a real scan.
+Replace all six with captures from real data when you have a key and a real screenshot.
 
 ## How to capture
 
