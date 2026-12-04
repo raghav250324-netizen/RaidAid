@@ -91,7 +91,7 @@ $env:REPLAY = "1"; ./start.ps1
 ```
 
 Replay serves player and war data from `demo_pack/players` and `demo_pack/wars` and model answers from `backend/replay/`. All of it is labelled **Replay** in the UI.
-**Status: those folders hold no recordings yet** (`demo_pack/` has only placeholder files). A recording is made by running once with keys and `REPLAY=0`;
+**Status: those folders hold no recordings yet** (`demo_pack/` has only empty `.gitkeep` files). A recording is made by running once with keys and `REPLAY=0`;
 every live call and live read saves itself. Until then Replay mode shows friendly "no recorded response" messages instead of results.
 The tests need neither keys nor network: `cd backend; uv run pytest -q`.
 
@@ -106,10 +106,6 @@ cd backend
 uv run python ../scripts/benchmark.py --village ../demo_pack/exports/village.json   # needs demo_pack/screenshots + ground_truth
 uv run python ../scripts/make_evidence.py
 ```
-
-## Demo
-
-Video: TODO (add link). Script: [docs/demo_transcript.md](docs/demo_transcript.md).
 
 ## Screenshots
 
@@ -157,5 +153,3 @@ Frontend: React, Vite, TypeScript, Tailwind, shadcn/ui, lucide-react. Backend: P
 Fonts: Inter, JetBrains Mono, Oxanium. Player and war data come from the official Clash of Clans API via coc.py; unit and building facts come from coc.py's static data in `backend/app/game_data.py`, and anything it does not know stays "Unknown".
 
 This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy
-
-Team: TODO (add names).
