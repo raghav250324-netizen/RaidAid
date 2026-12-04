@@ -224,7 +224,7 @@ def run_benchmark(demo_pack: Path = DEMO_PACK, village: dict | None = None, defa
                 entry["approaches"][name] = {"error": str(e)}
         images.append(entry)
 
-    ok = lambda name: [i["approaches"][name] for i in images if "detection" in i["approaches"].get(name, {})]  # noqa: E731
+    ok = lambda name: [i["approaches"][name] for i in images if "detection" in i["approaches"].get(name, {})]
     result = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "mode": "replay" if settings.replay else "live",

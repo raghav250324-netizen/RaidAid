@@ -19,7 +19,7 @@ from app.routes.scout import router as scout_router
 from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
 
-from app.security import (  # noqa: E402
+from app.security import (
     SECURITY_HEADERS,
     TAG_MAX_LENGTH,
     BodyLimitMiddleware,

@@ -7,7 +7,7 @@ from app import db, llm
 from app.checks.risk import compute_risk, entry_side_factor, heroes_factor, objections_factor, spell_coverage_factor, validator_factor
 from app.council.state import Critique, Objection
 from app.main import app
-from app.replan import Replan, ReplanAction, ReplanRequest, UsedSoFar, remaining, validate_replan
+from app.replan import Replan, ReplanAction, UsedSoFar, remaining, validate_replan
 from app.routes import runs as runs_route
 
 client = TestClient(app)

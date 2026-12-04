@@ -125,7 +125,7 @@ def test_cache_expires(tmp_path, monkeypatch):
 
 
 def war_object(state="inWar"):
-    side = lambda ms: SimpleNamespace(members=[SimpleNamespace(tag=t, name=t, town_hall=th, map_position=p) for t, th, p in ms])  # noqa: E731
+    side = lambda ms: SimpleNamespace(members=[SimpleNamespace(tag=t, name=t, town_hall=th, map_position=p) for t, th, p in ms])
     return SimpleNamespace(state=state, is_cwl=False, team_size=2, clan=side([("#A", 14, 1), ("#B", 10, 2)]), opponent=side([("#E1", 14, 1), ("#E2", 14, 2)]))
 
 

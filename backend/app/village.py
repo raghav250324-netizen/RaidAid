@@ -3,7 +3,7 @@ Built from the official API. Fields the API cannot tell us stay None (= Unknown)
 hero upgrading status and army/spell capacity (these come from the village export, not built yet)."""
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import timezone
 from pathlib import Path
 
 import coc

@@ -1,6 +1,5 @@
 """Memory across runs: outcomes (what really happened) and lessons (one line the Critic learned).
 The `runs` table lives in app/db.py; outcomes and lessons point at it by run_id."""
-import json
 from datetime import datetime, timezone
 
 from app import db

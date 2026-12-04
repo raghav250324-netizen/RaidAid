@@ -6,7 +6,7 @@ The rows below are the four judging metrics and the sub-items given in the task 
 **What "verified" means here.** There are no CoC API credentials, Gemini key, real screenshots or village exports on this machine
 (`backend/.env` is blank), so **nothing has been run against real data**. Every row has two proofs, and the last column says which kind is missing:
 
-1. **Tests:** `cd backend; uv run pytest -q` (166 tests; the model is stubbed, the validators, scheduler, budgets and rules are the real code).
+1. **Tests:** `cd backend; uv run pytest -q` (242 passed, 1 skipped, 94% line coverage of `backend/app`; the model is stubbed, the validators, scheduler, budgets and rules are the real code).
 2. **Fixture in a real browser:** `scripts/seed_qa.py` builds a synthetic base and a village (clearly named "QA fixture", never real data) through the real code,
    and `scripts/flows.ts` drives Chromium through each flow (31 checks, all passing), `scripts/snap.ts` saves screenshots at 1366x768 and 1920x1080.
 

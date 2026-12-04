@@ -6,7 +6,7 @@ from app.agents.script import build_attack_script
 from app.agents.scout import ALLOWED_LABELS
 from app.checks.scout_counts import build_scout_view
 from app.council import graph
-from app.council.state import Briefing, Critique, Plan, RankedItem, VillageRanking
+from app.council.state import Critique, Plan, VillageRanking
 from tests import test_benchmark as bench
 from tests import test_script as scripts
 from tests.test_village import RANK, VILLAGE, village_state

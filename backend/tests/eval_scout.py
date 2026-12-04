@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import db  # noqa: E402
+from app import db
 
 GROUND_TRUTH_DIR = Path(__file__).resolve().parents[2] / "demo_pack" / "ground_truth"
 MIN_IOU = 0.3  # a detection matches a real defense if same label and boxes overlap at least this much

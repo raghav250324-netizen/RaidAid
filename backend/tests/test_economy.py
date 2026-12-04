@@ -8,13 +8,13 @@ from app import db, game_data, llm
 from app.checks.callouts import economy_callouts, progression_briefing
 from app.checks.schedule import build_candidates, validate_ranking
 from app.council import graph
-from app.council.state import Critique, ObjectionAnswer, RankedItem
+from app.council.state import ObjectionAnswer, RankedItem
 from app.main import app
 from app.routes import runs as runs_route
 from app.village import VillageError, fetch_war_windows
 from app.village_export import parse_export
 from tests.test_council import HIGH
-from tests.test_village import KING_HOURS, RANK, RULES, VILLAGE, FakeLLM, critique, village_state
+from tests.test_village import RANK, RULES, VILLAGE, FakeLLM, critique, village_state
 
 client = TestClient(app)
 NOW = datetime(2030, 1, 1, 12, tzinfo=timezone.utc)
@@ -165,7 +165,7 @@ def test_war_window_says_where_it_came_from(monkeypatch, tmp_path):
     from app import village
 
     def war(is_cwl):
-        t = lambda h: SimpleNamespace(time=datetime(2030, 1, 1, h))  # noqa: E731
+        t = lambda h: SimpleNamespace(time=datetime(2030, 1, 1, h))
         return SimpleNamespace(state="inWar", is_cwl=is_cwl, start_time=t(1), end_time=t(2))
 
     def login_with(w):

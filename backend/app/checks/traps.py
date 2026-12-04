@@ -47,14 +47,14 @@ def trap_zones(items: list[dict], width: float, height: float, tile_px: float | 
     if not tile_px or not items:
         return []
     boxes = [_px_box(i, width, height) for i in items]
-    px = lambda pts: [(x / 1000 * width, y / 1000 * height) for x, y in pts]  # noqa: E731
+    px = lambda pts: [(x / 1000 * width, y / 1000 * height) for x, y in pts]
     zones: list[dict] = []
 
     def add(kind: str, polygon: list[Point], hole: list[Point] | None = None, note: str = ""):
         zones.append({"id": f"t{len(zones) + 1}", "kind": kind, "guess": GUESS[kind], "basis": (BASIS[kind] + " " + note).strip(),
                       "polygon": _to_units(polygon, width, height), "hole": _to_units(hole, width, height) if hole else None, "label": LABEL})
 
-    open_ground = lambda p: min(dist_to_box(p, b) for b in boxes) > GAP_TILES * tile_px  # noqa: E731
+    open_ground = lambda p: min(dist_to_box(p, b) for b in boxes) > GAP_TILES * tile_px
 
     # 1. open gaps along the planned paths
     found = 0

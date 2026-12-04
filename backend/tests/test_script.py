@@ -85,7 +85,7 @@ def test_deploy_points_must_be_outside_the_base():
 def test_units_and_spells_must_fit_the_plan_and_the_capacity():
     many = draft(waves=[Wave(second=0, units=[UnitCount(unit="Giant", count=11)], deploy_points=[Pt(x=480, y=900)], target_box_ids=["a"], purpose="funnel", reason="x")])
     assert "use 11 Giant but the plan has 10" in texts(errors_of(many)[0]).replace("The waves ", "")
-    cast = lambda: SpellCast(spell="Lightning Spell", target_point=Pt(x=400, y=420), trigger=Trigger(at_second=10), reason="x")  # noqa: E731
+    cast = lambda: SpellCast(spell="Lightning Spell", target_point=Pt(x=400, y=420), trigger=Trigger(at_second=10), reason="x")
     three = draft(spells=[cast(), cast(), cast()])
     assert "3 Lightning Spell cast but the plan has 2" in texts(errors_of(three)[0])
     two = draft(spells=[cast(), cast()])
