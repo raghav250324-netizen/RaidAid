@@ -23,14 +23,42 @@ CREATE TABLE IF NOT EXISTS scout_images (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL
 CREATE TABLE IF NOT EXISTS player_profiles (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);
 """
 
+# Speeds up the lookups the app does on every poll and every run: events and plans of a run, the latest village state,
+# and the call counts behind the budget caps. Created with the tables (and added to an existing database on first use).
+INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id, id);
+CREATE INDEX IF NOT EXISTS idx_plans_run ON plans(run_id, id);
+CREATE INDEX IF NOT EXISTS idx_village_player ON village_states(player_tag, id);
+CREATE INDEX IF NOT EXISTS idx_calls_run ON model_calls(run_id, replayed);
+CREATE INDEX IF NOT EXISTS idx_calls_day ON model_calls(day, replayed);
+"""
+
+_ready: set[str] = set()  # database files whose tables and indexes already exist in this process
+_ready_lock = threading.Lock()
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def ready(path: Path) -> bool:
+    """True when this process already created the tables in `path` and the file is still there."""
+    return str(path) in _ready and path.exists()
+
+
+def mark_ready(path: Path) -> None:
+    with _ready_lock:
+        _ready.add(str(path))
+
+
 def connect() -> sqlite3.Connection:
+    existed = ready(DB_PATH)
     conn = sqlite3.connect(DB_PATH)
-    conn.executescript(SCHEMA)
+    if (
+        not existed
+    ):  # first use of this file in this process, or the file was deleted: create everything once
+        conn.executescript(SCHEMA + INDEXES)
+        mark_ready(DB_PATH)
     return conn
 
 

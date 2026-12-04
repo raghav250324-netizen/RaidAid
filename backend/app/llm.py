@@ -112,6 +112,20 @@ def parse_model_output(schema: type[BaseModel], text: str):
     return parsed
 
 
+_clients: dict[tuple, genai.Client] = {}
+
+
+def _client(api_key: str, timeout_ms: int) -> genai.Client:
+    """One client per key and timeout, shared by every call (building one costs about 60 ms). The SDK wants milliseconds.
+    The class is part of the cache key so a test that swaps in a stand-in client never gets a stale one."""
+    key = (genai.Client, api_key, timeout_ms)
+    if key not in _clients:
+        _clients[key] = genai.Client(
+            api_key=api_key, http_options=types.HttpOptions(timeout=timeout_ms)
+        )
+    return _clients[key]
+
+
 def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes | None = None):
     """Returns (parsed schema instance, replayed: bool)."""
     if not model:
@@ -149,10 +163,7 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     contents: list = [prompt]
     if image:
         contents.insert(0, types.Part.from_bytes(data=image, mime_type="image/jpeg"))
-    client = genai.Client(
-        api_key=settings.gemini_api_key,
-        http_options=types.HttpOptions(timeout=int(settings.llm_timeout_seconds * 1000)),
-    )  # the SDK wants milliseconds
+    client = _client(settings.gemini_api_key, int(settings.llm_timeout_seconds * 1000))
     usage["live_calls"] += 1
     try:
         resp = client.models.generate_content(

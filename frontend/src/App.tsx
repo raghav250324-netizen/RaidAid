@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, useEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,13 +6,16 @@ import { JudgeDrawer } from "@/components/judge/JudgeDrawer";
 import { Rail } from "@/components/shell/Rail";
 import { Wordmark } from "@/components/shell/Logo";
 import { useLastRun } from "@/hooks/useLastRun";
-import AttackBlueprint from "@/pages/AttackBlueprint";
-import RoastMyBase from "@/pages/RoastMyBase";
-import ScoutReview from "@/pages/ScoutReview";
-import Rules from "@/pages/Rules";
-import Village from "@/pages/Village";
-import WarRoom from "@/pages/WarRoom";
-import WarTargets from "@/pages/WarTargets";
+import { RouteBoundary } from "@/components/shell/RouteBoundary";
+
+// Each page is its own chunk, downloaded when first opened, so the first screen loads less code.
+const AttackBlueprint = lazy(() => import("@/pages/AttackBlueprint"));
+const RoastMyBase = lazy(() => import("@/pages/RoastMyBase"));
+const ScoutReview = lazy(() => import("@/pages/ScoutReview"));
+const Rules = lazy(() => import("@/pages/Rules"));
+const Village = lazy(() => import("@/pages/Village"));
+const WarRoom = lazy(() => import("@/pages/WarRoom"));
+const WarTargets = lazy(() => import("@/pages/WarTargets"));
 
 const TITLES: [string, string][] = [
   ["/scout", "Scout"],
@@ -56,19 +59,21 @@ export default function App() {
             </div>
           </header>
           <main id="main" className="min-h-0 flex-1 overflow-y-auto">
-            <Routes>
-              <Route path="/" element={<Navigate to="/scout" replace />} />
-              <Route path="/scout" element={<ScoutReview />} />
-              <Route path="/blueprint" element={<AttackBlueprint />} />
-              <Route path="/blueprint/:runId" element={<AttackBlueprint />} />
-              <Route path="/roast" element={<RoastMyBase />} />
-              <Route path="/targets" element={<WarTargets />} />
-              <Route path="/village" element={<Village />} />
-              <Route path="/rules" element={<Rules />} />
-              <Route path="/war-room" element={<WarRoom />} />
-              <Route path="/war-room/:runId" element={<WarRoom />} />
-              <Route path="*" element={<Navigate to="/scout" replace />} />
-            </Routes>
+            <RouteBoundary>
+              <Routes>
+                <Route path="/" element={<Navigate to="/scout" replace />} />
+                <Route path="/scout" element={<ScoutReview />} />
+                <Route path="/blueprint" element={<AttackBlueprint />} />
+                <Route path="/blueprint/:runId" element={<AttackBlueprint />} />
+                <Route path="/roast" element={<RoastMyBase />} />
+                <Route path="/targets" element={<WarTargets />} />
+                <Route path="/village" element={<Village />} />
+                <Route path="/rules" element={<Rules />} />
+                <Route path="/war-room" element={<WarRoom />} />
+                <Route path="/war-room/:runId" element={<WarRoom />} />
+                <Route path="*" element={<Navigate to="/scout" replace />} />
+              </Routes>
+            </RouteBoundary>
           </main>
           <footer className="shrink-0 border-t border-border px-4 py-2 text-[length:var(--text-xs)] text-muted-foreground">
             This material is unofficial and is not endorsed by Supercell. For more information see

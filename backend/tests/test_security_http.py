@@ -18,6 +18,26 @@ def env(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_server_timing_header_is_a_measured_duration(env):
+    r = client.get("/health")
+    name, value = r.headers["server-timing"].split(";dur=")
+    assert name == "app" and float(value) >= 0
+
+
+def test_the_model_client_is_built_once_per_key_and_timeout(monkeypatch):
+    built = []
+
+    class FakeClient:
+        def __init__(self, **kw):
+            built.append(kw)
+
+    monkeypatch.setattr(llm.genai, "Client", FakeClient)
+    a = llm._client("key-a", 1000)
+    assert llm._client("key-a", 1000) is a
+    assert llm._client("key-b", 1000) is not a
+    assert len(built) == 2
+
+
 def test_security_headers_on_every_response(env):
     for r in (client.get("/health"), client.get("/runs/nope"), client.get("/runs/a b")):
         assert r.headers["x-content-type-options"] == "nosniff"

@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 (ROOT / "qa").mkdir(exist_ok=True)
-os.environ["WAR_COUNCIL_DB"] = str(ROOT / "qa" / "qa.db")
+os.environ.setdefault("WAR_COUNCIL_DB", str(ROOT / "qa" / "qa.db"))  # profile_run.py points this at a temp file
 sys.path.insert(0, str(ROOT / "backend"))
 
 from PIL import Image, ImageDraw  # noqa: E402

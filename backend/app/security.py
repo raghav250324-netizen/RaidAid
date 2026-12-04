@@ -133,7 +133,8 @@ DOCS_CSP = b"frame-ancestors 'none'; base-uri 'none'"
 
 
 class SecurityHeadersMiddleware:
-    """Adds the basic security headers to every HTTP response."""
+    """Adds the basic security headers to every HTTP response, and a Server-Timing header with how long the app took
+    to start answering (measured, shown in the browser dev tools network panel)."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -143,15 +144,18 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
         docs = scope["path"].startswith(DOCS_PATHS)
+        started = time.perf_counter()
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
+                timing = f"app;dur={(time.perf_counter() - started) * 1000:.1f}".encode()
                 names = {name for name, _ in message.get("headers", [])}
                 extra = [
                     (n, DOCS_CSP if (docs and n == b"content-security-policy") else v)
                     for n, v in SECURITY_HEADERS
                     if n not in names
                 ]
+                extra.append((b"server-timing", timing))
                 message = {**message, "headers": [*message.get("headers", []), *extra]}
             await send(message)
 

@@ -13,12 +13,21 @@ CREATE TABLE IF NOT EXISTS lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id
 """
 
 
+_memory_ready: set[str] = (
+    set()
+)  # database files whose memory tables were already checked in this process
+
+
 def _conn():
     conn = db.connect()
+    key = str(db.DB_PATH)
+    if key in _memory_ready and db.DB_PATH.exists():
+        return conn
     cols = [r[1] for r in conn.execute("PRAGMA table_info(lessons)")]
     if cols and "town_hall" not in cols:  # an older, never-written lessons table: replace it
         conn.execute("DROP TABLE lessons")
     conn.executescript(SCHEMA)
+    _memory_ready.add(key)
     return conn
 
 
