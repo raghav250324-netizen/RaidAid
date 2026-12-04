@@ -14,3 +14,8 @@ dependencies = [
     "pytest>=9.2.0",
     "uvicorn[standard]>=0.55.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+]
