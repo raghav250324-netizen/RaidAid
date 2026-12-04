@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 
 import coc
 from fastapi import FastAPI, HTTPException
@@ -10,6 +10,7 @@ from app.routes.clan import router as clan_router
 from app.routes.memory import router as memory_router
 from app.routes.runs import router as runs_router
 from app.routes.scout import router as scout_router
+from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
 
 logger = logging.getLogger("war_council")
@@ -20,6 +21,7 @@ app.include_router(runs_router)
 app.include_router(memory_router)
 app.include_router(benchmark_router)
 app.include_router(clan_router)
+app.include_router(village_router)
 app.include_router(ws_router)
 
 

@@ -123,7 +123,7 @@ export interface Run {
   town_hall?: number;
   plan?: Plan;
   ranking?: { key: string; reason: string }[];
-  schedule?: { war_windows?: { start: string; end: string; state: string }[] };
+  schedule?: VillageSchedule;
   objections?: Objection[];
   validator_errors?: ValidatorError[];
   verdict?: string;
@@ -135,6 +135,10 @@ export interface Run {
   replayed?: boolean;
   war_note?: string;
   pause_requested?: boolean;
+  war_source?: string | null;
+  callouts?: Callout[];
+  progression_briefing?: string[];
+  constraints?: { pin: string[]; veto: string[] } | null;
   script?: AttackScript | null;
   script_status?: "running" | "approved" | "accepted_with_issues" | "failed" | null;
   script_rounds?: ScriptRound[];
@@ -394,4 +398,40 @@ export interface ScriptRound {
   objections: Objection[];
   verdict: string | null;
   changed_fields: string[];
+}
+
+// ---- Village plan (run.schedule and friends) ----
+export interface ScheduleJob {
+  key: string;
+  item: string;
+  from_level: number;
+  to_level: number;
+  start: string;
+  end: string;
+  hours: number | null;
+  cost: { resource: string; amount: number } | null;
+  existing: boolean;
+}
+export interface ScheduleLane {
+  id: string;
+  kind: "hero" | "lab" | "builder";
+  name: string;
+  jobs: ScheduleJob[];
+  idle_gaps: { start: string; end: string; reason: string }[];
+  idle_hours: number;
+}
+export interface VillageSchedule {
+  now: string;
+  horizon_end: string;
+  war_windows: { start: string; end: string; state: string; source?: string }[];
+  lanes: ScheduleLane[];
+  unknowns: string[];
+  assumptions: string[];
+  skipped: { item: string; reason: string }[];
+  rule_checks: { rule: string; ok: boolean | null; detail: string }[];
+}
+export interface Callout {
+  kind: string;
+  severity: "info" | "warning" | "unknown";
+  text: string;
 }

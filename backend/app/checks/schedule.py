@@ -1,4 +1,4 @@
-﻿"""Deterministic scheduler: no LLM. Given what the player has, the war windows, the rules and a ranked
+"""Deterministic scheduler: no LLM. Given what the player has, the war windows, the rules and a ranked
 list of items, it fills each builder, the lab and each hero with upgrades, and checks the rules.
 
 Honesty: costs and times come from game_data. Anything the API cannot tell us (builders, lab status,
@@ -220,7 +220,7 @@ def check_rules(schedule: dict, rules: dict, resources_known: bool) -> list[dict
     ]
 
 
-def validate_ranking(ranking: list[dict], candidates: list[dict]) -> list[dict]:
+def validate_ranking(ranking: list[dict], candidates: list[dict], pinned: list[str] | None = None) -> list[dict]:
     """Code check of the Optimizer's output. Returns errors [{field, text}]."""
     by_key = {c["key"]: c for c in candidates}
     errors, seen = [], set()
@@ -238,4 +238,7 @@ def validate_ranking(ranking: list[dict], candidates: list[dict]) -> list[dict]:
             errors.append({"field": r["key"], "text": f'The {" and ".join(c["unknown"])} of {c["name"]} is Unknown in the game data; the reason must say "Unknown".'})
     if not ranking:
         errors.append({"field": "ranking", "text": "The ranking is empty."})
+    pins = [k for k in pinned or [] if k in by_key]
+    if pins and [r["key"] for r in ranking][: len(pins)] != pins:
+        errors.append({"field": "ranking", "text": "The player pinned these items: they must come first, in this order: " + ", ".join(pins) + "."})
     return errors

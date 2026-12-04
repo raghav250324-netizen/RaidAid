@@ -113,7 +113,8 @@ async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
         await client.close()
     if war is None or war.state not in ("preparation", "inWar"):
         return [], "The clan is not in a war right now. Future wars are Unknown."
-    return [{"start": _utc(war.start_time), "end": _utc(war.end_time), "state": war.state}], "Only the current war is known."
+    source = "Clan War League (current round; the round number is Unknown)" if getattr(war, "is_cwl", False) else "Regular clan war"
+    return [{"start": _utc(war.start_time), "end": _utc(war.end_time), "state": war.state, "source": source}], f"{source}. Only the current war is known."
 
 
 async def fetch_player_attack(clan_tag: str, player_tag: str) -> dict:

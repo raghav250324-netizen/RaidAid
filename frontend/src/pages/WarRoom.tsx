@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { AlertCircle, Crosshair, FileText, Hammer, Swords } from "lucide-react";
+import { AlertCircle, Crosshair, FileText, Swords } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentRoster } from "@/components/war-room/AgentRoster";
+import { VillageTab } from "@/components/village/VillageTab";
 import { BattleMapCard } from "@/components/war-room/BattleMapCard";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
 import { DebateFeed } from "@/components/war-room/DebateFeed";
@@ -166,22 +166,7 @@ export default function WarRoom() {
                 )}
               </TabsContent>
               <TabsContent value="village">
-                {run?.kind === "village" && run.ranking && run.ranking.length > 0 ? (
-                  <Card>
-                    <CardContent className="space-y-2 p-4">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Upgrade ranking, best first</p>
-                      <ol className="space-y-2 text-sm">
-                        {run.ranking.map((r, i) => (
-                          <li key={r.key} className="flex gap-3"><span className="font-mono text-muted-foreground">{i + 1}</span><span>{r.key}<span className="block text-xs text-muted-foreground">{r.reason}</span></span></li>
-                        ))}
-                      </ol>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <EmptyState icon={Hammer} title="No village run" text="Rank your upgrades and schedule them around the clan's war.">
-                    <Button nativeButton={false} render={<Link to="/village" />}>Plan my upgrades</Button>
-                  </EmptyState>
-                )}
+                <VillageTab run={run} />
               </TabsContent>
             </Tabs>
           </div>

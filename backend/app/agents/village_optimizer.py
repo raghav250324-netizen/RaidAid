@@ -1,4 +1,4 @@
-﻿"""Village Optimizer: ranks upgrade candidates by the player's priority. Code (app/checks/schedule.py) schedules and validates."""
+"""Village Optimizer: ranks upgrade candidates by the player's priority. Code (app/checks/schedule.py) schedules and validates."""
 import json
 
 from app import llm
@@ -17,6 +17,8 @@ def run_optimizer(state: VillageRunState) -> tuple[dict, bool]:
         "village": {"town_hall": state["village"]["town_hall"], "heroes": state["village"]["heroes"]},
         "lessons": state["lessons"],
     }
+    if state.get("constraints"):
+        data["constraints"] = state["constraints"]  # the player pinned and vetoed items on the timeline
     if state.get("ranking"):
         data.update(previous_ranking=state["ranking"], validator_errors=state["validator_errors"], objections=state["objections"],
                     schedule_summary=_summary(state["schedule"]))

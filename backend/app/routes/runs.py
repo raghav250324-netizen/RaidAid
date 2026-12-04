@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -29,9 +29,22 @@ class BattleRequest(BaseModel):
     roast: bool = False  # Roast My Base: the map is the player's own base, the plan is the strongest attack against it
 
 
+class Loot(BaseModel):
+    """Current amounts the player typed in. Used only for the resources the village export did not give."""
+    gold: int | None = Field(None, ge=0)
+    elixir: int | None = Field(None, ge=0)
+    dark_elixir: int | None = Field(None, ge=0)
+
+
 class VillageRequest(BaseModel):
     player_tag: str
     clan_tag: str
+    loot: Loot | None = None
+
+
+class ConstraintsRequest(BaseModel):
+    pin: list[str] = []  # upgrade keys that must be ranked first, in this order
+    veto: list[str] = []  # upgrade keys that must not be planned
 
 
 class HumanAnswer(BaseModel):
@@ -100,11 +113,14 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
     except VillageError as e:
         raise HTTPException(400, str(e))
 
+    if body.loot:  # export amounts win; typed amounts fill the rest
+        typed = {name: amount for name, amount in (("Gold", body.loot.gold), ("Elixir", body.loot.elixir), ("Dark Elixir", body.loot.dark_elixir)) if amount is not None}
+        village = {**village, "resources": {**typed, **(village.get("resources") or {})}}
     candidates = build_candidates(village)
     battle = db.latest_run(village["player_tag"], "battle", FINISHED)
     run = db.create_run(
         {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "war_note": war_note, "battle_run_id": battle["id"] if battle else None}
+         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "war_note": war_note, "war_source": (war_windows[0].get("source") if war_windows else None), "battle_run_id": battle["id"] if battle else None}
     )
     state = {
         "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,
@@ -114,6 +130,33 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
     }
     background.add_task(run_graph, run["id"], state)
     return {"run_id": run["id"], "status": "running"}
+
+
+@router.post("/runs/{run_id}/constraints")
+async def set_constraints(run_id: str, body: ConstraintsRequest, background: BackgroundTasks):
+    """The player pins or vetoes upgrades on the timeline. The Village Optimizer re-plans, the code checks and the Critic re-check."""
+    run = _get_run_or_404(run_id)
+    if run.get("kind") != "village":
+        raise HTTPException(409, "Pins and vetoes are for village runs.")
+    if run["status"] == "running":
+        raise HTTPException(409, "Pause the run or wait for it to stop before changing the plan.")
+    village = db.latest_village_state(run["player_tag"])
+    if village is None:
+        raise HTTPException(409, "The village data is missing. Start a new village run.")
+    candidates = build_candidates(village)
+    keys = {c["key"] for c in candidates}
+    unknown = [k for k in body.pin + body.veto if k not in keys]
+    if unknown:
+        raise HTTPException(400, "Not an upgrade candidate: " + ", ".join(unknown))
+    if set(body.pin) & set(body.veto):
+        raise HTTPException(400, "An upgrade cannot be both pinned and vetoed.")
+    constraints = {"pin": body.pin, "veto": body.veto}
+    values = {"constraints": constraints, "candidates": [c for c in candidates if c["key"] not in body.veto], "ranking": [], "round": 0,
+              "objections": [], "unanswered": [], "validator_errors": [], "answers": [], "verdict": ""}
+    db.update_run(run_id, status="running", constraints=constraints, pending_question=None, pause_requested=False, round=0)
+    emit(run_id, "Human", "constraints", f"You pinned {len(body.pin)} and vetoed {len(body.veto)} upgrade(s). Re-planning...", constraints)
+    background.add_task(run_graph, run_id, None, None, (values, "__start__"))
+    return {"run_id": run_id, "status": "running"}
 
 
 @router.get("/runs/{run_id}")
@@ -260,4 +303,5 @@ async def record_outcome(run_id: str, body: OutcomeRequest):
     memory.add_lesson(run_id, run["town_hall"], text, outcome_id)
     emit(run_id, "Critic", "lesson", text, {**outcome, "town_hall": run["town_hall"]})
     return {"outcome": {"run_id": run_id, **outcome}, "lesson": text, "replayed": replayed}
+
 

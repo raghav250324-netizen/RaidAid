@@ -1,4 +1,4 @@
-﻿"""Shared shapes: the Plan the Strategist writes, the Critic's output, and the graph state."""
+"""Shared shapes: the Plan the Strategist writes, the Critic's output, and the graph state."""
 from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
@@ -131,6 +131,7 @@ class VillageRunState(TypedDict, total=False):
     human: dict
     conflicts: list[dict]
     conflict_notes: list[dict]
+    constraints: dict  # {"pin": [keys], "veto": [keys]} set by the player on the upgrade timeline
     live_calls: int
 
 

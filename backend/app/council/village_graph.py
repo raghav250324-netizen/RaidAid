@@ -1,4 +1,4 @@
-﻿"""The village-upgrade council as a LangGraph graph:
+"""The village-upgrade council as a LangGraph graph:
 
 optimizer -> schedule + validate (code) -> critic -> [revise | finalize | ask human]
 
@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from app import db
 from app.agents.critic import run_conflict_notes, run_critic_village
 from app.agents.village_optimizer import run_optimizer
+from app.checks.callouts import economy_callouts, progression_briefing
 from app.checks.conflicts import find_conflicts
 from app.checks.schedule import build_schedule, validate_ranking
 from app.council.graph import MAX_ROUNDS, _blocking, _live, ask_human_node, escalate_node, pausable, rejected_node, _unresolved, CODE, CRITIC
@@ -32,7 +33,7 @@ def optimizer_node(state: VillageRunState):
 
 def schedule_node(state: VillageRunState):
     run_id = state["run_id"]
-    errors = validate_ranking(state["ranking"], state["candidates"])
+    errors = validate_ranking(state["ranking"], state["candidates"], (state.get("constraints") or {}).get("pin"))
     valid = {c["key"] for c in state["candidates"]}
     schedule = build_schedule(state["village"], state["war_windows"], state["rules"], [r["key"] for r in state["ranking"] if r["key"] in valid],
                               state["candidates"], datetime.fromisoformat(state["now"]))
@@ -84,10 +85,13 @@ def finalize_node(state: VillageRunState):
     if conflicts:
         notes, replayed = run_conflict_notes({**state, "conflicts": conflicts})
         live = _live(state, replayed)
+    callouts = economy_callouts(state["village"], state["schedule"], state["rules"], datetime.fromisoformat(state["now"]))
+    run = db.get_run(run_id) or {}
+    briefing = progression_briefing(state["village"], state["schedule"], callouts, run.get("war_source"))
     unresolved = _unresolved(state)
     status = "accepted_with_issues" if unresolved else "approved"
     equipment = [r for r in state["ranking"] if r["key"].startswith("equipment:")]
-    db.update_run(run_id, status=status, conflicts=conflicts, conflict_notes=notes, conflict_notes_info=notes_missing, equipment_queue=equipment,
+    db.update_run(run_id, callouts=callouts, progression_briefing=briefing, status=status, conflicts=conflicts, conflict_notes=notes, conflict_notes_info=notes_missing, equipment_queue=equipment,
                   pending_question=None, replayed=live == 0)
     emit(run_id, CRITIC, "conflicts", f"{len(conflicts)} conflict(s) with the battle plan." if conflicts else (notes_missing[0] if notes_missing else "No conflicts with the battle plan."),
          {"conflicts": conflicts, "notes": notes})
