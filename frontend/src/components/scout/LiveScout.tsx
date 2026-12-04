@@ -48,9 +48,16 @@ export function LiveScout({ townHall, onOpen }: Props) {
       stream.current = s;
       s.getVideoTracks()[0].addEventListener("ended", stop); // the player stopped sharing from the browser bar
       setSharing(true);
-      requestAnimationFrame(() => { if (video.current) { video.current.srcObject = s; void video.current.play(); } });
+      requestAnimationFrame(() => {
+        if (video.current) {
+          video.current.srcObject = s;
+          void video.current.play();
+        }
+      });
     } catch {
-      setError("Screen share was cancelled or blocked. Click Live scout again and choose the emulator or phone-mirror window.");
+      setError(
+        "Screen share was cancelled or blocked. Click Live scout again and choose the emulator or phone-mirror window.",
+      );
     }
   };
 
@@ -67,19 +74,30 @@ export function LiveScout({ townHall, onOpen }: Props) {
 
   const scanFrame = useCallback(async (): Promise<boolean> => {
     if (busy.current) return true;
-    if (!townHall) { setError("Enter the enemy Town Hall level first."); return false; }
+    if (!townHall) {
+      setError("Enter the enemy Town Hall level first.");
+      return false;
+    }
     busy.current = true;
     setScanning(true);
     try {
       const usage = await api.usage().catch(() => null);
       if (usage && (usage.blocked || usage.live_calls >= usage.max_live_calls)) {
-        setError(usage.blocked_reason ?? "The model call budget is used up, so scanning stopped. Restart the server or raise the cap in Rules.");
+        setError(
+          usage.blocked_reason ??
+            "The model call budget is used up, so scanning stopped. Restart the server or raise the cap in Rules.",
+        );
         return false;
       }
       const frame = await grab();
-      if (!frame) { setError("No picture from the shared window yet. Wait a second and try again."); return false; }
+      if (!frame) {
+        setError("No picture from the shared window yet. Wait a second and try again.");
+        return false;
+      }
       const map = await api.createScout(frame, townHall);
-      setScans((prev) => [{ at: new Date().toLocaleTimeString(), map, frame }, ...prev].slice(0, 5));
+      setScans((prev) =>
+        [{ at: new Date().toLocaleTimeString(), map, frame }, ...prev].slice(0, 5),
+      );
       setError(null);
       return true;
     } catch (e) {
@@ -94,38 +112,88 @@ export function LiveScout({ townHall, onOpen }: Props) {
   useEffect(() => {
     if (!auto || !sharing) return;
     const seconds = Math.max(MIN_INTERVAL_S, Number(every) || MIN_INTERVAL_S);
-    const timer = window.setInterval(async () => { if (!(await scanFrame())) setAuto(false); }, seconds * 1000);
+    const timer = window.setInterval(async () => {
+      if (!(await scanFrame())) setAuto(false);
+    }, seconds * 1000);
     return () => window.clearInterval(timer);
   }, [auto, sharing, every, scanFrame]);
 
-  if (!supported) return <p className="text-xs text-muted-foreground">Live scout needs a browser that can share a screen (Chrome or Edge). Upload a screenshot instead.</p>;
+  if (!supported)
+    return (
+      <p className="text-xs text-muted-foreground">
+        Live scout needs a browser that can share a screen (Chrome or Edge). Upload a screenshot
+        instead.
+      </p>
+    );
 
   return (
     <div className="space-y-3">
       {!sharing ? (
-        <Button variant="secondary" onClick={start}><MonitorUp /> Live scout</Button>
+        <Button variant="secondary" onClick={start}>
+          <MonitorUp /> Live scout
+        </Button>
       ) : (
         <div className="space-y-2">
-          <video ref={video} muted playsInline className="max-h-56 w-full rounded-lg border border-border bg-bg object-contain" aria-label="Shared window preview" />
+          <video
+            ref={video}
+            muted
+            playsInline
+            className="max-h-56 w-full rounded-lg border border-border bg-bg object-contain"
+            aria-label="Shared window preview"
+          />
           <div className="flex flex-wrap items-end gap-2">
-            <Button onClick={scanFrame} disabled={scanning}><ScanLine /> {scanning ? "Scanning…" : "Scan this frame"}</Button>
-            <Toggle variant="outline" pressed={auto} onPressedChange={setAuto} disabled={scanning && !auto}>Auto-scan</Toggle>
+            <Button onClick={scanFrame} disabled={scanning}>
+              <ScanLine /> {scanning ? "Scanning…" : "Scan this frame"}
+            </Button>
+            <Toggle
+              variant="outline"
+              pressed={auto}
+              onPressedChange={setAuto}
+              disabled={scanning && !auto}
+            >
+              Auto-scan
+            </Toggle>
             <div className="space-y-1">
-              <Label htmlFor="every" className="text-xs">every (seconds, at least {MIN_INTERVAL_S})</Label>
-              <Input id="every" className="w-20" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} />
+              <Label htmlFor="every" className="text-xs">
+                every (seconds, at least {MIN_INTERVAL_S})
+              </Label>
+              <Input
+                id="every"
+                className="w-20"
+                inputMode="numeric"
+                value={every}
+                onChange={(e) => setEvery(e.target.value)}
+              />
             </div>
-            <Button variant="ghost" onClick={stop}><Square /> Stop sharing</Button>
+            <Button variant="ghost" onClick={stop}>
+              <Square /> Stop sharing
+            </Button>
           </div>
-          <p className="text-xs text-muted-foreground">Auto-scan uses one model call per frame and stops by itself when the call budget is used up.</p>
+          <p className="text-xs text-muted-foreground">
+            Auto-scan uses one model call per frame and stops by itself when the call budget is used
+            up.
+          </p>
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       {scans.length > 0 && (
         <ul className="space-y-1 text-sm" aria-label="Live scans">
           {scans.map((s) => (
-            <li key={s.map.id + s.at} className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
-              <span><span className="font-mono text-xs text-muted-foreground">{s.at}</span> {s.map.items.length} detections{s.map.cached ? " (same frame as before)" : ""}</span>
-              <Button size="sm" variant="secondary" onClick={() => onOpen(s.map, s.frame)}>Review this scan</Button>
+            <li
+              key={s.map.id + s.at}
+              className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1"
+            >
+              <span>
+                <span className="font-mono text-xs text-muted-foreground">{s.at}</span>{" "}
+                {s.map.items.length} detections{s.map.cached ? " (same frame as before)" : ""}
+              </span>
+              <Button size="sm" variant="secondary" onClick={() => onOpen(s.map, s.frame)}>
+                Review this scan
+              </Button>
             </li>
           ))}
         </ul>

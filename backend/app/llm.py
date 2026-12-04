@@ -1,4 +1,5 @@
 """The only place that calls a model: budget cap, usage counts, record/replay."""
+
 import contextvars
 import hashlib
 import json
@@ -31,7 +32,9 @@ class BudgetError(LLMError):
         self.kind = kind
 
 
-current_run: contextvars.ContextVar[str | None] = contextvars.ContextVar("current_run", default=None)
+current_run: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "current_run", default=None
+)
 
 
 @contextmanager
@@ -47,15 +50,31 @@ def run_context(run_id: str | None):
 def budget_state(run_id: str | None = None) -> dict:
     """{"blocked": bool, "kind": str | None, "message": str | None}: would the next live call be allowed?"""
     r = rules.load()
-    day_cap, run_cap, token_cap = r["max_calls_per_day"], r["max_calls_per_run"], r["max_tokens_per_run"]
+    day_cap, run_cap, token_cap = (
+        r["max_calls_per_day"],
+        r["max_calls_per_run"],
+        r["max_tokens_per_run"],
+    )
     if db.calls_today() >= day_cap:
-        return {"blocked": True, "kind": "day_calls", "message": f"The daily limit of {day_cap:,} model calls is used up. It resets tomorrow (UTC), or raise the limit in Rules."}
+        return {
+            "blocked": True,
+            "kind": "day_calls",
+            "message": f"The daily limit of {day_cap:,} model calls is used up. It resets tomorrow (UTC), or raise the limit in Rules.",
+        }
     if run_id:
         u = db.run_usage(run_id)
         if u["live_calls"] >= run_cap:
-            return {"blocked": True, "kind": "run_calls", "message": f"This run used its limit of {run_cap:,} model calls. Raise the limit in Rules and start it again."}
+            return {
+                "blocked": True,
+                "kind": "run_calls",
+                "message": f"This run used its limit of {run_cap:,} model calls. Raise the limit in Rules and start it again.",
+            }
         if u["input_tokens"] + u["output_tokens"] >= token_cap:
-            return {"blocked": True, "kind": "run_tokens", "message": f"This run used its limit of {token_cap:,} tokens. Raise the limit in Rules and start it again."}
+            return {
+                "blocked": True,
+                "kind": "run_tokens",
+                "message": f"This run used its limit of {token_cap:,} tokens. Raise the limit in Rules and start it again.",
+            }
     return {"blocked": False, "kind": None, "message": None}
 
 
@@ -99,7 +118,14 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
         raise LLMError("Model id is not set. Fill VISION_MODEL and TEXT_MODEL in backend/.env.")
     prompt = SAFETY_PREAMBLE + prompt
     key = hashlib.sha256(
-        b"|".join([model.encode(), prompt.encode(), json.dumps(schema.model_json_schema(), sort_keys=True).encode(), image or b""])
+        b"|".join(
+            [
+                model.encode(),
+                prompt.encode(),
+                json.dumps(schema.model_json_schema(), sort_keys=True).encode(),
+                image or b"",
+            ]
+        )
     ).hexdigest()
     path: Path = safe_join(REPLAY_DIR, f"{key}.json")  # the key is a hash, so this is a second lock
 
@@ -113,7 +139,9 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     if not settings.gemini_api_key:
         raise LLMError("GEMINI_API_KEY is not set in backend/.env.")
     if usage["live_calls"] >= MAX_CALLS:
-        raise BudgetError("server_calls", "Model call budget reached. Restart the server to reset it.")
+        raise BudgetError(
+            "server_calls", "Model call budget reached. Restart the server to reset it."
+        )
     state = budget_state(run_id)
     if state["blocked"]:
         raise BudgetError(state["kind"], state["message"])
@@ -121,19 +149,26 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     contents: list = [prompt]
     if image:
         contents.insert(0, types.Part.from_bytes(data=image, mime_type="image/jpeg"))
-    client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=int(settings.llm_timeout_seconds * 1000)))  # the SDK wants milliseconds
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=int(settings.llm_timeout_seconds * 1000)),
+    )  # the SDK wants milliseconds
     usage["live_calls"] += 1
     try:
         resp = client.models.generate_content(
             model=model,
             contents=contents,
-            config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema, temperature=0),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json", response_schema=schema, temperature=0
+            ),
         )
         parsed = parse_model_output(schema, resp.text)
     except Exception as e:
         raise LLMError("The AI model call failed. Try again.") from e
     meta = resp.usage_metadata
-    tokens_in, tokens_out = ((meta.prompt_token_count or 0), (meta.candidates_token_count or 0)) if meta else (0, 0)
+    tokens_in, tokens_out = (
+        ((meta.prompt_token_count or 0), (meta.candidates_token_count or 0)) if meta else (0, 0)
+    )
     usage["input_tokens"] += tokens_in
     usage["output_tokens"] += tokens_out
     db.log_call(run_id, False, tokens_in, tokens_out)

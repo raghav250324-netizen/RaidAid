@@ -1,12 +1,15 @@
 """All settings, read from environment variables (or backend/.env, which is only a way to set them).
 Secrets live nowhere else: not in source, not in the database, not in logs (see app/security.py)."""
+
 from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-MIN_SECRET_LENGTH = 6  # shorter values are not treated as secrets when redacting (they would match ordinary words)
+MIN_SECRET_LENGTH = (
+    6  # shorter values are not treated as secrets when redacting (they would match ordinary words)
+)
 
 
 class Settings(BaseSettings):
@@ -27,7 +30,9 @@ class Settings(BaseSettings):
 
     # Security and networking (all optional; the defaults suit local development).
     frontend_origin: str = "http://localhost:5173,http://127.0.0.1:5173"  # comma-separated origins allowed by CORS and the WebSocket
-    rate_limit_per_minute: int = 30  # per client IP on the expensive endpoints; 0 turns the limit off
+    rate_limit_per_minute: int = (
+        30  # per client IP on the expensive endpoints; 0 turns the limit off
+    )
     coc_timeout_seconds: float = 20.0  # every call to the Clash of Clans API
     llm_timeout_seconds: float = 90.0  # every call to Gemini
 

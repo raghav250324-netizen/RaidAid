@@ -1,5 +1,13 @@
 import { NavLink } from "react-router-dom";
-import { Crosshair, Flame, Hammer, ScanLine, SlidersHorizontal, Swords, Target } from "lucide-react";
+import {
+  Crosshair,
+  Flame,
+  Hammer,
+  ScanLine,
+  SlidersHorizontal,
+  Swords,
+  Target,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 interface Item {
@@ -20,14 +28,19 @@ export function Rail({ lastRun }: { lastRun: string | null }) {
     { to: "/rules", label: "Rules", icon: SlidersHorizontal },
   ];
   return (
-    <nav aria-label="Main" className="flex w-[var(--rail-width)] shrink-0 flex-col items-stretch gap-1 border-r border-border bg-surface px-1 py-2">
+    <nav
+      aria-label="Main"
+      className="flex w-[var(--rail-width)] shrink-0 flex-col items-stretch gap-1 border-r border-border bg-surface px-1 py-2"
+    >
       {items.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={label}
           to={to}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 whitespace-nowrap rounded-lg px-1 py-2 text-[length:var(--text-xs)] outline-none transition-colors duration-[var(--dur)] ease-out focus-visible:ring-2 focus-visible:ring-ring ${
-              isActive ? "bg-raised text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground"
+              isActive
+                ? "bg-raised text-foreground"
+                : "text-muted-foreground hover:bg-raised hover:text-foreground"
             }`
           }
         >

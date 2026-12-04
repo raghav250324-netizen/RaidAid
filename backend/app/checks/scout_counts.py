@@ -1,5 +1,6 @@
-﻿"""Pure code, no LLM: cleans what the Base Scout returned (drops unknown labels and bad boxes), flags suspicious counts,
+"""Pure code, no LLM: cleans what the Base Scout returned (drops unknown labels and bad boxes), flags suspicious counts,
 and groups the defenses by side of the Town Hall. The model reads the picture; this module does all the counting."""
+
 import math
 from collections import Counter
 
@@ -39,10 +40,17 @@ def clean_items(raw_items: list[dict], allowed_labels: tuple[str, ...]) -> list[
                 n += 1
             item_id = f"d{n}"
         used_ids.add(item_id)
-        items.append({
-            "id": item_id, "label": label, "box_2d": [round(v) for v in (y1, x1, y2, x2)], "confidence": round(confidence, 2),
-            "level": _clean_level(raw.get("level")),  # only ever typed by the player: a screenshot cannot show it
-        })
+        items.append(
+            {
+                "id": item_id,
+                "label": label,
+                "box_2d": [round(v) for v in (y1, x1, y2, x2)],
+                "confidence": round(confidence, 2),
+                "level": _clean_level(
+                    raw.get("level")
+                ),  # only ever typed by the player: a screenshot cannot show it
+            }
+        )
     return items
 
 
@@ -52,7 +60,9 @@ def count_flags(items: list[dict], town_hall: int) -> list[dict]:
     for label, count in Counter(i["label"] for i in items).items():
         limit = max_count(label, town_hall)
         if limit is not None and count > limit:
-            flags.append({"type": "count_above_limit", "label": label, "count": count, "limit": limit})
+            flags.append(
+                {"type": "count_above_limit", "label": label, "count": count, "limit": limit}
+            )
     return flags
 
 
@@ -84,7 +94,16 @@ def group_by_side(items: list[dict]) -> tuple[dict[str, str], dict[str, dict], l
     """Returns (item id -> side, per-side counts, flags). Town Hall itself is not a key defense."""
     hall = find_town_hall(items)
     if hall is None:
-        return {}, {}, [{"type": "no_town_hall", "message": "Town Hall not found, so sides cannot be computed."}]
+        return (
+            {},
+            {},
+            [
+                {
+                    "type": "no_town_hall",
+                    "message": "Town Hall not found, so sides cannot be computed.",
+                }
+            ],
+        )
     sides, counts = {}, {s: {"total": 0, "by_label": {}} for s in SIDES}
     for item in items:
         if item["label"] == "Town Hall":
@@ -95,14 +114,25 @@ def group_by_side(items: list[dict]) -> tuple[dict[str, str], dict[str, dict], l
         counts[side]["by_label"][item["label"]] = counts[side]["by_label"].get(item["label"], 0) + 1
     flags = []
     if sum(1 for i in items if i["label"] == "Town Hall") > 1:
-        flags.append({"type": "multiple_town_halls", "message": "More than one Town Hall found; using the most confident one."})
+        flags.append(
+            {
+                "type": "multiple_town_halls",
+                "message": "More than one Town Hall found; using the most confident one.",
+            }
+        )
     return sides, counts, flags
 
 
-def build_scout_view(items: list[dict], allowed_labels: tuple[str, ...], town_hall_level: int) -> dict:
+def build_scout_view(
+    items: list[dict], allowed_labels: tuple[str, ...], town_hall_level: int
+) -> dict:
     """Everything derived from the item list, in one place (used by POST and PUT)."""
     items = clean_items(items, allowed_labels)
     sides, side_counts, side_flags = group_by_side(items)
     for item in items:
         item["side"] = sides.get(item["id"])
-    return {"items": items, "side_counts": side_counts, "flags": count_flags(items, town_hall_level) + side_flags}
+    return {
+        "items": items,
+        "side_counts": side_counts,
+        "flags": count_flags(items, town_hall_level) + side_flags,
+    }

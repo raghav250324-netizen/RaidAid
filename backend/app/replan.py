@@ -1,4 +1,5 @@
 """Mid-raid re-planner. Code works out what is left, the Strategist suggests, code validates, the Critic checks."""
+
 import json
 from typing import Literal
 
@@ -25,7 +26,9 @@ class UsedSoFar(BaseModel):
 
 
 class ReplanRequest(BaseModel):
-    surprise: Literal["hidden_teslas", "tornado_trap", "clan_castle_troops", "hero_died_early", "custom"]
+    surprise: Literal[
+        "hidden_teslas", "tornado_trap", "clan_castle_troops", "hero_died_early", "custom"
+    ]
     custom_text: str = Field("", max_length=300)
     used_so_far: UsedSoFar = UsedSoFar()
 
@@ -53,16 +56,22 @@ def remaining(plan: dict, used: UsedSoFar) -> tuple[dict[str, int], list[str]]:
         if u.unit not in spells:
             raise ReplanError(f'"{u.unit}" is not one of the plan\'s spells.')
         if u.count < 1 or u.count > spells[u.unit]:
-            raise ReplanError(f'The plan only had {spells[u.unit]} {u.unit}, so {u.count} cannot have been used.')
+            raise ReplanError(
+                f"The plan only had {spells[u.unit]} {u.unit}, so {u.count} cannot have been used."
+            )
         spells[u.unit] -= u.count
     heroes = [h["hero"] for h in plan["hero_timing"]]
     for dead in used.heroes_dead:
         if dead not in heroes:
             raise ReplanError(f'"{dead}" is not a hero in the plan.')
-    return {k: v for k, v in spells.items() if v > 0}, [h for h in heroes if h not in used.heroes_dead]
+    return {k: v for k, v in spells.items() if v > 0}, [
+        h for h in heroes if h not in used.heroes_dead
+    ]
 
 
-def validate_replan(replan: Replan, spells_left: dict[str, int], heroes_left: list[str], box_ids: set[str]) -> list[dict]:
+def validate_replan(
+    replan: Replan, spells_left: dict[str, int], heroes_left: list[str], box_ids: set[str]
+) -> list[dict]:
     errors, cast = [], {}
     if not replan.actions:
         errors.append({"field": "actions", "text": "There are no actions."})
@@ -72,14 +81,26 @@ def validate_replan(replan: Replan, spells_left: dict[str, int], heroes_left: li
         if a.spell:
             cast[a.spell] = cast.get(a.spell, 0) + 1
         if a.hero and a.hero not in heroes_left:
-            errors.append({"field": "actions", "text": f'Hero "{a.hero}" is not available any more.'})
+            errors.append(
+                {"field": "actions", "text": f'Hero "{a.hero}" is not available any more.'}
+            )
         if a.box_id and a.box_id not in box_ids:
-            errors.append({"field": "actions", "text": f'Target "{a.box_id}" does not exist on the scout map.'})
+            errors.append(
+                {
+                    "field": "actions",
+                    "text": f'Target "{a.box_id}" does not exist on the scout map.',
+                }
+            )
     for spell, n in cast.items():
         if spell not in spells_left:
             errors.append({"field": "actions", "text": f'Spell "{spell}" is not left.'})
         elif n > spells_left[spell]:
-            errors.append({"field": "actions", "text": f'{n} {spell} cast, but only {spells_left[spell]} left.'})
+            errors.append(
+                {
+                    "field": "actions",
+                    "text": f"{n} {spell} cast, but only {spells_left[spell]} left.",
+                }
+            )
     return errors
 
 
@@ -93,8 +114,15 @@ def build_replan(run: dict, scout_map: dict, request: ReplanRequest, strategies:
         raise ReplanError("Describe what went wrong.")
 
     data = {
-        "scout": scout_view(scout_map), "plan": plan, "strategies": strategies,
-        "surprise": {"kind": request.surprise, "what": SURPRISES[request.surprise], "player_note": request.custom_text.strip(), "reported_by": "the player"},
+        "scout": scout_view(scout_map),
+        "plan": plan,
+        "strategies": strategies,
+        "surprise": {
+            "kind": request.surprise,
+            "what": SURPRISES[request.surprise],
+            "player_note": request.custom_text.strip(),
+            "reported_by": "the player",
+        },
         "seconds_elapsed": request.used_so_far.seconds_elapsed,
         "remaining_spells": [{"unit": k, "count": v} for k, v in spells_left.items()],
         "remaining_heroes": heroes_left,
@@ -102,23 +130,56 @@ def build_replan(run: dict, scout_map: dict, request: ReplanRequest, strategies:
     box_ids = {i["id"] for i in scout_map["items"]}
     replayed_all, suggestion, errors = True, None, []
     for attempt in range(2):  # one retry when code finds a broken rule
-        prompt_data = {**data, **({"previous_suggestion": suggestion.model_dump(), "validator_errors": errors} if errors else {})}
-        suggestion, replayed = llm.generate(model=settings.text_model, prompt=load_prompt("strategist_replan") + "\n\nDATA:\n" + json.dumps(prompt_data, indent=1), schema=Replan)
+        prompt_data = {
+            **data,
+            **(
+                {"previous_suggestion": suggestion.model_dump(), "validator_errors": errors}
+                if errors
+                else {}
+            ),
+        }
+        suggestion, replayed = llm.generate(
+            model=settings.text_model,
+            prompt=load_prompt("strategist_replan")
+            + "\n\nDATA:\n"
+            + json.dumps(prompt_data, indent=1),
+            schema=Replan,
+        )
         replayed_all &= replayed
         errors = validate_replan(suggestion, spells_left, heroes_left, box_ids)
         if not errors:
             break
 
-    review_data = {**{k: data[k] for k in ("scout", "plan", "surprise", "remaining_spells", "remaining_heroes")}, "suggestion": suggestion.model_dump(), "validator_errors": errors}
-    critique, replayed = llm.generate(model=settings.text_model, prompt=load_prompt("critic_replan") + "\n\nDATA:\n" + json.dumps(review_data, indent=1), schema=Critique)
+    review_data = {
+        **{
+            k: data[k]
+            for k in ("scout", "plan", "surprise", "remaining_spells", "remaining_heroes")
+        },
+        "suggestion": suggestion.model_dump(),
+        "validator_errors": errors,
+    }
+    critique, replayed = llm.generate(
+        model=settings.text_model,
+        prompt=load_prompt("critic_replan") + "\n\nDATA:\n" + json.dumps(review_data, indent=1),
+        schema=Critique,
+    )
     replayed_all &= replayed
     objections = [{**o.model_dump(), "id": f"rp-{n}"} for n, o in enumerate(critique.objections, 1)]
     verdict = critique.verdict
-    if verdict == "approve" and (errors or any(o["severity"] in ("high", "medium") for o in objections)):
+    if verdict == "approve" and (
+        errors or any(o["severity"] in ("high", "medium") for o in objections)
+    ):
         verdict = "revise"  # code decides: a model cannot approve past a broken rule or a serious objection
     return {
-        "surprise": request.surprise, "surprise_text": SURPRISES[request.surprise] + (f": {request.custom_text.strip()}" if request.custom_text.strip() else ""),
-        "summary": suggestion.summary, "actions": [a.model_dump() for a in suggestion.actions],
-        "remaining_spells": data["remaining_spells"], "remaining_heroes": heroes_left,
-        "validator_errors": errors, "objections": objections, "verdict": verdict, "replayed": replayed_all,
+        "surprise": request.surprise,
+        "surprise_text": SURPRISES[request.surprise]
+        + (f": {request.custom_text.strip()}" if request.custom_text.strip() else ""),
+        "summary": suggestion.summary,
+        "actions": [a.model_dump() for a in suggestion.actions],
+        "remaining_spells": data["remaining_spells"],
+        "remaining_heroes": heroes_left,
+        "validator_errors": errors,
+        "objections": objections,
+        "verdict": verdict,
+        "replayed": replayed_all,
     }

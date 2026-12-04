@@ -16,8 +16,14 @@ class RulesBody(BaseModel):
 
 
 def _payload(current: dict) -> dict:
-    return {"rules": current, "modes": list(rules.MODES), "labels": rules.LABELS, "limits": rules.LIMITS,
-            "price_table_set": settings.price_input_per_mtok is not None and settings.price_output_per_mtok is not None}
+    return {
+        "rules": current,
+        "modes": list(rules.MODES),
+        "labels": rules.LABELS,
+        "limits": rules.LIMITS,
+        "price_table_set": settings.price_input_per_mtok is not None
+        and settings.price_output_per_mtok is not None,
+    }
 
 
 @router.get("/rules")

@@ -22,8 +22,14 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_SIDE_PX = 1600
 MIN_SIDE_PX = 200  # smaller than this cannot be a screenshot of a base
 MAX_IMAGE_PIXELS = 40_000_000  # width x height; a phone screenshot is about 3 to 10 million. Guards against decompression bombs.
-ALLOWED_IMAGE_FORMATS = ("PNG", "JPEG", "WEBP")  # decided from the file's content, never from its name or Content-Type
-Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS  # Pillow also refuses (and warns on) anything far beyond this
+ALLOWED_IMAGE_FORMATS = (
+    "PNG",
+    "JPEG",
+    "WEBP",
+)  # decided from the file's content, never from its name or Content-Type
+Image.MAX_IMAGE_PIXELS = (
+    MAX_IMAGE_PIXELS  # Pillow also refuses (and warns on) anything far beyond this
+)
 
 NOT_AN_IMAGE = "That file is not a valid image (use PNG or JPEG)."
 
@@ -31,10 +37,15 @@ NOT_AN_IMAGE = "That file is not a valid image (use PNG or JPEG)."
 def _open_checked(data: bytes) -> Image.Image:
     """Open the bytes as an image only if they really are one of the allowed formats and not absurdly large.
     verify() checks the file's structure without decoding the pixels; the image has to be opened again afterwards."""
-    too_large = HTTPException(400, f"That image is too large. Use a screenshot under {MAX_IMAGE_PIXELS // 1_000_000} megapixels.")
+    too_large = HTTPException(
+        400,
+        f"That image is too large. Use a screenshot under {MAX_IMAGE_PIXELS // 1_000_000} megapixels.",
+    )
     try:
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", Image.DecompressionBombWarning)  # the pixel count is checked below, so the warning adds nothing
+            warnings.simplefilter(
+                "ignore", Image.DecompressionBombWarning
+            )  # the pixel count is checked below, so the warning adds nothing
             probe = Image.open(io.BytesIO(data))
         if probe.format not in ALLOWED_IMAGE_FORMATS:
             raise HTTPException(400, NOT_AN_IMAGE)
@@ -56,7 +67,10 @@ def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
         raise HTTPException(400, "Send an image under 10 MB as the request body.")
     img = _open_checked(data)
     if min(img.size) < MIN_SIDE_PX:
-        raise HTTPException(400, f"That image is too small ({img.size[0]} x {img.size[1]} px). Use a full screenshot, at least {MIN_SIDE_PX} px on each side.")
+        raise HTTPException(
+            400,
+            f"That image is too small ({img.size[0]} x {img.size[1]} px). Use a full screenshot, at least {MIN_SIDE_PX} px on each side.",
+        )
     img = img.convert("RGB")
     img.thumbnail((MAX_SIDE_PX, MAX_SIDE_PX))
     out = io.BytesIO()
@@ -95,13 +109,17 @@ async def get_scout_image(scout_id: ResourceId):
     return Response(image, media_type="image/jpeg")
 
 
-MAX_SCOUT_ITEMS = 500  # far more than any base has; stops a request from carrying thousands of boxes
+MAX_SCOUT_ITEMS = (
+    500  # far more than any base has; stops a request from carrying thousands of boxes
+)
 
 
 class CorrectedItem(BaseModel):
     id: str = Field(max_length=32)
     label: str = Field(max_length=64)
-    box_2d: list[float] = Field(max_length=4)  # [ymin, xmin, ymax, xmax]; shorter lists are dropped by clean_items
+    box_2d: list[float] = Field(
+        max_length=4
+    )  # [ymin, xmin, ymax, xmax]; shorter lists are dropped by clean_items
     confidence: float = 1.0
     level: int | None = Field(None, ge=0, le=1000)  # typed by the player; None = Unknown
 
@@ -117,12 +135,18 @@ async def confirm_scout(scout_id: ResourceId, body: ScoutUpdate, confirm: bool =
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
-    view = build_scout_view([i.model_dump() for i in body.items], ALLOWED_LABELS, scout_map["town_hall"])
+    view = build_scout_view(
+        [i.model_dump() for i in body.items], ALLOWED_LABELS, scout_map["town_hall"]
+    )
     scout_map.update(view)
     # Entry zones are the Scout's original weak points, kept only while they are still true for the corrected list.
     # The originals are stored once, so undoing an edit brings a dropped zone back.
     scan = scout_map.setdefault("scan_weak_points", scout_map["weak_points"])
-    scout_map["weak_points"] = validate_weak_points(scan, view["items"], view["side_counts"]) if view["side_counts"] else []
+    scout_map["weak_points"] = (
+        validate_weak_points(scan, view["items"], view["side_counts"])
+        if view["side_counts"]
+        else []
+    )
     if confirm:
         scout_map["status"] = "confirmed"
     return db.save_scout(scout_map)
@@ -173,4 +197,3 @@ async def get_scout(scout_id: ResourceId):
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
     return scout_map
-

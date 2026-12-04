@@ -2,34 +2,34 @@
    Source: CLAUDE.md (Design). Dark theme only. 8px grid. */
 :root {
   /* surfaces and text */
-  --bg: #0B0D12;
-  --surface: #12151C;
-  --raised: #1A1E28;
-  --border: #262B38;
-  --text: #E8EAF0;
-  --text-muted: #8B93A7;
+  --bg: #0b0d12;
+  --surface: #12151c;
+  --raised: #1a1e28;
+  --border: #262b38;
+  --text: #e8eaf0;
+  --text-muted: #8b93a7;
 
   /* the one primary action per screen */
-  --action: #6C7BFF;
-  --action-ink: #0B0D12;
+  --action: #6c7bff;
+  --action-ink: #0b0d12;
 
   /* status: only for state (ok, caution, error) */
-  --success: #3DD68C;
-  --warning: #F5B544;
-  --danger: #FF5C6C;
+  --success: #3dd68c;
+  --warning: #f5b544;
+  --danger: #ff5c6c;
 
   /* agents: always shown with the agent's name or icon */
-  --agent-scout: #3CC6C9;
-  --agent-strategist: #A99BFF;
-  --agent-optimizer: #7BD88F;
-  --agent-critic: #FF8A6B;
+  --agent-scout: #3cc6c9;
+  --agent-strategist: #a99bff;
+  --agent-optimizer: #7bd88f;
+  --agent-critic: #ff8a6b;
 
   /* map layers on the Attack Blueprint (these mean a kind of map element, nothing else) */
-  --map-entry: #E8EAF0;
-  --map-spell: #4FC3F7;
-  --map-hero: #E6C66A;
-  --map-ground: #E07A5F;
-  --map-air: #7FB5FF;
+  --map-entry: #e8eaf0;
+  --map-spell: #4fc3f7;
+  --map-hero: #e6c66a;
+  --map-ground: #e07a5f;
+  --map-air: #7fb5ff;
   --map-trap: var(--warning);
 
   /* shape */

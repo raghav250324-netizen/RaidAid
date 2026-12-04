@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import re
 
 from fastapi import APIRouter, WebSocket
@@ -44,7 +44,9 @@ async def run_events(ws: WebSocket, run_id: str):
     if db.get_run(run_id) is None:
         await ws.close(code=CLOSE_NOT_FOUND, reason="Run not found")
         return
-    disconnected = asyncio.ensure_future(_watch_client(ws))  # completes when the client closes or misbehaves
+    disconnected = asyncio.ensure_future(
+        _watch_client(ws)
+    )  # completes when the client closes or misbehaves
     try:
         async for event in stream(run_id, disconnected):
             await ws.send_json(event)

@@ -5,7 +5,14 @@ import { AlertCircle, Crosshair, FileText, Swords } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -26,8 +33,8 @@ import { changesByEvent } from "@/lib/diff";
 import type { Overlays, ScoutMap } from "@/lib/types";
 
 const REPLAY_STEP_MS = 700;
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
-
+const errText = (e: unknown) =>
+  e instanceof ApiError ? e.message : "Something went wrong. Please try again.";
 
 export default function WarRoom() {
   const { runId } = useParams();
@@ -53,7 +60,10 @@ export default function WarRoom() {
   useEffect(() => {
     if (mode !== "replay") return;
     setReplayCount(0);
-    const t = window.setInterval(() => setReplayCount((c) => Math.min(c + 1, total.current)), REPLAY_STEP_MS);
+    const t = window.setInterval(
+      () => setReplayCount((c) => Math.min(c + 1, total.current)),
+      REPLAY_STEP_MS,
+    );
     return () => window.clearInterval(t);
   }, [mode, runId]);
 
@@ -62,8 +72,14 @@ export default function WarRoom() {
       setScout(null);
       return;
     }
-    api.scout(run.scout_id).then(setScout).catch(() => setScout(null));
-    api.overlays(run.scout_id).then(setOverlays).catch(() => setOverlays(null));
+    api
+      .scout(run.scout_id)
+      .then(setScout)
+      .catch(() => setScout(null));
+    api
+      .overlays(run.scout_id)
+      .then(setOverlays)
+      .catch(() => setOverlays(null));
   }, [run?.scout_id]);
 
   const shown = mode === "live" ? liveEvents : liveEvents.slice(0, replayCount);
@@ -82,8 +98,14 @@ export default function WarRoom() {
     return (
       <div className="max-w-2xl space-y-4 p-6">
         <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
-        <EmptyState icon={Swords} title="No run to show" text="The War Room shows the agents debating a plan as it happens. Start one below.">
-          <Button nativeButton={false} render={<Link to="/scout" />}>Scan an enemy base</Button>
+        <EmptyState
+          icon={Swords}
+          title="No run to show"
+          text="The War Room shows the agents debating a plan as it happens. Start one below."
+        >
+          <Button nativeButton={false} render={<Link to="/scout" />}>
+            Scan an enemy base
+          </Button>
         </EmptyState>
         <QuickStart />
       </div>
@@ -93,8 +115,12 @@ export default function WarRoom() {
   if (error && !run) {
     return (
       <div className="mx-auto max-w-3xl p-6">
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 p-4 text-sm">
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden /> {error} Check that the backend is running, then reload.
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 p-4 text-sm"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden /> {error} Check
+          that the backend is running, then reload.
         </div>
       </div>
     );
@@ -111,10 +137,17 @@ export default function WarRoom() {
         </div>
       </div>
       {run?.budget_stop && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm"
+        >
           <AlertCircle className="size-4 shrink-0 text-danger" aria-hidden />
-          <span className="flex-1"><strong>Stopped by a budget cap.</strong> {run.budget_stop.message}</span>
-          <Button nativeButton={false} size="sm" variant="secondary" render={<Link to="/rules" />}>Open Rules</Button>
+          <span className="flex-1">
+            <strong>Stopped by a budget cap.</strong> {run.budget_stop.message}
+          </span>
+          <Button nativeButton={false} size="sm" variant="secondary" render={<Link to="/rules" />}>
+            Open Rules
+          </Button>
         </div>
       )}
       <TopBar
@@ -129,7 +162,9 @@ export default function WarRoom() {
       />
       {loading && !run ? (
         <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
-          <Skeleton className="h-96" /><Skeleton className="h-96" /><Skeleton className="h-96" />
+          <Skeleton className="h-96" />
+          <Skeleton className="h-96" />
+          <Skeleton className="h-96" />
         </div>
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
@@ -142,7 +177,10 @@ export default function WarRoom() {
             deciding={deciding}
             onDecide={async (decision) => {
               setDeciding(true);
-              await act(() => api.decide(runId, decision), decision === "accept" ? "Plan accepted." : "Plan rejected.");
+              await act(
+                () => api.decide(runId, decision),
+                decision === "accept" ? "Plan accepted." : "Plan rejected.",
+              );
               setDeciding(false);
             }}
           />
@@ -150,30 +188,50 @@ export default function WarRoom() {
             <BriefingCard run={run} />
             <Tabs defaultValue={run?.kind === "village" ? "village" : "battle"}>
               <TabsList className="w-full">
-                <TabsTrigger value="battle" className="flex-1">Battle</TabsTrigger>
-                <TabsTrigger value="village" className="flex-1">Village</TabsTrigger>
+                <TabsTrigger value="battle" className="flex-1">
+                  Battle
+                </TabsTrigger>
+                <TabsTrigger value="village" className="flex-1">
+                  Village
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="battle">
-                {run?.kind !== "village" && <div className="mb-3"><RiskCard run={run} /></div>}
+                {run?.kind !== "village" && (
+                  <div className="mb-3">
+                    <RiskCard run={run} />
+                  </div>
+                )}
                 {run?.kind === "village" ? (
-                  <EmptyState icon={Crosshair} title="This is a village run" text="Battle plans come from a scouted enemy base. Scan one to get a plan, a risk score and an attack blueprint.">
-                    <Button nativeButton={false} render={<Link to="/scout" />}>Scan an enemy base</Button>
+                  <EmptyState
+                    icon={Crosshair}
+                    title="This is a village run"
+                    text="Battle plans come from a scouted enemy base. Scan one to get a plan, a risk score and an attack blueprint."
+                  >
+                    <Button nativeButton={false} render={<Link to="/scout" />}>
+                      Scan an enemy base
+                    </Button>
                   </EmptyState>
                 ) : run ? (
                   <BattleMapCard run={run} scout={scout} overlays={overlays} />
                 ) : null}
                 {run?.plan && (
                   <Sheet>
-                    <SheetTrigger render={<Button variant="secondary" size="sm" className="mt-3 w-full" />}>
+                    <SheetTrigger
+                      render={<Button variant="secondary" size="sm" className="mt-3 w-full" />}
+                    >
                       <FileText /> View plan data
                     </SheetTrigger>
                     <SheetContent className="w-[480px] max-w-full sm:max-w-[480px]">
                       <SheetHeader>
                         <SheetTitle>Plan, round {run.round}</SheetTitle>
-                        <SheetDescription>The current plan exactly as the validators and the Critic see it.</SheetDescription>
+                        <SheetDescription>
+                          The current plan exactly as the validators and the Critic see it.
+                        </SheetDescription>
                       </SheetHeader>
                       <ScrollArea className="h-[80vh] px-4">
-                        <pre className="whitespace-pre-wrap font-mono text-xs">{JSON.stringify(run.plan, null, 2)}</pre>
+                        <pre className="whitespace-pre-wrap font-mono text-xs">
+                          {JSON.stringify(run.plan, null, 2)}
+                        </pre>
                       </ScrollArea>
                     </SheetContent>
                   </Sheet>
@@ -189,4 +247,3 @@ export default function WarRoom() {
     </div>
   );
 }
-

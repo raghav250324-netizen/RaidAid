@@ -1,4 +1,4 @@
-﻿import coc
+import coc
 import json
 import os
 
@@ -57,25 +57,41 @@ def test_no_town_hall_flagged():
 
 def test_two_town_halls_flagged_above_limit():
     items = [item("a", "Town Hall", 100, 100), item("b", "Town Hall", 700, 700)]
-    assert count_flags(items, 10) == [{"type": "count_above_limit", "label": "Town Hall", "count": 2, "limit": 1}]
+    assert count_flags(items, 10) == [
+        {"type": "count_above_limit", "label": "Town Hall", "count": 2, "limit": 1}
+    ]
 
 
 def test_weak_points_must_cite_real_data():
     items = [item("th", "Town Hall", 500, 500), item("a", "Cannon", 500, 200)]
     view = build_scout_view(items, ALLOWED_LABELS, 10)
-    good = {"title": "Quiet right side", "entry_zone": "3", "reason": "No defenses on this side.", "box_ids": ["a"], "cited_counts": [{"side": "12", "total": 1}, {"side": "3", "total": 0}]}
+    good = {
+        "title": "Quiet right side",
+        "entry_zone": "3",
+        "reason": "No defenses on this side.",
+        "box_ids": ["a"],
+        "cited_counts": [{"side": "12", "total": 1}, {"side": "3", "total": 0}],
+    }
     wrong_count = {**good, "cited_counts": [{"side": "3", "total": 4}]}
     bad_id = {**good, "box_ids": ["zzz"]}
     trap = {**good, "reason": "Probably a trap here."}
-    kept = validate_weak_points([good, wrong_count, bad_id, trap], view["items"], view["side_counts"])
+    kept = validate_weak_points(
+        [good, wrong_count, bad_id, trap], view["items"], view["side_counts"]
+    )
     assert kept == [good]
 
 
 def test_eval_compare():
-    truth = [{"label": "Cannon", "box_2d": box(100, 100)}, {"label": "Cannon", "box_2d": box(500, 500)}, {"label": "Mortar", "box_2d": box(800, 800)}]
-    found = [{"label": "Cannon", "box_2d": box(105, 100)}, {"label": "Cannon", "box_2d": box(900, 100)}]
+    truth = [
+        {"label": "Cannon", "box_2d": box(100, 100)},
+        {"label": "Cannon", "box_2d": box(500, 500)},
+        {"label": "Mortar", "box_2d": box(800, 800)},
+    ]
+    found = [
+        {"label": "Cannon", "box_2d": box(105, 100)},
+        {"label": "Cannon", "box_2d": box(900, 100)},
+    ]
     assert compare(found, truth) == {
         "Cannon": {"found": 1, "missed": 1, "extra": 1},
         "Mortar": {"found": 0, "missed": 1, "extra": 0},
     }
-

@@ -16,7 +16,9 @@ export function useLastRun(): string | null {
   const { pathname } = useLocation();
   const [last, setLast] = useState<string | null>(read);
   useEffect(() => {
-    const id = matchPath("/war-room/:runId", pathname)?.params.runId ?? matchPath("/blueprint/:runId", pathname)?.params.runId;
+    const id =
+      matchPath("/war-room/:runId", pathname)?.params.runId ??
+      matchPath("/blueprint/:runId", pathname)?.params.runId;
     if (!id) return;
     setLast(id);
     try {

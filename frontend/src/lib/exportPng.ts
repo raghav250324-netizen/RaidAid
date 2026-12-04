@@ -11,7 +11,11 @@ async function toDataUrl(url: string): Promise<string> {
   });
 }
 
-export async function exportBlueprintPng(svg: SVGSVGElement, size: [number, number], filename: string): Promise<void> {
+export async function exportBlueprintPng(
+  svg: SVGSVGElement,
+  size: [number, number],
+  filename: string,
+): Promise<void> {
   const [w, h] = size;
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
@@ -26,7 +30,10 @@ export async function exportBlueprintPng(svg: SVGSVGElement, size: [number, numb
   const styles = getComputedStyle(document.documentElement);
   const markup = new XMLSerializer()
     .serializeToString(clone)
-    .replace(/var\((--[\w-]+)\)/g, (_, name: string) => styles.getPropertyValue(name).trim() || "currentColor");
+    .replace(
+      /var\((--[\w-]+)\)/g,
+      (_, name: string) => styles.getPropertyValue(name).trim() || "currentColor",
+    );
 
   const image = new Image();
   const loaded = new Promise<void>((resolve, reject) => {

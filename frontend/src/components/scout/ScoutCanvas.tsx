@@ -25,7 +25,10 @@ interface Props {
 
 const GROUND = "var(--danger)";
 const AIR = "var(--action)";
-const SPELL_COLOR: Record<string, string> = { "Lightning Spell": "var(--warning)", "Earthquake Spell": "var(--success)" };
+const SPELL_COLOR: Record<string, string> = {
+  "Lightning Spell": "var(--warning)",
+  "Earthquake Spell": "var(--success)",
+};
 const SUCCESS = "var(--success)";
 
 const MIN_SIZE = 12; // smallest box a drag can draw, on the 0-1000 scale
@@ -35,16 +38,32 @@ const WARNING = "var(--warning)";
 const TEXT = "var(--text)";
 
 /** The screenshot with SVG boxes on top. Box coordinates are 0-1000 and map straight onto the image. */
-export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMode, defaultLabel, overlays, showRings, showSpots, onChange, onSelect }: Props) {
+export function ScoutCanvas({
+  imageUrl,
+  items,
+  selectedId,
+  highlightIds,
+  drawMode,
+  defaultLabel,
+  overlays,
+  showRings,
+  showSpots,
+  onChange,
+  onSelect,
+}: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
 
   const toUnits = (e: PointerEvent) => {
     const r = svgRef.current!.getBoundingClientRect();
-    return { x: clamp(((e.clientX - r.left) / r.width) * 1000, 0, 1000), y: clamp(((e.clientY - r.top) / r.height) * 1000, 0, 1000) };
+    return {
+      x: clamp(((e.clientX - r.left) / r.width) * 1000, 0, 1000),
+      y: clamp(((e.clientY - r.top) / r.height) * 1000, 0, 1000),
+    };
   };
 
-  const update = (id: string, box: Box) => onChange(items.map((i) => (i.id === id ? { ...i, box_2d: box } : i)));
+  const update = (id: string, box: Box) =>
+    onChange(items.map((i) => (i.id === id ? { ...i, box_2d: box } : i)));
 
   const startMove = (e: PointerEvent, item: ScoutItem) => {
     if (drawMode) return;
@@ -74,7 +93,12 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
     if (!drag) return;
     const p = toUnits(e);
     if (drag.kind === "draw") {
-      update(drag.id, [Math.min(drag.startY, p.y), Math.min(drag.startX, p.x), Math.max(drag.startY, p.y), Math.max(drag.startX, p.x)]);
+      update(drag.id, [
+        Math.min(drag.startY, p.y),
+        Math.min(drag.startX, p.x),
+        Math.max(drag.startY, p.y),
+        Math.max(drag.startX, p.x),
+      ]);
     } else {
       const [y1, x1, y2, x2] = drag.orig;
       const dy = clamp(p.y - drag.startY, -y1, 1000 - y2); // keep the whole box inside the image
@@ -120,28 +144,40 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
   return (
     <div className="relative w-full select-none overflow-hidden rounded-xl border border-border bg-card">
       {imageUrl ? (
-        <img src={imageUrl} alt="War-scout screenshot" className="block max-h-[70vh] w-full object-contain" draggable={false} />
+        <img
+          src={imageUrl}
+          alt="War-scout screenshot"
+          className="block max-h-[70vh] w-full object-contain"
+          draggable={false}
+        />
       ) : (
         <div className="aspect-[4/3] w-full" />
       )}
       {/* Overlay layers use image pixels (not the 0-1000 scale) so a range circle stays a circle. */}
       {overlays && (showRings || showSpots) && (
-        <svg viewBox={`0 0 ${overlays.image_size[0]} ${overlays.image_size[1]}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <svg
+          viewBox={`0 0 ${overlays.image_size[0]} ${overlays.image_size[1]}`}
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          aria-hidden
+        >
           {showRings &&
-            overlays.rings.filter((r) => r.radius_px).map((r) => (
-              <circle
-                key={`${r.id}-${r.kind}`}
-                cx={r.center_px[0]}
-                cy={r.center_px[1]}
-                r={r.radius_px!}
-                fill={r.kind === "air" ? AIR : GROUND}
-                fillOpacity={0.05}
-                stroke={r.kind === "air" ? AIR : GROUND}
-                strokeWidth={1.5}
-                strokeDasharray={r.kind === "air" ? "3 5" : undefined}
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
+            overlays.rings
+              .filter((r) => r.radius_px)
+              .map((r) => (
+                <circle
+                  key={`${r.id}-${r.kind}`}
+                  cx={r.center_px[0]}
+                  cy={r.center_px[1]}
+                  r={r.radius_px!}
+                  fill={r.kind === "air" ? AIR : GROUND}
+                  fillOpacity={0.05}
+                  stroke={r.kind === "air" ? AIR : GROUND}
+                  strokeWidth={1.5}
+                  strokeDasharray={r.kind === "air" ? "3 5" : undefined}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
           {showSpots &&
             Object.entries(overlays.spell_spots).flatMap(([spell, group]) =>
               group.spots.map((s, n) => (
@@ -178,7 +214,15 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
           const selected = item.id === selectedId;
           const highlighted = highlightIds.includes(item.id);
           const low = isLow(item);
-          const color = selected ? TEXT : low ? WARNING : highlighted ? SUCCESS : item.label === "Town Hall" ? ACCENT : SCOUT;
+          const color = selected
+            ? TEXT
+            : low
+              ? WARNING
+              : highlighted
+                ? SUCCESS
+                : item.label === "Town Hall"
+                  ? ACCENT
+                  : SCOUT;
           return (
             <rect
               key={item.id}
@@ -210,18 +254,26 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
           className={`pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-[10px] leading-4 ${isLow(item) ? "text-warning" : "text-foreground"}`}
           style={{ left: `${item.box_2d[1] / 10}%`, top: `${item.box_2d[0] / 10}%` }}
         >
-          {isLow(item) ? "! " : ""}{item.label}{item.level ? ` L${item.level}` : ""}
+          {isLow(item) ? "! " : ""}
+          {item.label}
+          {item.level ? ` L${item.level}` : ""}
         </span>
       ))}
-      {showSpots && overlays &&
+      {showSpots &&
+        overlays &&
         Object.entries(overlays.spell_spots).flatMap(([spell, group]) =>
           group.spots.map((s, n) => (
             <span
               key={`${spell}-${n}`}
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-sm bg-background/90 px-1 font-mono text-[10px] leading-4"
-              style={{ left: `${(s.center_px[0] / overlays.image_size[0]) * 100}%`, top: `${(s.center_px[1] / overlays.image_size[1]) * 100}%`, color: SPELL_COLOR[spell] }}
+              style={{
+                left: `${(s.center_px[0] / overlays.image_size[0]) * 100}%`,
+                top: `${(s.center_px[1] / overlays.image_size[1]) * 100}%`,
+                color: SPELL_COLOR[spell],
+              }}
             >
-              {spell === "Lightning Spell" ? "L" : "E"}{n + 1}: {s.covered_ids.join(", ")}
+              {spell === "Lightning Spell" ? "L" : "E"}
+              {n + 1}: {s.covered_ids.join(", ")}
             </span>
           )),
         )}

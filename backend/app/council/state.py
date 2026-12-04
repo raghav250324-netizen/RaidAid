@@ -1,5 +1,6 @@
 """Shared shapes for the council: the Plan the Battle Strategist writes, the objections and verdict the Critic / Chief Reviewer returns,
 and the state that moves between graph nodes. Keeping them in one place means agents and code checks agree on every field name."""
+
 from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
@@ -114,7 +115,6 @@ class RunState(TypedDict, total=False):
     live_calls: int  # model calls that were not replayed
 
 
-
 class VillageRunState(TypedDict, total=False):
     run_id: str
     village: dict
@@ -139,6 +139,3 @@ class VillageRunState(TypedDict, total=False):
     conflict_notes: list[dict]
     constraints: dict  # {"pin": [keys], "veto": [keys]} set by the player on the upgrade timeline
     live_calls: int
-
-
-

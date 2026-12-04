@@ -1,4 +1,4 @@
-﻿import io
+import io
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -24,7 +24,13 @@ def fake_generate(*, model, prompt, schema, image=None):
             DetectedItem(id="b", label="Gold Mine", box_2d=[0, 0, 50, 50], confidence=0.8),
         ]
         return Detection(items=items), False
-    wp = WeakPoint(title="Open right side", entry_zone="3", reason="No key defenses on this side.", box_ids=["a"], cited_counts=[SideCount(side="3", total=0), SideCount(side="12", total=1)])
+    wp = WeakPoint(
+        title="Open right side",
+        entry_zone="3",
+        reason="No key defenses on this side.",
+        box_ids=["a"],
+        cited_counts=[SideCount(side="3", total=0), SideCount(side="12", total=1)],
+    )
     return WeakPoints(weak_points=[wp]), False
 
 
@@ -57,4 +63,3 @@ def test_bad_input(tmp_path, monkeypatch):
     assert client.post("/scout?town_hall=10", content=b"not an image").status_code == 400
     assert client.post("/scout?town_hall=0", content=png_bytes()).status_code == 400
     assert client.put("/scout/nope", json={"items": []}).status_code == 404
-

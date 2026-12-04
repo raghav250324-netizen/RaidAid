@@ -3,7 +3,11 @@
 export const raidCallSupported = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
 /** Coordinates are for the eyes, not the ears: "Deploy 4 Giant at (480, 900)." becomes "Deploy 4 Giant." */
-export const spoken = (text: string) => text.replace(/\s*\(\s*-?\d[^)]*\)/g, "").replace(/\s{2,}/g, " ").trim();
+export const spoken = (text: string) =>
+  text
+    .replace(/\s*\(\s*-?\d[^)]*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 
 export function say(text: string) {
   if (!raidCallSupported()) return;

@@ -1,5 +1,10 @@
 ﻿export const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  new Date(iso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
 
 export function countdown(targetIso: string, now: number): string {
   const ms = new Date(targetIso).getTime() - now;

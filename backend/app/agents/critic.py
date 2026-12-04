@@ -1,6 +1,7 @@
 """Critic / Chief Reviewer: challenges every plan before it is shown. It returns objections with a severity and the plan
 field they target, and a verdict (approve, revise or needs_human). Once a plan is accepted it also writes the 5-line briefing.
 It only reads and judges; code decides what is possible (app/checks) and the Strategist or Optimizer does the revising."""
+
 import json
 
 from app import llm
@@ -43,12 +44,20 @@ def _review(prompt_name: str, data: dict, state) -> tuple[dict, bool]:
     critique, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Critique)
 
     round_ = state.get("round", 0)
-    objections = [{**o.model_dump(), "id": f"r{round_}-{n}"} for n, o in enumerate(critique.objections, 1)]
+    objections = [
+        {**o.model_dump(), "id": f"r{round_}-{n}"} for n, o in enumerate(critique.objections, 1)
+    ]
     verdict = critique.verdict
-    blocking = state["validator_errors"] or any(o["severity"] in ("high", "medium") for o in objections)
+    blocking = state["validator_errors"] or any(
+        o["severity"] in ("high", "medium") for o in objections
+    )
     if verdict == "approve" and blocking:
         verdict = "revise"  # code decides: a model cannot approve past a validator error or a serious objection
-    return {"objections": objections, "verdict": verdict, "rationale": critique.rationale.strip()}, replayed
+    return {
+        "objections": objections,
+        "verdict": verdict,
+        "rationale": critique.rationale.strip(),
+    }, replayed
 
 
 def run_briefing(state: RunState, unresolved: list[str]) -> tuple[list[str], bool]:
@@ -65,7 +74,11 @@ def run_briefing(state: RunState, unresolved: list[str]) -> tuple[list[str], boo
 
 def run_conflict_notes(state: VillageRunState) -> tuple[list[dict], bool]:
     """The Critic explains each code-found conflict and says which plan should change. Notes for unknown conflict ids are dropped."""
-    data = {"conflicts": state["conflicts"], "priority": state["rules"]["priority"], "battle_plan": state["battle_plan"]}
+    data = {
+        "conflicts": state["conflicts"],
+        "priority": state["rules"]["priority"],
+        "battle_plan": state["battle_plan"],
+    }
     prompt = load_prompt("conflict_notes") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     result, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=ConflictNotes)
     known = {c["id"] for c in state["conflicts"]}
@@ -87,12 +100,13 @@ def run_lesson(run: dict, scout_map: dict | None, outcome: dict) -> tuple[str, b
         "town_hall": run["town_hall"],
         "plan": run["plan"],
         "scout": scout_view(scout_map) if scout_map else None,
-        "unresolved_at_approval": run.get("validator_errors", []) + [o for o in run.get("objections", []) if o["severity"] in ("high", "medium")],
+        "unresolved_at_approval": run.get("validator_errors", [])
+        + [o for o in run.get("objections", []) if o["severity"] in ("high", "medium")],
         "outcome": outcome,
     }
     prompt = load_prompt("lesson") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     lesson, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Lesson)
     text = " ".join(lesson.text.split())
     if not text or len(text) > 300 or FORBIDDEN.search(text):
-        text = f'Attack at Town Hall {run["town_hall"]} scored {outcome["stars"]} star(s), {outcome["destruction"]:g}% destruction; the cause is Unknown.'
+        text = f"Attack at Town Hall {run['town_hall']} scored {outcome['stars']} star(s), {outcome['destruction']:g}% destruction; the cause is Unknown."
     return text, replayed

@@ -7,16 +7,31 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { AGENT_BY_NAME, SYSTEM_STYLE, agentByKey } from "@/lib/agents";
 import type { Change } from "@/lib/diff";
 import { timeOf } from "@/lib/time";
-import type { AgentEvent, Conflict, ConflictNote, Objection, ReplanCard, Run, ValidatorError } from "@/lib/types";
+import type {
+  AgentEvent,
+  Conflict,
+  ConflictNote,
+  Objection,
+  ReplanCard,
+  Run,
+  ValidatorError,
+} from "@/lib/types";
 
-const SEVERITY: Record<Objection["severity"], string> = { high: "var(--danger)", medium: "var(--warning)", low: "var(--text-muted)" };
+const SEVERITY: Record<Objection["severity"], string> = {
+  high: "var(--danger)",
+  medium: "var(--warning)",
+  low: "var(--text-muted)",
+};
 
 function ChangeChips({ changes }: { changes: Change[] }) {
   if (changes.length === 0) return null;
   return (
     <ul className="mt-2 flex flex-wrap gap-1" aria-label="Changes">
       {changes.map((c) => (
-        <li key={c.field} className="flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]">
+        <li
+          key={c.field}
+          className="flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]"
+        >
           <span className="text-muted-foreground">{c.field}</span>
           <span className="text-danger line-through decoration-1">{c.from}</span>
           <ArrowRight className="size-3 text-muted-foreground" aria-label="changed to" />
@@ -29,10 +44,20 @@ function ChangeChips({ changes }: { changes: Change[] }) {
 
 function ObjectionCard({ o }: { o: Objection }) {
   return (
-    <div className="rounded-lg border bg-background p-2 text-sm" style={{ borderColor: `color-mix(in srgb, ${SEVERITY[o.severity]} 50%, transparent)` }}>
+    <div
+      className="rounded-lg border bg-background p-2 text-sm"
+      style={{ borderColor: `color-mix(in srgb, ${SEVERITY[o.severity]} 50%, transparent)` }}
+    >
       <div className="flex items-center gap-2">
-        <Badge variant="outline" style={{ color: SEVERITY[o.severity], borderColor: SEVERITY[o.severity] }}>{o.severity}</Badge>
-        <span className="font-mono text-[11px] text-muted-foreground">{o.id} · {o.target_field}</span>
+        <Badge
+          variant="outline"
+          style={{ color: SEVERITY[o.severity], borderColor: SEVERITY[o.severity] }}
+        >
+          {o.severity}
+        </Badge>
+        <span className="font-mono text-[11px] text-muted-foreground">
+          {o.id} · {o.target_field}
+        </span>
       </div>
       <p className="mt-1">{o.text}</p>
     </div>
@@ -45,19 +70,25 @@ function ConflictCard({ conflict, note }: { conflict: Conflict; note?: ConflictN
       <div className="flex items-center gap-2">
         <AlertTriangle className="size-4 text-warning" aria-hidden />
         <span className="font-medium">{conflict.item}</span>
-        <span className="font-mono text-[11px] text-muted-foreground">{conflict.id} · {conflict.type.replaceAll("_", " ")}</span>
+        <span className="font-mono text-[11px] text-muted-foreground">
+          {conflict.id} · {conflict.type.replaceAll("_", " ")}
+        </span>
       </div>
       <p className="mt-1 text-muted-foreground">{conflict.detail}</p>
       {note ? (
         <div className="mt-2 space-y-1 border-t border-border pt-2">
           <p>{note.explanation}</p>
           <p className="flex flex-wrap items-center gap-2">
-            <Badge className="bg-agent-critic text-primary-foreground">Change the {note.change === "battle_plan" ? "battle plan" : "village plan"}</Badge>
+            <Badge className="bg-agent-critic text-primary-foreground">
+              Change the {note.change === "battle_plan" ? "battle plan" : "village plan"}
+            </Badge>
             <span className="text-muted-foreground">{note.suggestion}</span>
           </p>
         </div>
       ) : (
-        <p className="mt-2 text-xs text-muted-foreground">The Critic gave no explanation for this conflict.</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          The Critic gave no explanation for this conflict.
+        </p>
       )}
     </div>
   );
@@ -70,7 +101,9 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
     return (
       <div className="space-y-2">
         <p>{event.text}</p>
-        {objections.map((o) => <ObjectionCard key={o.id} o={o} />)}
+        {objections.map((o) => (
+          <ObjectionCard key={o.id} o={o} />
+        ))}
       </div>
     );
   }
@@ -82,7 +115,10 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
         {errors.map((e, i) => (
           <p key={i} className="flex gap-2 rounded-lg border border-danger/60 bg-background p-2">
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-            <span><span className="font-mono text-[11px] text-muted-foreground">{e.field}</span> {e.text}</span>
+            <span>
+              <span className="font-mono text-[11px] text-muted-foreground">{e.field}</span>{" "}
+              {e.text}
+            </span>
           </p>
         ))}
       </div>
@@ -94,7 +130,9 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
     return (
       <div className="space-y-2">
         <p>{event.text}</p>
-        {conflicts.map((c) => <ConflictCard key={c.id} conflict={c} note={notes.find((n) => n.conflict_id === c.id)} />)}
+        {conflicts.map((c) => (
+          <ConflictCard key={c.id} conflict={c} note={notes.find((n) => n.conflict_id === c.id)} />
+        ))}
       </div>
     );
   }
@@ -104,9 +142,21 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
       <div className="space-y-2">
         <p>{event.text}</p>
         <ul className="flex flex-wrap gap-1" aria-label="Lessons used">
-          {lessons.map((l) => <li key={l.id} title={l.text} className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]">Memory: lesson #{l.id}</li>)}
+          {lessons.map((l) => (
+            <li
+              key={l.id}
+              title={l.text}
+              className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]"
+            >
+              Memory: lesson #{l.id}
+            </li>
+          ))}
         </ul>
-        {lessons.map((l) => <p key={l.id} className="text-xs text-muted-foreground">#{l.id}: {l.text}</p>)}
+        {lessons.map((l) => (
+          <p key={l.id} className="text-xs text-muted-foreground">
+            #{l.id}: {l.text}
+          </p>
+        ))}
       </div>
     );
   }
@@ -119,13 +169,26 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
         <p>{card.summary}</p>
         <ol className="list-decimal space-y-1 pl-5">
           {card.actions.map((a, i) => (
-            <li key={i}>{a.text} <span className="font-mono text-[11px] text-muted-foreground">{[a.spell, a.hero, a.box_id].filter(Boolean).join(" · ")}</span></li>
+            <li key={i}>
+              {a.text}{" "}
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {[a.spell, a.hero, a.box_id].filter(Boolean).join(" · ")}
+              </span>
+            </li>
           ))}
         </ol>
         <p className="text-xs text-muted-foreground">
-          Left: {card.remaining_spells.length ? card.remaining_spells.map((s) => `${s.count} ${s.unit}`).join(", ") : "no spells"}; heroes: {card.remaining_heroes.join(", ") || "none"}.
+          Left:{" "}
+          {card.remaining_spells.length
+            ? card.remaining_spells.map((s) => `${s.count} ${s.unit}`).join(", ")
+            : "no spells"}
+          ; heroes: {card.remaining_heroes.join(", ") || "none"}.
         </p>
-        {card.validator_errors.map((e, i) => <p key={i} className="text-xs text-danger">{e.text}</p>)}
+        {card.validator_errors.map((e, i) => (
+          <p key={i} className="text-xs text-danger">
+            {e.text}
+          </p>
+        ))}
       </div>
     );
   }
@@ -134,7 +197,11 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
     return (
       <div className="space-y-2">
         <p>{event.text}</p>
-        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">{unresolved.map((u, i) => <li key={i}>{u}</li>)}</ul>
+        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+          {unresolved.map((u, i) => (
+            <li key={i}>{u}</li>
+          ))}
+        </ul>
       </div>
     );
   }
@@ -155,7 +222,8 @@ function Rationale({ event }: { event: AgentEvent }) {
   const text = (d.rationale ?? d.plan?.rationale ?? "").trim();
   return (
     <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
-      <span className="font-medium text-foreground">Why: </span>{text || "the agent gave no reason for this step."}
+      <span className="font-medium text-foreground">Why: </span>
+      {text || "the agent gave no reason for this step."}
     </p>
   );
 }
@@ -186,7 +254,9 @@ export function DebateFeed({ events, changes, run, replay, onDecide, deciding }:
       </CardHeader>
       <CardContent className="min-h-0 flex-1">
         {events.length === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">No events yet. They appear here as the agents work.</p>
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            No events yet. They appear here as the agents work.
+          </p>
         ) : (
           <ScrollArea className="h-[60vh] pr-3">
             <ol className="space-y-3" aria-live="polite" aria-label="Agent events">
@@ -198,18 +268,35 @@ export function DebateFeed({ events, changes, run, replay, onDecide, deciding }:
                 const Icon = agent?.icon ?? Bot;
                 const name = agent?.name ?? system?.label ?? event.agent;
                 return (
-                  <li key={event.id} className="rounded-xl border border-border bg-muted/10 p-3 text-sm" style={{ borderLeft: `4px solid ${color}` }}>
+                  <li
+                    key={event.id}
+                    className="rounded-xl border border-border bg-muted/10 p-3 text-sm"
+                    style={{ borderLeft: `4px solid ${color}` }}
+                  >
                     <div className="mb-1 flex items-center gap-2">
                       <Icon className="size-4" style={{ color }} aria-hidden />
-                      <span className="font-medium" style={{ color }}>{name}</span>
-                      <span className="ml-auto font-mono text-[11px] text-muted-foreground">{timeOf(event.created_at)}</span>
+                      <span className="font-medium" style={{ color }}>
+                        {name}
+                      </span>
+                      <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                        {timeOf(event.created_at)}
+                      </span>
                     </div>
                     <Body event={event} changes={changes.get(event.id) ?? []} />
                     <Rationale event={event} />
                     {event.id === lastHuman?.id && run?.status === "awaiting_human" && !replay && (
                       <div className="mt-3 flex gap-2">
-                        <Button size="sm" onClick={() => onDecide("accept")} disabled={deciding}><Check /> Accept as is</Button>
-                        <Button size="sm" variant="secondary" onClick={() => onDecide("reject")} disabled={deciding}><X /> Reject plan</Button>
+                        <Button size="sm" onClick={() => onDecide("accept")} disabled={deciding}>
+                          <Check /> Accept as is
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onDecide("reject")}
+                          disabled={deciding}
+                        >
+                          <X /> Reject plan
+                        </Button>
                       </div>
                     )}
                   </li>

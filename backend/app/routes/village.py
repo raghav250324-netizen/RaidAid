@@ -1,4 +1,5 @@
-﻿"""POST /village/import: the in-game village export (JSON). Size, JSON depth and shape are checked before the parser sees it."""
+"""POST /village/import: the in-game village export (JSON). Size, JSON depth and shape are checked before the parser sees it."""
+
 import json
 from typing import Annotated, Any
 
@@ -31,7 +32,9 @@ class ExportShape(BaseModel):
 
 
 @router.post("/village/import")
-async def import_village(request: Request, player_tag: Annotated[str | None, Query(max_length=TAG_MAX_LENGTH)] = None):
+async def import_village(
+    request: Request, player_tag: Annotated[str | None, Query(max_length=TAG_MAX_LENGTH)] = None
+):
     """Body = the in-game village export (JSON). Gives builders, lab, hero upgrade timers and building levels that the API cannot.
     The player tag comes from the export's "tag", or from ?player_tag=."""
     raw = await request.body()
@@ -42,8 +45,13 @@ async def import_village(request: Request, player_tag: Annotated[str | None, Que
     except RecursionError:  # absurdly deep nesting
         raise HTTPException(400, "That JSON is nested too deeply to be a village export.")
     except ValueError:
-        raise HTTPException(400, "That is not valid JSON. Copy the whole export again, from the first { to the last }.")
-    if isinstance(export, dict) and export.get("buildings"):  # an empty or missing list gets parse_export's own message below
+        raise HTTPException(
+            400,
+            "That is not valid JSON. Copy the whole export again, from the first { to the last }.",
+        )
+    if isinstance(export, dict) and export.get(
+        "buildings"
+    ):  # an empty or missing list gets parse_export's own message below
         try:
             ExportShape.model_validate(export)
         except ValidationError:
@@ -51,13 +59,27 @@ async def import_village(request: Request, player_tag: Annotated[str | None, Que
     if isinstance(export, dict) and player_tag and not export.get("tag"):
         export["tag"] = player_tag
     try:
-        state = parse_export(export, db.latest_village_state(export["tag"]) if isinstance(export, dict) and export.get("tag") else None)
+        state = parse_export(
+            export,
+            db.latest_village_state(export["tag"])
+            if isinstance(export, dict) and export.get("tag")
+            else None,
+        )
     except VillageError as e:
         raise HTTPException(400, str(e))
     db.save_village_state(state)
     return {
-        "player_tag": state["player_tag"], "town_hall": state["town_hall"], "source": state["source"],
-        "builders": None if state["builders"] is None else len(state["builders"]), "heroes": len(state["heroes"]), "units": len(state["units"]),
-        "candidates_from_buildings": len(state["buildings"]), "lab_idle": state["lab"]["busy_until"] is None,
-        "unknown": [k for k in ("army_capacity", "spell_capacity", "storages", "resources") if state[k] is None],
+        "player_tag": state["player_tag"],
+        "town_hall": state["town_hall"],
+        "source": state["source"],
+        "builders": None if state["builders"] is None else len(state["builders"]),
+        "heroes": len(state["heroes"]),
+        "units": len(state["units"]),
+        "candidates_from_buildings": len(state["buildings"]),
+        "lab_idle": state["lab"]["busy_until"] is None,
+        "unknown": [
+            k
+            for k in ("army_capacity", "spell_capacity", "storages", "resources")
+            if state[k] is None
+        ],
     }

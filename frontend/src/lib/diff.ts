@@ -27,8 +27,14 @@ export function diffPlans(before: Plan, after: Plan): Change[] {
 
 // Short readable form: unit lists become "Barbarian x10, Archer x8".
 function summarize(v: unknown): string {
-  if (Array.isArray(v) && v.every((x) => x && typeof x === "object" && "unit" in x && "count" in x)) {
-    return (v as { unit: string; count: number }[]).map((x) => `${x.unit} x${x.count}`).join(", ") || "none";
+  if (
+    Array.isArray(v) &&
+    v.every((x) => x && typeof x === "object" && "unit" in x && "count" in x)
+  ) {
+    return (
+      (v as { unit: string; count: number }[]).map((x) => `${x.unit} x${x.count}`).join(", ") ||
+      "none"
+    );
   }
   return show(v);
 }
@@ -36,7 +42,9 @@ function summarize(v: unknown): string {
 function rankChanges(before: { key: string }[], after: { key: string }[]): Change[] {
   return after.flatMap((item, i) => {
     const old = before.findIndex((b) => b.key === item.key);
-    return old === i ? [] : [{ field: item.key, from: old < 0 ? "unranked" : `#${old + 1}`, to: `#${i + 1}` }];
+    return old === i
+      ? []
+      : [{ field: item.key, from: old < 0 ? "unranked" : `#${old + 1}`, to: `#${i + 1}` }];
   });
 }
 
@@ -63,4 +71,3 @@ export function changesByEvent(events: AgentEvent[]): Map<number, Change[]> {
   }
   return out;
 }
-

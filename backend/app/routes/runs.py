@@ -18,7 +18,14 @@ from app.council.state import Plan, RankedItem
 from app.events import emit
 from app.security import NOTE_MAX_LENGTH, RESOURCE_ID_PATTERN, ResourceId, TagField
 from app.replan import ReplanError, ReplanRequest, build_replan
-from app.village import VillageError, fetch_player_attack, fetch_village_state, fetch_war_windows, load_rules, normalize_tag
+from app.village import (
+    VillageError,
+    fetch_player_attack,
+    fetch_village_state,
+    fetch_war_windows,
+    load_rules,
+    normalize_tag,
+)
 
 router = APIRouter()
 
@@ -35,6 +42,7 @@ class BattleRequest(BaseModel):
 
 class Loot(BaseModel):
     """Current amounts the player typed in. Used only for the resources the village export did not give."""
+
     gold: int | None = Field(None, ge=0)
     elixir: int | None = Field(None, ge=0)
     dark_elixir: int | None = Field(None, ge=0)
@@ -47,8 +55,12 @@ class VillageRequest(BaseModel):
 
 
 class ConstraintsRequest(BaseModel):
-    pin: list[Annotated[str, Field(max_length=200)]] = Field([], max_length=MAX_CONSTRAINTS)  # upgrade keys that must be ranked first, in this order
-    veto: list[Annotated[str, Field(max_length=200)]] = Field([], max_length=MAX_CONSTRAINTS)  # upgrade keys that must not be planned
+    pin: list[Annotated[str, Field(max_length=200)]] = Field(
+        [], max_length=MAX_CONSTRAINTS
+    )  # upgrade keys that must be ranked first, in this order
+    veto: list[Annotated[str, Field(max_length=200)]] = Field(
+        [], max_length=MAX_CONSTRAINTS
+    )  # upgrade keys that must not be planned
 
 
 class HumanAnswer(BaseModel):
@@ -72,15 +84,23 @@ class OutcomeRequest(BaseModel):
 def _announce_memory(run_id: str, lessons: list[dict]) -> None:
     """Say in the feed which lessons from earlier runs this run is using."""
     if lessons:
-        ids = ", ".join(f"#{l["id"]}" for l in lessons)
-        emit(run_id, "Memory", "memory", f"Using {len(lessons)} lesson(s) from earlier runs: {ids}.", {"lessons": lessons})
+        ids = ", ".join(f"#{l['id']}" for l in lessons)
+        emit(
+            run_id,
+            "Memory",
+            "memory",
+            f"Using {len(lessons)} lesson(s) from earlier runs: {ids}.",
+            {"lessons": lessons},
+        )
 
 
 def _rules_check(run: dict) -> dict:
     """Does the plan obey the player rules right now? Computed on every read, so editing the rules updates it."""
     village = db.latest_village_state(run["player_tag"]) if run.get("player_tag") else None
     candidates = build_candidates(village) if village and run.get("kind") == "village" else []
-    return check_run(run, village, candidates, player_rules.load(), db.run_usage(run["id"]), db.calls_today())
+    return check_run(
+        run, village, candidates, player_rules.load(), db.run_usage(run["id"]), db.calls_today()
+    )
 
 
 def _get_run_or_404(run_id: str) -> dict:
@@ -103,15 +123,27 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         raise HTTPException(400, str(e))
 
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "status": "running", "round": 0, "kind": "battle", "roast": body.roast, "data_replay": bool(village.get("replay"))}
+        {
+            "id": uuid.uuid4().hex[:12],
+            "scout_id": body.scout_id,
+            "player_tag": village["player_tag"],
+            "player_name": village["name"],
+            "town_hall": village["town_hall"],
+            "status": "running",
+            "round": 0,
+            "kind": "battle",
+            "roast": body.roast,
+            "data_replay": bool(village.get("replay")),
+        }
     )
     lessons = memory.lessons_for(village["town_hall"])
     state = {
         "run_id": run["id"],
         "scout_map": scout_map,
         "village": village,
-        "strategies": STRATEGIES_FILE.read_text(encoding="utf8") if STRATEGIES_FILE.exists() else "",
+        "strategies": STRATEGIES_FILE.read_text(encoding="utf8")
+        if STRATEGIES_FILE.exists()
+        else "",
         "lessons": [l["text"] for l in lessons],
         "round": 0,
         "live_calls": 0,
@@ -134,23 +166,62 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
         raise HTTPException(400, str(e))
 
     if body.loot:  # export amounts win; typed amounts fill the rest
-        typed = {name: amount for name, amount in (("Gold", body.loot.gold), ("Elixir", body.loot.elixir), ("Dark Elixir", body.loot.dark_elixir)) if amount is not None}
+        typed = {
+            name: amount
+            for name, amount in (
+                ("Gold", body.loot.gold),
+                ("Elixir", body.loot.elixir),
+                ("Dark Elixir", body.loot.dark_elixir),
+            )
+            if amount is not None
+        }
         village = {**village, "resources": {**typed, **(village.get("resources") or {})}}
     candidates = build_candidates(village)
     priority_source = "file" if rules["priority"] else "mode"
-    if not rules["priority"]:  # no custom list: the Priority rule (offense / defense / balanced) chooses the order
-        rules = {**rules, "priority": player_rules.priority_names(player_rules.load()["priority_mode"], candidates)}
+    if not rules[
+        "priority"
+    ]:  # no custom list: the Priority rule (offense / defense / balanced) chooses the order
+        rules = {
+            **rules,
+            "priority": player_rules.priority_names(
+                player_rules.load()["priority_mode"], candidates
+            ),
+        }
     lessons = memory.lessons_for(village["town_hall"])
     battle = db.latest_run(village["player_tag"], "battle", FINISHED)
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "data_replay": bool(village.get("replay")), "war_note": war_note, "war_source": (war_windows[0].get("source") if war_windows else None), "priority_source": priority_source, "battle_run_id": battle["id"] if battle else None}
+        {
+            "id": uuid.uuid4().hex[:12],
+            "scout_id": None,
+            "player_tag": village["player_tag"],
+            "player_name": village["name"],
+            "town_hall": village["town_hall"],
+            "clan_tag": normalize_tag(body.clan_tag),
+            "status": "running",
+            "round": 0,
+            "kind": "village",
+            "data_replay": bool(village.get("replay")),
+            "war_note": war_note,
+            "war_source": (war_windows[0].get("source") if war_windows else None),
+            "priority_source": priority_source,
+            "battle_run_id": battle["id"] if battle else None,
+        }
     )
     state = {
-        "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,
-        "battle_plan": battle["plan"] if battle else None, "now": datetime.now(timezone.utc).isoformat(),
+        "run_id": run["id"],
+        "village": village,
+        "rules": rules,
+        "war_windows": war_windows,
+        "candidates": candidates,
+        "battle_plan": battle["plan"] if battle else None,
+        "now": datetime.now(timezone.utc).isoformat(),
         "lessons": [l["text"] for l in lessons],
-        "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [], "objections": [], "answers": [],
+        "round": 0,
+        "live_calls": 0,
+        "validator_errors": [],
+        "warnings": [],
+        "objections": [],
+        "answers": [],
     }
     _announce_memory(run["id"], lessons)
     background.add_task(run_graph, run["id"], state)
@@ -158,7 +229,9 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
 
 
 @router.post("/runs/{run_id}/constraints")
-async def set_constraints(run_id: ResourceId, body: ConstraintsRequest, background: BackgroundTasks):
+async def set_constraints(
+    run_id: ResourceId, body: ConstraintsRequest, background: BackgroundTasks
+):
     """The player pins or vetoes upgrades on the timeline. The Village Optimizer re-plans, the code checks and the Critic re-check."""
     run = _get_run_or_404(run_id)
     if run.get("kind") != "village":
@@ -176,10 +249,32 @@ async def set_constraints(run_id: ResourceId, body: ConstraintsRequest, backgrou
     if set(body.pin) & set(body.veto):
         raise HTTPException(400, "An upgrade cannot be both pinned and vetoed.")
     constraints = {"pin": body.pin, "veto": body.veto}
-    values = {"constraints": constraints, "candidates": [c for c in candidates if c["key"] not in body.veto], "ranking": [], "round": 0,
-              "objections": [], "unanswered": [], "validator_errors": [], "answers": [], "verdict": ""}
-    db.update_run(run_id, status="running", constraints=constraints, pending_question=None, pause_requested=False, round=0)
-    emit(run_id, "Human", "constraints", f"You pinned {len(body.pin)} and vetoed {len(body.veto)} upgrade(s). Re-planning...", constraints)
+    values = {
+        "constraints": constraints,
+        "candidates": [c for c in candidates if c["key"] not in body.veto],
+        "ranking": [],
+        "round": 0,
+        "objections": [],
+        "unanswered": [],
+        "validator_errors": [],
+        "answers": [],
+        "verdict": "",
+    }
+    db.update_run(
+        run_id,
+        status="running",
+        constraints=constraints,
+        pending_question=None,
+        pause_requested=False,
+        round=0,
+    )
+    emit(
+        run_id,
+        "Human",
+        "constraints",
+        f"You pinned {len(body.pin)} and vetoed {len(body.veto)} upgrade(s). Re-planning...",
+        constraints,
+    )
     background.add_task(run_graph, run_id, None, None, (values, "__start__"))
     return {"run_id": run_id, "status": "running"}
 
@@ -187,7 +282,13 @@ async def set_constraints(run_id: ResourceId, body: ConstraintsRequest, backgrou
 @router.get("/runs/{run_id}")
 async def get_run(run_id: ResourceId):
     run = _get_run_or_404(run_id)
-    return {**run, "plans": db.list_plans(run_id), "outcome": memory.get_outcome(run_id), "usage": db.run_usage(run_id), "rules_check": _rules_check(run)}
+    return {
+        **run,
+        "plans": db.list_plans(run_id),
+        "outcome": memory.get_outcome(run_id),
+        "usage": db.run_usage(run_id),
+        "rules_check": _rules_check(run),
+    }
 
 
 @router.get("/runs/{run_id}/events")
@@ -207,7 +308,9 @@ async def pause_run(run_id: ResourceId):
 
 
 @router.post("/runs/{run_id}/resume")
-async def resume_run(run_id: ResourceId, background: BackgroundTasks, body: HumanAnswer | None = None):
+async def resume_run(
+    run_id: ResourceId, background: BackgroundTasks, body: HumanAnswer | None = None
+):
     """Continues a paused run (no body), or answers a run that is waiting for a human decision (body required)."""
     run = _get_run_or_404(run_id)
     if run["status"] == "paused":
@@ -238,23 +341,44 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
             ranking = [RankedItem.model_validate(item).model_dump() for item in body.value]
         except (ValidationError, TypeError):
             raise HTTPException(400, 'ranking must be a list of {"key": ..., "reason": ...}.')
-        values, as_node, changes = {**reset, "ranking": ranking, "answers": []}, "optimizer", {"ranking": ranking}
+        values, as_node, changes = (
+            {**reset, "ranking": ranking, "answers": []},
+            "optimizer",
+            {"ranking": ranking},
+        )
     else:
         if not run.get("plan"):
             raise HTTPException(409, "This run has no plan yet.")
         if body.field not in Plan.model_fields or body.field == "answers":
             raise HTTPException(400, f'Unknown plan field "{body.field}".')
         try:
-            plan = Plan.model_validate({**run["plan"], body.field: body.value, "answers": []}).model_dump()
+            plan = Plan.model_validate(
+                {**run["plan"], body.field: body.value, "answers": []}
+            ).model_dump()
         except ValidationError:
             raise HTTPException(400, f'"{body.value!r}" is not a valid value for {body.field}.')
         db.save_plan(run_id, MAX_ROUNDS, plan)
         values, as_node, changes = {**reset, "plan": plan}, "strategist", {"plan": plan}
 
     # What-if: keep the risk of the plan as it was, so the UI can show before -> after for each factor.
-    db.update_run(run_id, status="running", pending_question=None, pause_requested=False, briefing=None, round=MAX_ROUNDS,
-                  risk_before=run.get("risk"), what_if={"field": body.field, "value": body.value}, **changes)
-    emit(run_id, "Human", "override", f'You changed {body.field}. Re-checking...', {"field": body.field, "value": body.value, "note": body.note})
+    db.update_run(
+        run_id,
+        status="running",
+        pending_question=None,
+        pause_requested=False,
+        briefing=None,
+        round=MAX_ROUNDS,
+        risk_before=run.get("risk"),
+        what_if={"field": body.field, "value": body.value},
+        **changes,
+    )
+    emit(
+        run_id,
+        "Human",
+        "override",
+        f"You changed {body.field}. Re-checking...",
+        {"field": body.field, "value": body.value, "note": body.note},
+    )
     background.add_task(run_graph, run_id, None, None, (values, as_node))
     return {"run_id": run_id, "status": "running"}
 
@@ -263,12 +387,18 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
 async def start_script(run_id: ResourceId, background: BackgroundTasks):
     """Turn the approved battle plan into a timed Attack Script (waves, spells, heroes, trap zones). Poll GET /runs/{id} for `script`."""
     run = _get_run_or_404(run_id)
-    if run.get("kind", "battle") != "battle" or not run.get("plan") or run["status"] not in FINISHED:
+    if (
+        run.get("kind", "battle") != "battle"
+        or not run.get("plan")
+        or run["status"] not in FINISHED
+    ):
         raise HTTPException(409, "The attack script is written from an approved battle plan.")
     if run.get("script_status") == "running":
         raise HTTPException(409, "The attack script is already being written.")
     if db.get_scout(run["scout_id"]) is None or db.latest_village_state(run["player_tag"]) is None:
-        raise HTTPException(409, "The scout map or the village data is missing. Start a new battle run.")
+        raise HTTPException(
+            409, "The scout map or the village data is missing. Start a new battle run."
+        )
     db.update_run(run_id, script_status="running", script_error=None)
     background.add_task(run_attack_script, run_id)
     return {"run_id": run_id, "script_status": "running"}
@@ -279,7 +409,11 @@ async def replan_run(run_id: ResourceId, body: ReplanRequest):
     """Something went wrong mid-raid. The Strategist suggests what to do with the remaining spells and heroes,
     code checks the suggestion, the Critic reviews it. It is added to the feed as two short cards."""
     run = _get_run_or_404(run_id)
-    if run.get("kind", "battle") != "battle" or not run.get("plan") or run["status"] not in FINISHED:
+    if (
+        run.get("kind", "battle") != "battle"
+        or not run.get("plan")
+        or run["status"] not in FINISHED
+    ):
         raise HTTPException(409, "Only a finished battle plan can be re-planned.")
     scout_map = db.get_scout(run["scout_id"])
     if scout_map is None:
@@ -294,7 +428,13 @@ async def replan_run(run_id: ResourceId, body: ReplanRequest):
         raise HTTPException(502, str(e))
     emit(run_id, "Battle Strategist", "replan", card["summary"], card)
     n = len(card["objections"])
-    emit(run_id, "Critic", "verdict", f'Re-plan verdict: {card["verdict"]} ({n} objection{"s" if n != 1 else ""}).', {"objections": card["objections"], "verdict": card["verdict"]})
+    emit(
+        run_id,
+        "Critic",
+        "verdict",
+        f"Re-plan verdict: {card['verdict']} ({n} objection{'s' if n != 1 else ''}).",
+        {"objections": card["objections"], "verdict": card["verdict"]},
+    )
     return card
 
 
@@ -309,7 +449,9 @@ async def record_outcome(run_id: ResourceId, body: OutcomeRequest):
 
     if body.from_war:
         if not body.clan_tag:
-            raise HTTPException(400, "clan_tag is required to read the attack from the current war.")
+            raise HTTPException(
+                400, "clan_tag is required to read the attack from the current war."
+            )
         try:
             attack = await fetch_player_attack(normalize_tag(body.clan_tag), run["player_tag"])
         except VillageError as e:
@@ -322,12 +464,12 @@ async def record_outcome(run_id: ResourceId, body: OutcomeRequest):
 
     outcome = {"stars": stars, "destruction": destruction, "source": source}
     try:
-        text, replayed = await run_in_threadpool(run_lesson, run, db.get_scout(run["scout_id"]), outcome)
+        text, replayed = await run_in_threadpool(
+            run_lesson, run, db.get_scout(run["scout_id"]), outcome
+        )
     except llm.LLMError as e:
         raise HTTPException(502, str(e))
     outcome_id = memory.save_outcome(run_id, stars, destruction, source)
     memory.add_lesson(run_id, run["town_hall"], text, outcome_id)
     emit(run_id, "Critic", "lesson", text, {**outcome, "town_hall": run["town_hall"]})
     return {"outcome": {"run_id": run_id, **outcome}, "lesson": text, "replayed": replayed}
-
-

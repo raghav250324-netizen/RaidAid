@@ -6,7 +6,11 @@ import type { Usage } from "@/lib/types";
 export function useUsage(refreshKey: number) {
   const [usage, setUsage] = useState<Usage | null>(null);
   useEffect(() => {
-    const load = () => api.usage().then(setUsage).catch(() => setUsage(null));
+    const load = () =>
+      api
+        .usage()
+        .then(setUsage)
+        .catch(() => setUsage(null));
     load();
     const t = window.setInterval(load, 10000);
     return () => window.clearInterval(t);

@@ -1,4 +1,5 @@
 """Item 6: CORS, security headers, error handler, rate limit, timeouts."""
+
 import asyncio
 
 import pytest
@@ -35,7 +36,10 @@ def test_cors_allows_only_the_configured_frontend(env):
     assert ok.headers["access-control-allow-origin"] == "http://localhost:5173"
     bad = client.get("/health", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in bad.headers
-    pre = client.options("/runs/battle", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
+    pre = client.options(
+        "/runs/battle",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
+    )
     assert "access-control-allow-origin" not in pre.headers
 
 

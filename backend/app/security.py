@@ -1,5 +1,6 @@
 """Security helpers shared by the whole backend: secret redaction (logs and errors), path containment,
 request body limits, security headers and the per-IP rate limit. Kept in one small module so the rules are easy to audit."""
+
 import json
 import logging
 import re
@@ -17,7 +18,9 @@ from app.config import settings
 REDACTED = "[redacted]"
 
 # ---- input shapes shared by every endpoint ----
-RESOURCE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"  # scout and run ids: letters, digits, "_" and "-" only
+RESOURCE_ID_PATTERN = (
+    r"^[A-Za-z0-9_-]{1,64}$"  # scout and run ids: letters, digits, "_" and "-" only
+)
 TAG_MAX_LENGTH = 32  # raw length accepted from a request; real tags are much shorter and are checked again by normalize_tag
 NOTE_MAX_LENGTH = 1000
 ResourceId = Annotated[str, PathParam(pattern=RESOURCE_ID_PATTERN)]
@@ -25,7 +28,9 @@ TagField = Annotated[str, Field(max_length=TAG_MAX_LENGTH)]
 
 # ---- request body limits (bytes) ----
 BODY_LIMIT_DEFAULT = 1 * 1024 * 1024  # JSON bodies: rules, overrides, constraints...
-BODY_LIMIT_SLACK = 64 * 1024  # lets a route answer slightly oversized uploads with its own friendly message
+BODY_LIMIT_SLACK = (
+    64 * 1024
+)  # lets a route answer slightly oversized uploads with its own friendly message
 BODY_LIMITS = {  # (method, path) -> limit; the routes still enforce their exact limits (10 MB image, 5 MB export)
     ("POST", "/scout"): 10 * 1024 * 1024 + BODY_LIMIT_SLACK,
     ("POST", "/village/import"): 5 * 1024 * 1024 + BODY_LIMIT_SLACK,
@@ -93,7 +98,9 @@ class BodyLimitMiddleware:
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > limit:
-                    raise _too_large(limit)  # an HTTPException: FastAPI passes it through while reading the body, so the client gets a 413
+                    raise _too_large(
+                        limit
+                    )  # an HTTPException: FastAPI passes it through while reading the body, so the client gets a 413
             return message
 
         await self.app(scope, counting_receive, send)
@@ -101,7 +108,16 @@ class BodyLimitMiddleware:
     @staticmethod
     async def _reject(send: Send, limit: int) -> None:
         body = json.dumps({"detail": _too_large(limit).detail}).encode()
-        await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
         await send({"type": "http.response.body", "body": body})
 
 
@@ -131,7 +147,11 @@ class SecurityHeadersMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 names = {name for name, _ in message.get("headers", [])}
-                extra = [(n, DOCS_CSP if (docs and n == b"content-security-policy") else v) for n, v in SECURITY_HEADERS if n not in names]
+                extra = [
+                    (n, DOCS_CSP if (docs and n == b"content-security-policy") else v)
+                    for n, v in SECURITY_HEADERS
+                    if n not in names
+                ]
                 message = {**message, "headers": [*message.get("headers", []), *extra]}
             await send(message)
 
@@ -140,7 +160,11 @@ class SecurityHeadersMiddleware:
 
 # ---- per-IP rate limit on the endpoints that start work or call a model ----
 RATE_WINDOW_SECONDS = 60.0
-RATE_LIMITED_PREFIXES = ("/scout", "/runs", "/village")  # POST only; reads, the WebSocket and /health are never limited
+RATE_LIMITED_PREFIXES = (
+    "/scout",
+    "/runs",
+    "/village",
+)  # POST only; reads, the WebSocket and /health are never limited
 _hits: dict[str, list[float]] = {}
 
 
@@ -171,7 +195,11 @@ class RateLimitMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != "POST" or not scope["path"].startswith(RATE_LIMITED_PREFIXES):
+        if (
+            scope["type"] != "http"
+            or scope["method"] != "POST"
+            or not scope["path"].startswith(RATE_LIMITED_PREFIXES)
+        ):
             await self.app(scope, receive, send)
             return
         ip = (scope.get("client") or ("unknown", 0))[0]
@@ -179,8 +207,14 @@ class RateLimitMiddleware:
         if wait is None:
             await self.app(scope, receive, send)
             return
-        body = json.dumps({"detail": f"Too many requests. Wait {wait} seconds and try again."}).encode()
-        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()), (b"retry-after", str(wait).encode())]
+        body = json.dumps(
+            {"detail": f"Too many requests. Wait {wait} seconds and try again."}
+        ).encode()
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+            (b"retry-after", str(wait).encode()),
+        ]
         await send({"type": "http.response.start", "status": 429, "headers": headers})
         await send({"type": "http.response.body", "body": body})
 

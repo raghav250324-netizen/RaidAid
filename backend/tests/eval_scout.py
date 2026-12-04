@@ -1,8 +1,9 @@
-﻿"""Compare a saved ScoutMap with ground truth and print found / missed / extra per label.
+"""Compare a saved ScoutMap with ground truth and print found / missed / extra per label.
 
 Usage (from backend/):  uv run python tests/eval_scout.py <scout_id> <name>
 Ground truth: demo_pack/ground_truth/<name>.json  ->  {"items": [{"label": "Cannon", "box_2d": [ymin, xmin, ymax, xmax]}, ...]}
 """
+
 import json
 import sys
 from collections import defaultdict
@@ -13,7 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import db
 
 GROUND_TRUTH_DIR = Path(__file__).resolve().parents[2] / "demo_pack" / "ground_truth"
-MIN_IOU = 0.3  # a detection matches a real defense if same label and boxes overlap at least this much
+MIN_IOU = (
+    0.3  # a detection matches a real defense if same label and boxes overlap at least this much
+)
 
 
 def iou(a: list[float], b: list[float]) -> float:
@@ -30,13 +33,20 @@ def compare(detected: list[dict], truth: list[dict]) -> dict[str, dict[str, int]
     for label in sorted(labels):
         det = [i["box_2d"] for i in detected if i["label"] == label]
         tru = [i["box_2d"] for i in truth if i["label"] == label]
-        pairs = sorted(((iou(d, t), di, ti) for di, d in enumerate(det) for ti, t in enumerate(tru)), reverse=True)
+        pairs = sorted(
+            ((iou(d, t), di, ti) for di, d in enumerate(det) for ti, t in enumerate(tru)),
+            reverse=True,
+        )
         used_d, used_t = set(), set()
         for score, di, ti in pairs:
             if score >= MIN_IOU and di not in used_d and ti not in used_t:
                 used_d.add(di)
                 used_t.add(ti)
-        result[label] = {"found": len(used_t), "missed": len(tru) - len(used_t), "extra": len(det) - len(used_d)}
+        result[label] = {
+            "found": len(used_t),
+            "missed": len(tru) - len(used_t),
+            "extra": len(det) - len(used_d),
+        }
     return dict(result)
 
 

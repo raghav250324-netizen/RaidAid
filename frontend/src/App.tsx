@@ -15,7 +15,13 @@ import WarRoom from "@/pages/WarRoom";
 import WarTargets from "@/pages/WarTargets";
 
 const TITLES: [string, string][] = [
-  ["/scout", "Scout"], ["/war-room", "War Room"], ["/blueprint", "Attack blueprint"], ["/village", "Village"], ["/targets", "War targets"], ["/roast", "Roast my base"], ["/rules", "Rules"],
+  ["/scout", "Scout"],
+  ["/war-room", "War Room"],
+  ["/blueprint", "Attack blueprint"],
+  ["/village", "Village"],
+  ["/targets", "War targets"],
+  ["/roast", "Roast my base"],
+  ["/rules", "Rules"],
 ];
 
 export default function App() {
@@ -28,13 +34,26 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">Skip to content</a>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
       <div className="flex h-svh">
         <Rail lastRun={lastRun} />
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex h-[var(--topbar-height)] shrink-0 items-center gap-4 border-b border-border bg-surface px-4">
-            <Link to="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="War Council home"><Wordmark /></Link>
-            <div className="ml-auto"><JudgeDrawer /></div>
+            <Link
+              to="/"
+              className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="War Council home"
+            >
+              <Wordmark />
+            </Link>
+            <div className="ml-auto">
+              <JudgeDrawer />
+            </div>
           </header>
           <main id="main" className="min-h-0 flex-1 overflow-y-auto">
             <Routes>
@@ -52,7 +71,8 @@ export default function App() {
             </Routes>
           </main>
           <footer className="shrink-0 border-t border-border px-4 py-2 text-[length:var(--text-xs)] text-muted-foreground">
-            This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy
+            This material is unofficial and is not endorsed by Supercell. For more information see
+            Supercell's Fan Content Policy: www.supercell.com/fan-content-policy
           </footer>
         </div>
       </div>

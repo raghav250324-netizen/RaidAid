@@ -1,4 +1,5 @@
 """Item 7: the WebSocket validates the run id and the origin, closes unknown runs, and caps client message size."""
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -29,7 +30,10 @@ def test_unknown_run_is_closed_with_4404(env):
 
 @pytest.mark.parametrize("bad", ["a b", "a.b", "x" * 65, "a;b", "%2e%2e"])
 def test_bad_run_ids_are_closed_with_4400(env, bad):
-    assert close_code(f"/ws/runs/{bad}") in (4400, 4404)  # never reaches the database lookup with an odd id
+    assert close_code(f"/ws/runs/{bad}") in (
+        4400,
+        4404,
+    )  # never reaches the database lookup with an odd id
 
 
 def test_a_long_id_is_a_bad_request_not_a_lookup(env, monkeypatch):

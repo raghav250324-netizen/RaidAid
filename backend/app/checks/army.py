@@ -1,6 +1,7 @@
-﻿"""Pure code, no LLM: can this plan actually be executed by this player on this scouted base?
+"""Pure code, no LLM: can this plan actually be executed by this player on this scouted base?
 It checks that every unit, spell, hero and siege machine is owned and unlocked, that the army fits, and that every box id
 and the entry side exist on the map. Its errors go to the Battle Strategist to fix and to the Critic as hard facts."""
+
 from app.checks.scout_counts import SIDES
 
 
@@ -8,14 +9,21 @@ def _err(field: str, text: str) -> dict:
     return {"field": field, "text": text}
 
 
-def _check_units(entries: list[dict], kind: str, field: str, village: dict, errors: list[dict]) -> int:
+def _check_units(
+    entries: list[dict], kind: str, field: str, village: dict, errors: list[dict]
+) -> int:
     """Check each unit is unlocked (in the village) and the right kind. Returns total housing space."""
     owned = {u["name"]: u for u in village["units"] if u["kind"] == kind}
     total = 0
     for e in entries:
         unit = owned.get(e["unit"])
         if unit is None:
-            errors.append(_err(field, f'"{e["unit"]}" is not unlocked in this village (not a {kind} the player has).'))
+            errors.append(
+                _err(
+                    field,
+                    f'"{e["unit"]}" is not unlocked in this village (not a {kind} the player has).',
+                )
+            )
         elif e["count"] < 1:
             errors.append(_err(field, f'"{e["unit"]}" has count {e["count"]}; use at least 1.'))
         else:
@@ -29,9 +37,14 @@ def validate_plan(plan: dict, village: dict, scout_map: dict) -> tuple[list[dict
 
     army_space = _check_units(plan["army"], "troop", "army", village, errors)
     spell_space = _check_units(plan["spells"], "spell", "spells", village, errors)
-    for field, used, cap in (("army", army_space, village.get("army_capacity")), ("spells", spell_space, village.get("spell_capacity"))):
+    for field, used, cap in (
+        ("army", army_space, village.get("army_capacity")),
+        ("spells", spell_space, village.get("spell_capacity")),
+    ):
         if cap is None:
-            warnings.append(f"{field} capacity is Unknown (no village export), so housing space was not checked.")
+            warnings.append(
+                f"{field} capacity is Unknown (no village export), so housing space was not checked."
+            )
         elif used > cap:
             errors.append(_err(field, f"{field} uses {used} housing space but capacity is {cap}."))
 
@@ -40,7 +53,11 @@ def validate_plan(plan: dict, village: dict, scout_map: dict) -> tuple[list[dict
         errors.append(_err("siege_machine", f'"{siege}" is not an unlocked siege machine.'))
     for e in plan["clan_castle_request"]:
         if e["count"] < 1:
-            errors.append(_err("clan_castle_request", f'"{e["unit"]}" has count {e["count"]}; use at least 1.'))
+            errors.append(
+                _err(
+                    "clan_castle_request", f'"{e["unit"]}" has count {e["count"]}; use at least 1.'
+                )
+            )
 
     heroes = {h["name"]: h for h in village["heroes"]}
     for ht in plan["hero_timing"]:
@@ -48,11 +65,13 @@ def validate_plan(plan: dict, village: dict, scout_map: dict) -> tuple[list[dict
         if hero is None:
             errors.append(_err("hero_timing", f'Hero "{ht["hero"]}" is not unlocked.'))
         elif hero["upgrading"] is True:
-            errors.append(_err("hero_timing", f'Hero "{ht["hero"]}" is upgrading and cannot attack.'))
+            errors.append(
+                _err("hero_timing", f'Hero "{ht["hero"]}" is upgrading and cannot attack.')
+            )
         elif hero["upgrading"] is None:
-            warnings.append(f'Whether {ht["hero"]} is upgrading is Unknown (no village export).')
+            warnings.append(f"Whether {ht['hero']} is upgrading is Unknown (no village export).")
         if ht["ability_second"] < 0:
-            errors.append(_err("hero_timing", f'{ht["hero"]} ability second is negative.'))
+            errors.append(_err("hero_timing", f"{ht['hero']} ability second is negative."))
 
     box_ids = {i["id"] for i in scout_map["items"]}
     refs = (
@@ -62,19 +81,36 @@ def validate_plan(plan: dict, village: dict, scout_map: dict) -> tuple[list[dict
     )
     for field, box_id in refs:
         if box_id not in box_ids:
-            errors.append(_err(field, f'Target "{box_id}" does not exist on the confirmed scout map.'))
+            errors.append(
+                _err(field, f'Target "{box_id}" does not exist on the confirmed scout map.')
+            )
     planned_spells = {s["unit"] for s in plan["spells"]}
     for p in plan["spell_placements"]:
         if p["spell"] not in planned_spells:
-            errors.append(_err("spell_placements", f'Spell "{p["spell"]}" is placed but not in the plan\'s spell list.'))
+            errors.append(
+                _err(
+                    "spell_placements",
+                    f'Spell "{p["spell"]}" is placed but not in the plan\'s spell list.',
+                )
+            )
 
     zones = [wp["entry_zone"] for wp in scout_map.get("weak_points", [])]
     if plan["entry_side"] not in SIDES:
         errors.append(_err("entry_side", "Entry side must be 12, 3, 6 or 9."))
     elif not zones:
-        errors.append(_err("entry_side", "The Scout gave no entry zones, so no entry side can be chosen from them."))
+        errors.append(
+            _err(
+                "entry_side",
+                "The Scout gave no entry zones, so no entry side can be chosen from them.",
+            )
+        )
     elif plan["entry_side"] not in zones:
-        errors.append(_err("entry_side", f'Entry side {plan["entry_side"]} is not one of the Scout\'s entry zones {sorted(set(zones))}.'))
+        errors.append(
+            _err(
+                "entry_side",
+                f"Entry side {plan['entry_side']} is not one of the Scout's entry zones {sorted(set(zones))}.",
+            )
+        )
 
     seconds = [s["second"] for s in plan["steps"]]
     if not seconds:

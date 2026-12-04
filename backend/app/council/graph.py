@@ -4,6 +4,7 @@ strategist -> validate (code) -> critic -> [revise | briefing | ask human] -> en
 
 Code decides what is possible (validate, routing); agents decide what is best (Battle Strategist, Critic / Chief Reviewer).
 Max two revision rounds, then a human accepts or rejects. A run can be paused before any node, and every step emits an event."""
+
 import functools
 import logging
 import sqlite3
@@ -35,9 +36,17 @@ def pausable(node):
         run_id = state["run_id"]
         run = db.get_run(run_id) or {}
         if run.get("pause_requested"):
-            if run.get("status") != "paused":  # first time here; on resume the node restarts and skips this
+            if (
+                run.get("status") != "paused"
+            ):  # first time here; on resume the node restarts and skips this
                 db.update_run(run_id, status="paused")
-                emit(run_id, "System", "paused", "Run paused. It continues when you resume.", {"before": node.__name__})
+                emit(
+                    run_id,
+                    "System",
+                    "paused",
+                    "Run paused. It continues when you resume.",
+                    {"before": node.__name__},
+                )
             interrupt({"paused": True})
             db.update_run(run_id, pause_requested=False, status="running")
             emit(run_id, "System", "resumed", "Run resumed.", {})
@@ -47,12 +56,18 @@ def pausable(node):
 
 
 def _blocking(state: RunState) -> bool:
-    return bool(state["validator_errors"]) or any(o["severity"] in ("high", "medium") for o in state["objections"])
+    return bool(state["validator_errors"]) or any(
+        o["severity"] in ("high", "medium") for o in state["objections"]
+    )
 
 
 def _unresolved(state: RunState) -> list[str]:
-    items = [f'{e["field"]}: {e["text"]}' for e in state["validator_errors"]]
-    items += [f'{o["target_field"]} ({o["severity"]}): {o["text"]}' for o in state["objections"] if o["severity"] in ("high", "medium")]
+    items = [f"{e['field']}: {e['text']}" for e in state["validator_errors"]]
+    items += [
+        f"{o['target_field']} ({o['severity']}): {o['text']}"
+        for o in state["objections"]
+        if o["severity"] in ("high", "medium")
+    ]
     return items
 
 
@@ -63,12 +78,24 @@ def _live(state: RunState, replayed: bool) -> int:
 def strategist_node(state: RunState):
     run_id, revising = state["run_id"], bool(state.get("plan"))
     round_ = state["round"] + 1 if revising else 0
-    emit(run_id, STRATEGIST, "revise" if revising else "draft", "Revising the plan..." if revising else "Drafting the attack plan...", {"round": round_})
+    emit(
+        run_id,
+        STRATEGIST,
+        "revise" if revising else "draft",
+        "Revising the plan..." if revising else "Drafting the attack plan...",
+        {"round": round_},
+    )
     plan, replayed = run_strategist(state)
     db.save_plan(run_id, round_, plan)
     live = _live(state, replayed)
     db.update_run(run_id, status="running", round=round_, plan=plan, replayed=live == 0)
-    emit(run_id, STRATEGIST, "plan", f"Plan ready: enter at {plan['entry_side']} o'clock, {len(plan['steps'])} steps.", {"round": round_, "plan": plan})
+    emit(
+        run_id,
+        STRATEGIST,
+        "plan",
+        f"Plan ready: enter at {plan['entry_side']} o'clock, {len(plan['steps'])} steps.",
+        {"round": round_, "plan": plan},
+    )
     return {"plan": plan, "round": round_, "live_calls": live}
 
 
@@ -76,13 +103,21 @@ def validate_node(state: RunState):
     run_id, plan = state["run_id"], state["plan"]
     errors, warnings = validate_plan(plan, state["village"], state["scout_map"])
     unanswered: list[str] = []
-    if state["round"] > 0:  # a revision must answer every objection by id, including ones skipped earlier
+    if (
+        state["round"] > 0
+    ):  # a revision must answer every objection by id, including ones skipped earlier
         required = set(state.get("unanswered", [])) | {o["id"] for o in state["objections"]}
         answered = {a["objection_id"] for a in plan["answers"]}
         unanswered = sorted(required - answered)
-        errors += [{"field": "answers", "text": f"Objection {oid} was not answered."} for oid in unanswered]
+        errors += [
+            {"field": "answers", "text": f"Objection {oid} was not answered."} for oid in unanswered
+        ]
     db.update_run(run_id, validator_errors=errors, warnings=warnings)
-    text = "Plan passed all code checks." if not errors else f"{len(errors)} problem(s) found by the code checks."
+    text = (
+        "Plan passed all code checks."
+        if not errors
+        else f"{len(errors)} problem(s) found by the code checks."
+    )
     emit(run_id, CODE, "validation", text, {"errors": errors, "warnings": warnings})
     return {"validator_errors": errors, "warnings": warnings, "unanswered": unanswered}
 
@@ -92,10 +127,29 @@ def critic_node(state: RunState):
     emit(run_id, CRITIC, "review", "Reviewing the plan...", {"round": state["round"]})
     result, replayed = run_critic(state)
     live = _live(state, replayed)
-    risk = compute_risk(state["plan"], state["scout_map"], state["village"], state["validator_errors"], state["warnings"], result["objections"])
-    db.update_run(run_id, objections=result["objections"], verdict=result["verdict"], replayed=live == 0, risk=risk)
+    risk = compute_risk(
+        state["plan"],
+        state["scout_map"],
+        state["village"],
+        state["validator_errors"],
+        state["warnings"],
+        result["objections"],
+    )
+    db.update_run(
+        run_id,
+        objections=result["objections"],
+        verdict=result["verdict"],
+        replayed=live == 0,
+        risk=risk,
+    )
     n = len(result["objections"])
-    emit(run_id, CRITIC, "verdict", f'Verdict: {result["verdict"]} ({n} objection{"s" if n != 1 else ""}).', result)
+    emit(
+        run_id,
+        CRITIC,
+        "verdict",
+        f"Verdict: {result['verdict']} ({n} objection{'s' if n != 1 else ''}).",
+        result,
+    )
     return {**result, "live_calls": live}
 
 
@@ -114,14 +168,22 @@ def escalate_node(state: RunState):
         "plan": state.get("plan", state.get("schedule")),
     }
     db.update_run(state["run_id"], status="awaiting_human", pending_question=question)
-    emit(state["run_id"], CRITIC, "needs_human", "Waiting for you: some problems are unresolved.", question)
+    emit(
+        state["run_id"],
+        CRITIC,
+        "needs_human",
+        "Waiting for you: some problems are unresolved.",
+        question,
+    )
     return {}
 
 
 def ask_human_node(state: RunState):
     # Nothing with side effects before interrupt(): this node restarts from the top on resume.
-    answer = interrupt({"unresolved": _unresolved(state), "plan": state.get("plan", state.get("schedule"))})
-    emit(state["run_id"], "Human", "human", f'Human decision: {answer["decision"]}.', answer)
+    answer = interrupt(
+        {"unresolved": _unresolved(state), "plan": state.get("plan", state.get("schedule"))}
+    )
+    emit(state["run_id"], "Human", "human", f"Human decision: {answer['decision']}.", answer)
     return {"human": answer}
 
 
@@ -171,7 +233,9 @@ _graphs: dict = {}
 
 def get_graph(kind: str = "battle"):
     """One compiled graph per database file and run kind, using the SQLite checkpointer."""
-    from app.council.village_graph import build_village_graph  # imported here: village_graph imports this module
+    from app.council.village_graph import (
+        build_village_graph,
+    )  # imported here: village_graph imports this module
 
     key = (str(db.DB_PATH), kind)
     if key not in _graphs:
@@ -180,7 +244,12 @@ def get_graph(kind: str = "battle"):
     return _graphs[key]
 
 
-def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None, fork: tuple[dict, str] | None = None) -> None:
+def run_graph(
+    run_id: str,
+    start: dict | None = None,
+    resume: dict | None = None,
+    fork: tuple[dict, str] | None = None,
+) -> None:
     """Start a run (start=initial state), resume an interrupted one (resume=answer), or fork it (fork=(new values, as_node)):
     a fork writes the values as if `as_node` had just produced them, then continues with the node after it. Runs in a worker thread."""
     config = {"configurable": {"thread_id": run_id}}
@@ -193,15 +262,18 @@ def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None
             else:
                 graph.invoke(Command(resume=resume) if resume is not None else start, config=config)
     except llm.BudgetError as e:  # a budget cap stopped the run: say which one
-        db.update_run(run_id, status="failed", error=str(e), budget_stop={"kind": e.kind, "message": str(e)})
+        db.update_run(
+            run_id, status="failed", error=str(e), budget_stop={"kind": e.kind, "message": str(e)}
+        )
         emit(run_id, "System", "budget_stop", str(e), {"kind": e.kind})
     except llm.LLMError as e:
         db.update_run(run_id, status="failed", error=str(e))
         emit(run_id, "System", "error", str(e), {})
     except Exception:
         logger.exception("run %s failed", run_id)
-        db.update_run(run_id, status="failed", error="Something went wrong while planning. Please try again.")
-        emit(run_id, "System", "error", "Something went wrong while planning. Please try again.", {})
-
-
-
+        db.update_run(
+            run_id, status="failed", error="Something went wrong while planning. Please try again."
+        )
+        emit(
+            run_id, "System", "error", "Something went wrong while planning. Please try again.", {}
+        )

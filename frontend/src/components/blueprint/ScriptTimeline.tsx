@@ -2,7 +2,8 @@ import { ChevronsUp, Castle, Crown, Hammer, Users, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TimelineStep } from "@/lib/types";
 
-export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+export const fmtTime = (s: number) =>
+  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 const ICON: Record<TimelineStep["kind"], { icon: LucideIcon; label: string; colour: string }> = {
   troop: { icon: Users, label: "Troops", colour: "text-map-entry" },
@@ -30,7 +31,10 @@ export function ScriptTimeline({ steps, time, onHover, onJump }: Props) {
         const future = s.second > time;
         return (
           <li key={i} className="relative">
-            <span className={`absolute -left-[21px] top-3 size-2.5 rounded-full border border-border ${i === current ? "bg-primary" : "bg-surface"}`} aria-hidden />
+            <span
+              className={`absolute -left-[21px] top-3 size-2.5 rounded-full border border-border ${i === current ? "bg-primary" : "bg-surface"}`}
+              aria-hidden
+            />
             <button
               type="button"
               onMouseEnter={() => onHover(s)}
@@ -42,12 +46,18 @@ export function ScriptTimeline({ steps, time, onHover, onJump }: Props) {
               className={`w-full rounded-lg px-2 py-2 text-left outline-none transition-colors duration-[var(--dur)] ease-out hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring ${i === current ? "bg-raised" : ""} ${future ? "opacity-50" : ""}`}
             >
               <div className="flex items-start gap-2">
-                <span className="w-10 shrink-0 pt-0.5 font-mono text-xs tabular-nums text-muted-foreground">{fmtTime(s.second)}</span>
+                <span className="w-10 shrink-0 pt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                  {fmtTime(s.second)}
+                </span>
                 <Icon className={`mt-0.5 size-4 shrink-0 ${colour}`} aria-label={label} />
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm">{s.text}</p>
                   <p className="text-xs text-muted-foreground">{s.why}</p>
-                  {s.estimated && <p className="text-xs text-warning">Time is an estimate: it depends on a condition.</p>}
+                  {s.estimated && (
+                    <p className="text-xs text-warning">
+                      Time is an estimate: it depends on a condition.
+                    </p>
+                  )}
                 </div>
               </div>
             </button>

@@ -1,5 +1,6 @@
 """Roast My Base: the Critic / Chief Reviewer looks at the player's own base and suggests up to 5 defense moves.
 Code drops any move that cites a box that is not on the map, so every suggestion points at something that exists."""
+
 import json
 
 from pydantic import BaseModel
@@ -29,15 +30,25 @@ def run_roast_moves(scout_map: dict) -> tuple[list[dict], int, bool]:
     overlays = build_overlays(scout_map, priority=[])
     data = {
         "scout": scout_view(scout_map),
-        "vulnerability": {"score": (v := compute_vulnerability(scout_map))["score"], "factors": [{k: f[k] for k in ("label", "value", "detail")} for f in v["factors"]]},
-        "best_spell_spots": {spell: [{"covers": s["covered_ids"]} for s in g["spots"]] for spell, g in overlays["spell_spots"].items()},
+        "vulnerability": {
+            "score": (v := compute_vulnerability(scout_map))["score"],
+            "factors": [{k: f[k] for k in ("label", "value", "detail")} for f in v["factors"]],
+        },
+        "best_spell_spots": {
+            spell: [{"covers": s["covered_ids"]} for s in g["spots"]]
+            for spell, g in overlays["spell_spots"].items()
+        },
     }
     prompt = load_prompt("roast_moves") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     result, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=DefenseMoves)
     ids = {i["id"] for i in scout_map["items"]}
     moves = []
     for m in result.moves:
-        ok = bool(m.box_ids) and all(b in ids for b in m.box_ids) and not FORBIDDEN.search(m.text + " " + m.reason)
+        ok = (
+            bool(m.box_ids)
+            and all(b in ids for b in m.box_ids)
+            and not FORBIDDEN.search(m.text + " " + m.reason)
+        )
         if ok and len(moves) < MAX_MOVES:
             moves.append(m.model_dump())
     return moves, len(result.moves) - len(moves), replayed

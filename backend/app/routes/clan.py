@@ -14,9 +14,18 @@ router = APIRouter()
 
 def _war_data(war) -> dict:
     def side(clan):
-        return [{"tag": m.tag, "name": m.name, "town_hall": m.town_hall, "map_position": m.map_position} for m in clan.members]
+        return [
+            {"tag": m.tag, "name": m.name, "town_hall": m.town_hall, "map_position": m.map_position}
+            for m in clan.members
+        ]
 
-    return {"state": str(war.state), "is_cwl": bool(war.is_cwl), "team_size": war.team_size, "members": side(war.clan), "enemies": side(war.opponent)}
+    return {
+        "state": str(war.state),
+        "is_cwl": bool(war.is_cwl),
+        "team_size": war.team_size,
+        "members": side(war.clan),
+        "enemies": side(war.opponent),
+    }
 
 
 @router.get("/clan/{tag}/war/targets")
@@ -35,11 +44,15 @@ async def war_target_suggestions(tag: Annotated[str, PathParam(max_length=TAG_MA
         except coc.PrivateWarLog:
             raise HTTPException(409, "The clan's war log is private, so the war cannot be read.")
         except Exception:
-            raise HTTPException(502, "Could not read the clan's war from the Clash of Clans API. Try again.")
+            raise HTTPException(
+                502, "Could not read the clan's war from the Clash of Clans API. Try again."
+            )
         if war is None or war.state not in ("preparation", "inWar"):
             raise HTTPException(409, "The clan is not in a war right now.")
         data = _war_data(war)
-        profiles, stats = await war_targets.fetch_profiles(client, [m["tag"] for m in data["members"]])
+        profiles, stats = await war_targets.fetch_profiles(
+            client, [m["tag"] for m in data["members"]]
+        )
     finally:
         await client.close()
     return await run_in_threadpool(war_targets.build_targets, data, profiles, stats)

@@ -1,5 +1,6 @@
 """The player's own rules, saved to knowledge/rules.json. Read by the village planner, the model gateway (budgets) and the rules check.
 Code enforces them; the agents are only told about them."""
+
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,9 @@ from pathlib import Path
 from app import game_data
 from app.config import BACKEND_DIR
 
-RULES_FILE = Path(os.environ.get("WAR_COUNCIL_RULES") or BACKEND_DIR.parent / "knowledge" / "rules.json")
+RULES_FILE = Path(
+    os.environ.get("WAR_COUNCIL_RULES") or BACKEND_DIR.parent / "knowledge" / "rules.json"
+)
 
 MODES = ("offense", "defense", "balanced")
 DEFAULTS = {
@@ -69,6 +72,7 @@ def save(data: dict) -> dict:
 
 # ---- priority: how "offense / defense / balanced" orders the upgrade candidates ----
 
+
 def _rank(mode: str, c: dict) -> int:
     """Lower = earlier. A defense is a building whose game-data type is Defense."""
     defense = c["lane"] == "builder" and game_data.building_type(c["name"]) == "Defense"
@@ -95,9 +99,9 @@ def priority_violations(mode: str, ranking: list[dict], candidates: list[dict]) 
     ranked = [by_key[r["key"]] for r in ranking if r["key"] in by_key]
     bad = []
     for i, a in enumerate(ranked):
-        for b in ranked[i + 1:]:
+        for b in ranked[i + 1 :]:
             if _rank(mode, b) < _rank(mode, a):
-                bad.append(f'{a["name"]} is ranked before {b["name"]}')
+                bad.append(f"{a['name']} is ranked before {b['name']}")
                 break
         if len(bad) >= 3:
             break

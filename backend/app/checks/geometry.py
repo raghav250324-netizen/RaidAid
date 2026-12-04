@@ -1,5 +1,6 @@
 """Small 2D helpers (pure code, no LLM): convex hulls, point-in-polygon, circle polygons, distance to a box, polylines and clusters.
 Points are (x, y) tuples. Kept separate so the checks that draw on the map (range rings, trap zones, paths) share one set of geometry."""
+
 import math
 
 Point = tuple[float, float]
@@ -14,7 +15,12 @@ def convex_hull(points: list[Point]) -> list[Point]:
     def half(seq):
         out: list[Point] = []
         for p in seq:
-            while len(out) >= 2 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+            while (
+                len(out) >= 2
+                and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])
+                <= 0
+            ):
                 out.pop()
             out.append(p)
         return out
@@ -32,7 +38,11 @@ def point_in_polygon(p: Point, polygon: list[Point]) -> bool:
     for i, (x1, y1) in enumerate(polygon):
         x2, y2 = polygon[(i + 1) % len(polygon)]
         cross = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)
-        if abs(cross) < 1e-9 and min(x1, x2) - 1e-9 <= x <= max(x1, x2) + 1e-9 and min(y1, y2) - 1e-9 <= y <= max(y1, y2) + 1e-9:
+        if (
+            abs(cross) < 1e-9
+            and min(x1, x2) - 1e-9 <= x <= max(x1, x2) + 1e-9
+            and min(y1, y2) - 1e-9 <= y <= max(y1, y2) + 1e-9
+        ):
             return True
         if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
             inside = not inside
@@ -40,7 +50,10 @@ def point_in_polygon(p: Point, polygon: list[Point]) -> bool:
 
 
 def circle_polygon(cx: float, cy: float, r: float, n: int = 24) -> list[Point]:
-    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    return [
+        (cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n))
+        for i in range(n)
+    ]
 
 
 def dist_to_box(p: Point, box: tuple[float, float, float, float]) -> float:

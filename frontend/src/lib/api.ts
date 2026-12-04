@@ -34,7 +34,22 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-import type { AgentEvent, Benchmark, DefenseMove, Overlays, Plan, ReplanCard, Run, ScoutItem, ScoutMap, Usage, Vulnerability, WarTargets, PlayerRules, RulesPayload } from "./types";
+import type {
+  AgentEvent,
+  Benchmark,
+  DefenseMove,
+  Overlays,
+  Plan,
+  ReplanCard,
+  Run,
+  ScoutItem,
+  ScoutMap,
+  Usage,
+  Vulnerability,
+  WarTargets,
+  PlayerRules,
+  RulesPayload,
+} from "./types";
 
 export const api = {
   labels: () => request<{ labels: string[] }>("/scout/labels"),
@@ -48,9 +63,16 @@ export const api = {
     request<ScoutMap>(`/scout/${id}?confirm=false`, json("PUT", { items })),
   overlays: (id: string) => request<Overlays>(`/scout/${id}/overlays`),
   vulnerability: (id: string) => request<Vulnerability>(`/scout/${id}/vulnerability`),
-  roastMoves: (id: string) => request<{ moves: DefenseMove[]; dropped: number; replayed: boolean }>(`/scout/${id}/roast-moves`, json("POST")),
+  roastMoves: (id: string) =>
+    request<{ moves: DefenseMove[]; dropped: number; replayed: boolean }>(
+      `/scout/${id}/roast-moves`,
+      json("POST"),
+    ),
   startBattle: (scoutId: string, playerTag: string, roast = false) =>
-    request<{ run_id: string }>("/runs/battle", json("POST", { scout_id: scoutId, player_tag: playerTag, roast })),
+    request<{ run_id: string }>(
+      "/runs/battle",
+      json("POST", { scout_id: scoutId, player_tag: playerTag, roast }),
+    ),
   run: (id: string) => request<Run & { plans: { round: number; plan: Plan }[] }>(`/runs/${id}`),
   events: (id: string) => request<AgentEvent[]>(`/runs/${id}/events`),
   pause: (id: string) => request<unknown>(`/runs/${id}/pause`, json("POST")),
@@ -59,19 +81,46 @@ export const api = {
     request<unknown>(`/runs/${id}/resume`, json("POST", { decision, note })),
   override: (id: string, field: string, value: unknown, note: string) =>
     request<unknown>(`/runs/${id}/override`, json("POST", { field, value, note })),
-  replan: (id: string, body: { surprise: string; custom_text: string; used_so_far: { spells: { unit: string; count: number }[]; heroes_dead: string[]; seconds_elapsed: number | null } }) =>
-    request<ReplanCard>(`/runs/${id}/replan`, json("POST", body)),
-  warTargets: (clanTag: string) => request<WarTargets>(`/clan/${encodeURIComponent(clanTag)}/war/targets`),
-  startVillage: (playerTag: string, clanTag: string, loot?: { gold: number | null; elixir: number | null; dark_elixir: number | null }) =>
-    request<{ run_id: string }>("/runs/village", json("POST", { player_tag: playerTag, clan_tag: clanTag, loot })),
+  replan: (
+    id: string,
+    body: {
+      surprise: string;
+      custom_text: string;
+      used_so_far: {
+        spells: { unit: string; count: number }[];
+        heroes_dead: string[];
+        seconds_elapsed: number | null;
+      };
+    },
+  ) => request<ReplanCard>(`/runs/${id}/replan`, json("POST", body)),
+  warTargets: (clanTag: string) =>
+    request<WarTargets>(`/clan/${encodeURIComponent(clanTag)}/war/targets`),
+  startVillage: (
+    playerTag: string,
+    clanTag: string,
+    loot?: { gold: number | null; elixir: number | null; dark_elixir: number | null },
+  ) =>
+    request<{ run_id: string }>(
+      "/runs/village",
+      json("POST", { player_tag: playerTag, clan_tag: clanTag, loot }),
+    ),
   importVillage: (exportJson: string) =>
-    request<{ player_tag: string; town_hall: number; builders: number | null; heroes: number; units: number; lab_idle: boolean; unknown: string[] }>("/village/import", { method: "POST", body: exportJson }),
-  setConstraints: (id: string, pin: string[], veto: string[]) => request<unknown>(`/runs/${id}/constraints`, json("POST", { pin, veto })),
-  startScript: (id: string) => request<{ script_status: string }>(`/runs/${id}/script`, json("POST")),
+    request<{
+      player_tag: string;
+      town_hall: number;
+      builders: number | null;
+      heroes: number;
+      units: number;
+      lab_idle: boolean;
+      unknown: string[];
+    }>("/village/import", { method: "POST", body: exportJson }),
+  setConstraints: (id: string, pin: string[], veto: string[]) =>
+    request<unknown>(`/runs/${id}/constraints`, json("POST", { pin, veto })),
+  startScript: (id: string) =>
+    request<{ script_status: string }>(`/runs/${id}/script`, json("POST")),
   screenshotUrl: (scoutId: string) => `/api/scout/${scoutId}/image`,
   rules: () => request<RulesPayload>("/rules"),
   saveRules: (rules: PlayerRules) => request<RulesPayload>("/rules", json("PUT", rules)),
   usage: () => request<Usage>("/usage"),
   benchmark: () => request<Benchmark>("/benchmark"),
 };
-

@@ -13,8 +13,16 @@ export function BriefingCard({ run }: { run: Run | null }) {
           <span className="flex items-center gap-2" style={{ color: "var(--agent-critic)" }}>
             <Gavel className="size-4" aria-hidden /> Critic briefing
           </span>
-          {run?.status === "accepted_with_issues" && <Badge variant="outline" className="border-warning text-warning">Accepted with issues</Badge>}
-          {run?.status === "approved" && <Badge variant="outline" className="border-success text-success">Approved</Badge>}
+          {run?.status === "accepted_with_issues" && (
+            <Badge variant="outline" className="border-warning text-warning">
+              Accepted with issues
+            </Badge>
+          )}
+          {run?.status === "approved" && (
+            <Badge variant="outline" className="border-success text-success">
+              Approved
+            </Badge>
+          )}
           {run?.replayed && <Badge variant="outline">Replay</Badge>}
         </CardTitle>
       </CardHeader>
@@ -22,7 +30,9 @@ export function BriefingCard({ run }: { run: Run | null }) {
         {run?.status === "failed" ? (
           <p className="text-sm text-danger">{run.error ?? "The run failed."}</p>
         ) : run?.status === "rejected" ? (
-          <p className="text-sm text-muted-foreground">You rejected this plan, so there is no briefing.</p>
+          <p className="text-sm text-muted-foreground">
+            You rejected this plan, so there is no briefing.
+          </p>
         ) : lines && lines.length > 0 ? (
           <ol className="space-y-2 text-sm">
             {lines.map((line, i) => (
@@ -33,7 +43,9 @@ export function BriefingCard({ run }: { run: Run | null }) {
             ))}
           </ol>
         ) : (
-          <p className="text-sm text-muted-foreground">The briefing is written once the plan is approved.</p>
+          <p className="text-sm text-muted-foreground">
+            The briefing is written once the plan is approved.
+          </p>
         )}
       </CardContent>
     </Card>

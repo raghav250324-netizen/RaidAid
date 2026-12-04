@@ -30,7 +30,13 @@ def max_count(label: str, town_hall: int) -> int | None:
 
 # ---- upgrade costs and times, read from coc.py's bundled game data (never typed in) ----
 
-_SECTION = {"troop": "troops", "spell": "spells", "hero": "heroes", "equipment": "equipment", "building": "buildings"}
+_SECTION = {
+    "troop": "troops",
+    "spell": "spells",
+    "hero": "heroes",
+    "equipment": "equipment",
+    "building": "buildings",
+}
 
 
 @lru_cache(maxsize=1)
@@ -76,7 +82,11 @@ def max_hero_level(name: str, town_hall: int) -> int | None:
     entry = _definition("hero", name)
     if entry is None:
         return None
-    levels = [lv["level"] for lv in entry["levels"] if lv.get("required_townhall") is not None and lv["required_townhall"] <= town_hall]
+    levels = [
+        lv["level"]
+        for lv in entry["levels"]
+        if lv.get("required_townhall") is not None and lv["required_townhall"] <= town_hall
+    ]
     return max(levels) if levels else None
 
 

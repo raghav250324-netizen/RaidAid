@@ -1,6 +1,7 @@
-﻿"""Battle Strategist (Battle Tactician): drafts the attack plan (army, spells, entry side, funnel, steps) for a scouted base,
+"""Battle Strategist (Battle Tactician): drafts the attack plan (army, spells, entry side, funnel, steps) for a scouted base,
 and revises it when the code checks or the Critic object, answering each objection by id.
 It may only use units the player owns; code (app/checks/army.py) validates the plan, so nothing here is trusted blindly."""
+
 import json
 from pathlib import Path
 
@@ -19,7 +20,9 @@ def load_prompt(name: str) -> str:
 def scout_view(scout_map: dict) -> dict:
     """What the agents are allowed to see of the map (no raw image data)."""
     return {
-        "items": [{"id": i["id"], "label": i["label"], "side": i["side"]} for i in scout_map["items"]],
+        "items": [
+            {"id": i["id"], "label": i["label"], "side": i["side"]} for i in scout_map["items"]
+        ],
         "side_counts": {s: c["total"] for s, c in scout_map["side_counts"].items()},
         "weak_points": scout_map["weak_points"],
     }
@@ -34,7 +37,11 @@ def run_strategist(state: RunState) -> tuple[dict, bool]:
         "lessons": state["lessons"],
     }
     if state.get("plan"):
-        data.update(previous_plan=state["plan"], validator_errors=state["validator_errors"], objections=state["objections"])
+        data.update(
+            previous_plan=state["plan"],
+            validator_errors=state["validator_errors"],
+            objections=state["objections"],
+        )
     prompt = load_prompt("strategist") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     plan, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Plan)
     return plan.model_dump(), replayed

@@ -1,4 +1,5 @@
-﻿"""Every agent step becomes an event: (run_id, agent, type, text, data). Stored so the War Room can read them."""
+"""Every agent step becomes an event: (run_id, agent, type, text, data). Stored so the War Room can read them."""
+
 import asyncio
 
 from app import db

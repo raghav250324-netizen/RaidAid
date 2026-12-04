@@ -1,5 +1,6 @@
 """Memory across runs: outcomes (what really happened) and lessons (one line the Critic learned).
 The `runs` table lives in app/db.py; outcomes and lessons point at it by run_id."""
+
 from datetime import datetime, timezone
 
 from app import db
@@ -29,8 +30,10 @@ def save_outcome(run_id: str, stars: int, destruction: float, source: str) -> in
     """Returns the outcome id, or None if this run already has an outcome."""
     with _conn() as c:
         try:
-            cur = c.execute("INSERT INTO outcomes (run_id, stars, destruction, source, created_at) VALUES (?, ?, ?, ?, ?)",
-                            (run_id, stars, destruction, source, _now()))
+            cur = c.execute(
+                "INSERT INTO outcomes (run_id, stars, destruction, source, created_at) VALUES (?, ?, ?, ?, ?)",
+                (run_id, stars, destruction, source, _now()),
+            )
         except Exception:  # UNIQUE(run_id)
             return None
     return cur.lastrowid
@@ -38,14 +41,19 @@ def save_outcome(run_id: str, stars: int, destruction: float, source: str) -> in
 
 def get_outcome(run_id: str) -> dict | None:
     with _conn() as c:
-        row = c.execute("SELECT id, run_id, stars, destruction, source FROM outcomes WHERE run_id = ?", (run_id,)).fetchone()
+        row = c.execute(
+            "SELECT id, run_id, stars, destruction, source FROM outcomes WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()
     return dict(zip(("id", "run_id", "stars", "destruction", "source"), row)) if row else None
 
 
 def add_lesson(run_id: str, town_hall: int, text: str, outcome_id: int) -> None:
     with _conn() as c:
-        c.execute("INSERT INTO lessons (run_id, town_hall, text, outcome_id, created_at) VALUES (?, ?, ?, ?, ?)",
-                  (run_id, town_hall, text, outcome_id, _now()))
+        c.execute(
+            "INSERT INTO lessons (run_id, town_hall, text, outcome_id, created_at) VALUES (?, ?, ?, ?, ?)",
+            (run_id, town_hall, text, outcome_id, _now()),
+        )
 
 
 def recent_lessons(town_hall: int | None = None, n: int = 3) -> list[dict]:
@@ -61,7 +69,10 @@ def recent_lessons(town_hall: int | None = None, n: int = 3) -> list[dict]:
 def lessons_for(town_hall: int, n: int = 3) -> list[dict]:
     """The lessons the agents will be shown, newest first, with their ids so the feed can say which one was used."""
     with _conn() as c:
-        rows = c.execute("SELECT id, text FROM lessons WHERE town_hall = ? ORDER BY id DESC LIMIT ?", (town_hall, n)).fetchall()
+        rows = c.execute(
+            "SELECT id, text FROM lessons WHERE town_hall = ? ORDER BY id DESC LIMIT ?",
+            (town_hall, n),
+        ).fetchall()
     return [{"id": i, "text": t} for i, t in rows]
 
 

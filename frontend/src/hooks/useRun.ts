@@ -16,7 +16,10 @@ export function useRun(runId: string | undefined, refreshKey: number) {
     api
       .run(runId)
       .then((r) => !cancelled && (setRun(r), setError(null)))
-      .catch((e: unknown) => !cancelled && setError(e instanceof ApiError ? e.message : "Could not load the run."))
+      .catch(
+        (e: unknown) =>
+          !cancelled && setError(e instanceof ApiError ? e.message : "Could not load the run."),
+      )
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;

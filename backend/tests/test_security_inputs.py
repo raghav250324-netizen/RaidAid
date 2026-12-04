@@ -1,4 +1,5 @@
 """Item 3: every endpoint rejects oversized, malformed and out-of-range input with a friendly message, and never crashes."""
+
 import io
 import json
 
@@ -28,7 +29,10 @@ def image_bytes(size, fmt="PNG", mode="RGB"):
 
 # ---- tags ----
 
-@pytest.mark.parametrize("tag", ["#" + "2" * 40, "A" * 500, "#2PP/../../x", "..\\..\\x", "#2PP;DROP"])
+
+@pytest.mark.parametrize(
+    "tag", ["#" + "2" * 40, "A" * 500, "#2PP/../../x", "..\\..\\x", "#2PP;DROP"]
+)
 def test_long_or_odd_tags_are_rejected(env, tag):
     r = client.post("/runs/village", json={"player_tag": tag, "clan_tag": "#8PYL"})
     assert r.status_code in (400, 422)
@@ -50,6 +54,7 @@ def test_a_normal_tag_still_works(env):
 
 # ---- ids in the URL ----
 
+
 @pytest.mark.parametrize("bad", ["a b", "a.b", "x" * 65, "a;b", "%2e%2e"])
 def test_ids_in_the_path_only_allow_safe_characters(env, bad):
     assert client.get(f"/runs/{bad}").status_code in (404, 422)
@@ -69,12 +74,35 @@ def test_numeric_ranges(env):
 
 # ---- JSON bodies ----
 
+
 def test_text_fields_and_lists_have_size_limits(env):
-    assert client.post("/runs/r1/override", json={"field": "entry_side", "value": "6", "note": "x" * 1001}).status_code == 422
-    assert client.post("/runs/r1/constraints", json={"pin": ["k"] * 501, "veto": []}).status_code == 422
-    assert client.post("/runs/r1/constraints", json={"pin": ["k" * 201], "veto": []}).status_code == 422
-    assert client.put("/scout/s1", json={"items": [{"id": "d1", "label": "Inferno Tower", "box_2d": [1, 2, 3, 4, 5]}]}).status_code == 422
-    assert client.put("/scout/s1", json={"items": [{"id": "d1", "label": "x" * 65, "box_2d": [1, 2, 3, 4]}]}).status_code == 422
+    assert (
+        client.post(
+            "/runs/r1/override", json={"field": "entry_side", "value": "6", "note": "x" * 1001}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post("/runs/r1/constraints", json={"pin": ["k"] * 501, "veto": []}).status_code
+        == 422
+    )
+    assert (
+        client.post("/runs/r1/constraints", json={"pin": ["k" * 201], "veto": []}).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            "/scout/s1",
+            json={"items": [{"id": "d1", "label": "Inferno Tower", "box_2d": [1, 2, 3, 4, 5]}]},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            "/scout/s1", json={"items": [{"id": "d1", "label": "x" * 65, "box_2d": [1, 2, 3, 4]}]}
+        ).status_code
+        == 422
+    )
 
 
 def test_oversized_json_bodies_get_413(env):
@@ -94,6 +122,7 @@ def test_chunked_bodies_without_content_length_are_limited_too(env):
 
 # ---- uploads ----
 
+
 def test_image_type_is_decided_by_content_not_by_name_or_header(env):
     gif = image_bytes((400, 300), "GIF", "P")
     r = client.post("/scout?town_hall=10", content=gif, headers={"content-type": "image/png"})
@@ -112,7 +141,11 @@ def test_decompression_bombs_are_rejected_by_pixel_count(env):
     bomb = image_bytes((7000, 7000), "PNG", "1")  # tiny file, 49 million pixels
     assert len(bomb) < 1024 * 1024
     r = client.post("/scout?town_hall=10", content=bomb)
-    assert r.status_code == 400 and "too large" in r.json()["detail"] and "megapixels" in r.json()["detail"]
+    assert (
+        r.status_code == 400
+        and "too large" in r.json()["detail"]
+        and "megapixels" in r.json()["detail"]
+    )
 
 
 def test_a_real_screenshot_still_passes_the_checks(env, monkeypatch):
@@ -124,21 +157,31 @@ def test_a_real_screenshot_still_passes_the_checks(env, monkeypatch):
 
 
 def test_upload_limits(env):
-    assert client.post("/scout?town_hall=10", content=b"x" * (10 * 1024 * 1024 + 1)).status_code == 400  # the route's own friendly limit
-    assert client.post("/scout?town_hall=10", content=b"x" * (11 * 1024 * 1024)).status_code == 413  # the body limit, before buffering
+    assert (
+        client.post("/scout?town_hall=10", content=b"x" * (10 * 1024 * 1024 + 1)).status_code == 400
+    )  # the route's own friendly limit
+    assert (
+        client.post("/scout?town_hall=10", content=b"x" * (11 * 1024 * 1024)).status_code == 413
+    )  # the body limit, before buffering
 
 
 # ---- village export ----
+
 
 def test_export_json_size_depth_and_shape(env):
     r = client.post("/village/import", content=b"[" * 200000)
     assert r.status_code == 400 and "nested too deeply" in r.json()["detail"]
     assert client.post("/village/import", content=b"x" * (5 * 1024 * 1024 + 1)).status_code == 400
-    r = client.post("/village/import", content=json.dumps({"tag": "#" + "2" * 99, "buildings": [{"data": 1}]}))
+    r = client.post(
+        "/village/import", content=json.dumps({"tag": "#" + "2" * 99, "buildings": [{"data": 1}]})
+    )
     assert r.status_code == 400 and "village export" in r.json()["detail"]
     r = client.post("/village/import", content=json.dumps({"buildings": ["not an object"]}))
     assert r.status_code == 400 and "village export" in r.json()["detail"]
-    r = client.post("/village/import", content=json.dumps({"timestamp": "yesterday", "buildings": [{"data": 1}]}))
+    r = client.post(
+        "/village/import",
+        content=json.dumps({"timestamp": "yesterday", "buildings": [{"data": 1}]}),
+    )
     assert r.status_code == 400
     too_many = {"buildings": [{"data": 1}] * 20001}
     assert client.post("/village/import", content=json.dumps(too_many)).status_code == 400

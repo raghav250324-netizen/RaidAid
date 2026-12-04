@@ -4,12 +4,15 @@
 // the server recomputes the real counts when the map is confirmed.
 export const SIDES: Side[] = ["12", "3", "6", "9"];
 
-const center = (i: ScoutItem) => ({ x: (i.box_2d[1] + i.box_2d[3]) / 2, y: (i.box_2d[0] + i.box_2d[2]) / 2 });
+const center = (i: ScoutItem) => ({
+  x: (i.box_2d[1] + i.box_2d[3]) / 2,
+  y: (i.box_2d[0] + i.box_2d[2]) / 2,
+});
 
 export function sideOf(item: ScoutItem, townHall: ScoutItem): Side {
   const t = center(townHall);
   const c = center(item);
-  const angle = (((Math.atan2(c.x - t.x, t.y - c.y) * 180) / Math.PI) % 360 + 360) % 360; // 0 = up, clockwise
+  const angle = ((((Math.atan2(c.x - t.x, t.y - c.y) * 180) / Math.PI) % 360) + 360) % 360; // 0 = up, clockwise
   if (angle >= 315 || angle < 45) return "12";
   if (angle < 135) return "3";
   if (angle < 225) return "6";
@@ -29,7 +32,8 @@ export const LOW_CONFIDENCE = 0.7; // detections below this get the warning styl
 export const isLow = (i: ScoutItem) => i.confidence < LOW_CONFIDENCE;
 
 /** Same items, ignoring what the server derives (side), so edits can be compared. */
-export const itemsSignature = (items: ScoutItem[]) => JSON.stringify(items.map(({ side: _s, ...i }) => i));
+export const itemsSignature = (items: ScoutItem[]) =>
+  JSON.stringify(items.map(({ side: _s, ...i }) => i));
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -37,7 +41,8 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 export function convexHull(points: [number, number][]): [number, number][] {
   const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (pts.length < 3) return pts;
-  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const half = (seq: [number, number][]) => {
     const out: [number, number][] = [];
     for (const p of seq) {

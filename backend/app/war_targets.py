@@ -4,6 +4,7 @@ Score for a pair, out of 100 (weights are stated in RULES and sent to the UI):
   Town Hall part (max 50): 50 when equal; minus 25 per level our member is BELOW the enemy; minus 10 per level ABOVE; never below 0.
   Hero part (max 50): 50 x average over the heroes that exist at the enemy's Town Hall of (our hero level / the maximum level at that Town Hall, capped at 1).
 A hero we do not own counts as level 0. If a profile could not be read, the score is Unknown and that member is not auto-assigned."""
+
 import asyncio
 import json
 
@@ -38,10 +39,17 @@ class MatchFlags(BaseModel):
 
 # ---------- profiles ----------
 
+
 def profile_from_player(player) -> dict:
     return {
-        "tag": player.tag, "name": player.name, "town_hall": player.town_hall,
-        "heroes": [{"name": h.name, "level": h.level} for h in player.heroes if getattr(h, "is_home_base", True)],
+        "tag": player.tag,
+        "name": player.name,
+        "town_hall": player.town_hall,
+        "heroes": [
+            {"name": h.name, "level": h.level}
+            for h in player.heroes
+            if getattr(h, "is_home_base", True)
+        ],
     }
 
 
@@ -57,7 +65,9 @@ async def fetch_profiles(client, tags: list[str]) -> tuple[dict[str, dict | None
         async with sem:
             try:
                 profile = profile_from_player(await client.get_player(tag))
-            except Exception:  # not found, maintenance, rate limited: that member's hero levels stay Unknown
+            except (
+                Exception
+            ):  # not found, maintenance, rate limited: that member's hero levels stay Unknown
                 stats["unknown"] += 1
                 return tag, None
         db.save_profile(tag, profile)
@@ -68,6 +78,7 @@ async def fetch_profiles(client, tags: list[str]) -> tuple[dict[str, dict | None
 
 
 # ---------- scoring ----------
+
 
 def hero_readiness(profile: dict, enemy_town_hall: int) -> tuple[float | None, list[dict]]:
     """Average of (level / max level at the enemy's Town Hall) over the heroes available there. None if no hero is available."""
@@ -84,21 +95,35 @@ def hero_readiness(profile: dict, enemy_town_hall: int) -> tuple[float | None, l
 
 def score_pair(member: dict, profile: dict | None, enemy: dict) -> dict:
     diff = member["town_hall"] - enemy["town_hall"]
-    th_points = max(0, TH_MAX_POINTS - (PENALTY_BELOW * -diff if diff < 0 else PENALTY_ABOVE * diff))
+    th_points = max(
+        0, TH_MAX_POINTS - (PENALTY_BELOW * -diff if diff < 0 else PENALTY_ABOVE * diff)
+    )
     ready, detail = hero_readiness(profile, enemy["town_hall"]) if profile else (None, [])
     hero_points = None if ready is None else round(HERO_MAX_POINTS * ready, 1)
     score = None if hero_points is None else round(th_points + hero_points, 1)
-    return {"th_diff": diff, "th_points": th_points, "hero_points": hero_points, "hero_detail": detail, "score": score}
+    return {
+        "th_diff": diff,
+        "th_points": th_points,
+        "hero_points": hero_points,
+        "hero_detail": detail,
+        "score": score,
+    }
 
 
 def _reason(member: dict, enemy: dict, s: dict) -> str:
-    th = "same Town Hall" if s["th_diff"] == 0 else f'{abs(s["th_diff"])} Town Hall level(s) {"below" if s["th_diff"] < 0 else "above"} the enemy'
+    th = (
+        "same Town Hall"
+        if s["th_diff"] == 0
+        else f"{abs(s['th_diff'])} Town Hall level(s) {'below' if s['th_diff'] < 0 else 'above'} the enemy"
+    )
     if s["hero_points"] is None:
         return f"{th} ({s['th_points']} of {TH_MAX_POINTS} points). Hero levels are Unknown."
     return f"{th} ({s['th_points']} of {TH_MAX_POINTS}); heroes {s['hero_points']} of {HERO_MAX_POINTS}."
 
 
-def assign(members: list[dict], enemies: list[dict], profiles: dict[str, dict | None]) -> tuple[list[dict], list[dict]]:
+def assign(
+    members: list[dict], enemies: list[dict], profiles: dict[str, dict | None]
+) -> tuple[list[dict], list[dict]]:
     """Greedy: best-scoring pairs first, each member and each enemy base used once. Ties: the smaller map-position gap, then lower positions."""
     pairs = []
     for m in members:
@@ -106,17 +131,44 @@ def assign(members: list[dict], enemies: list[dict], profiles: dict[str, dict | 
             s = score_pair(m, profiles.get(m["tag"]), e)
             if s["score"] is not None:
                 pairs.append((s, m, e))
-    pairs.sort(key=lambda p: (-p[0]["score"], abs(p[1]["map_position"] - p[2]["map_position"]), p[1]["map_position"], p[2]["map_position"]))
+    pairs.sort(
+        key=lambda p: (
+            -p[0]["score"],
+            abs(p[1]["map_position"] - p[2]["map_position"]),
+            p[1]["map_position"],
+            p[2]["map_position"],
+        )
+    )
     used_m, used_e, out = set(), set(), []
     for s, m, e in pairs:
         if m["tag"] in used_m or e["tag"] in used_e:
             continue
-        used_m.add(m["tag"]); used_e.add(e["tag"])
-        out.append({"member": m, "enemy": e, "score": s["score"], "components": {k: s[k] for k in ("th_diff", "th_points", "hero_points", "hero_detail")},
-                    "reason": _reason(m, e, s), "weak": s["score"] < WEAK_BELOW, "critic_flag": None})
+        used_m.add(m["tag"])
+        used_e.add(e["tag"])
+        out.append(
+            {
+                "member": m,
+                "enemy": e,
+                "score": s["score"],
+                "components": {
+                    k: s[k] for k in ("th_diff", "th_points", "hero_points", "hero_detail")
+                },
+                "reason": _reason(m, e, s),
+                "weak": s["score"] < WEAK_BELOW,
+                "critic_flag": None,
+            }
+        )
     out.sort(key=lambda a: a["enemy"]["map_position"])
-    left = [{"member": m, "reason": "Hero levels are Unknown (profile could not be read)." if profiles.get(m["tag"]) is None else "No enemy base left to assign."}
-            for m in members if m["tag"] not in used_m]
+    left = [
+        {
+            "member": m,
+            "reason": "Hero levels are Unknown (profile could not be read)."
+            if profiles.get(m["tag"]) is None
+            else "No enemy base left to assign.",
+        }
+        for m in members
+        if m["tag"] not in used_m
+    ]
     return out, left
 
 
@@ -124,9 +176,24 @@ def critic_flags(assignments: list[dict]) -> dict:
     """The Critic names weak matches. Flags for members that are not in the assignments are dropped."""
     if not assignments:
         return {"status": "skipped", "reason": "No assignments to check.", "flags": []}
-    data = [{"member_tag": a["member"]["tag"], "member": a["member"]["name"], "member_town_hall": a["member"]["town_hall"], "enemy_position": a["enemy"]["map_position"],
-             "enemy_town_hall": a["enemy"]["town_hall"], "score": a["score"], "reason": a["reason"], "flagged_weak_by_code": a["weak"]} for a in assignments]
-    prompt = load_prompt("critic_targets") + "\n\nDATA:\n" + json.dumps({"rules": RULES, "assignments": data}, indent=1)
+    data = [
+        {
+            "member_tag": a["member"]["tag"],
+            "member": a["member"]["name"],
+            "member_town_hall": a["member"]["town_hall"],
+            "enemy_position": a["enemy"]["map_position"],
+            "enemy_town_hall": a["enemy"]["town_hall"],
+            "score": a["score"],
+            "reason": a["reason"],
+            "flagged_weak_by_code": a["weak"],
+        }
+        for a in assignments
+    ]
+    prompt = (
+        load_prompt("critic_targets")
+        + "\n\nDATA:\n"
+        + json.dumps({"rules": RULES, "assignments": data}, indent=1)
+    )
     try:
         result, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=MatchFlags)
     except llm.LLMError as e:
@@ -139,12 +206,26 @@ def critic_flags(assignments: list[dict]) -> dict:
     return {"status": "ok", "reason": "", "flags": flags, "replayed": replayed}
 
 
-def build_targets(war: dict, profiles: dict[str, dict | None], stats: dict, with_critic: bool = True) -> dict:
-    members = [{**m, "heroes": (profiles.get(m["tag"]) or {}).get("heroes")} for m in war["members"]]
+def build_targets(
+    war: dict, profiles: dict[str, dict | None], stats: dict, with_critic: bool = True
+) -> dict:
+    members = [
+        {**m, "heroes": (profiles.get(m["tag"]) or {}).get("heroes")} for m in war["members"]
+    ]
     assignments, unassigned = assign(members, war["enemies"], profiles)
-    critic = critic_flags(assignments) if with_critic else {"status": "skipped", "reason": "", "flags": []}
+    critic = (
+        critic_flags(assignments)
+        if with_critic
+        else {"status": "skipped", "reason": "", "flags": []}
+    )
     by_tag = {f["member_tag"]: f["reason"] for f in critic["flags"]}
     for a in assignments:
         a["critic_flag"] = by_tag.get(a["member"]["tag"])
-    return {"war": {k: war[k] for k in ("state", "is_cwl", "team_size")}, "rules": RULES, "assignments": assignments, "unassigned": unassigned,
-            "critic": critic, "profiles": stats}
+    return {
+        "war": {k: war[k] for k in ("state", "is_cwl", "team_size")},
+        "rules": RULES,
+        "assignments": assignments,
+        "unassigned": unassigned,
+        "critic": critic,
+        "profiles": stats,
+    }

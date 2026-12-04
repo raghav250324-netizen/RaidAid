@@ -1,6 +1,7 @@
 """Base Scout (Scout Agent): finds key defenses in a war-scout screenshot, then names weak points.
 It cannot see traps, Clan Castle troops or defense levels in a scout view, and never claims to.
 Code (app/checks/scout_counts.py) does the counting; the model only reads the picture and explains."""
+
 import re
 
 from pydantic import BaseModel
@@ -29,7 +30,9 @@ ALLOWED_LABELS = (
 )
 
 # The Scout must never claim to see these in a screenshot.
-FORBIDDEN = re.compile(r"\btraps?\b|\bclan castle\b|\bcc\b|\blevels?\b|\blvl\b|\bupgraded\b|\bmaxed\b", re.IGNORECASE)
+FORBIDDEN = re.compile(
+    r"\btraps?\b|\bclan castle\b|\bcc\b|\blevels?\b|\blvl\b|\bupgraded\b|\bmaxed\b", re.IGNORECASE
+)
 
 
 class DetectedItem(BaseModel):
@@ -72,7 +75,7 @@ def _vision_prompt() -> str:
 
 
 def _text_prompt(items: list[dict], side_counts: dict) -> str:
-    lines = [f'{i["id"]}: {i["label"]} on side {i["side"]}' for i in items if i["side"]]
+    lines = [f"{i['id']}: {i['label']} on side {i['side']}" for i in items if i["side"]]
     counts = {s: side_counts[s]["total"] for s in SIDES}
     return (
         "You are the Base Scout. Below are key defenses found in an enemy base screenshot, grouped by side of the Town Hall "
@@ -87,13 +90,16 @@ def _text_prompt(items: list[dict], side_counts: dict) -> str:
     )
 
 
-def validate_weak_points(weak_points: list[dict], items: list[dict], side_counts: dict) -> list[dict]:
+def validate_weak_points(
+    weak_points: list[dict], items: list[dict], side_counts: dict
+) -> list[dict]:
     """Code check: keep a weak point only if its citations match the real data."""
     ids = {i["id"] for i in items}
     kept = []
     for wp in weak_points:
         counts_ok = bool(wp["cited_counts"]) and all(
-            c["side"] in SIDES and side_counts[c["side"]]["total"] == c["total"] for c in wp["cited_counts"]
+            c["side"] in SIDES and side_counts[c["side"]]["total"] == c["total"]
+            for c in wp["cited_counts"]
         )
         ids_ok = bool(wp["box_ids"]) and all(b in ids for b in wp["box_ids"])
         text_ok = not FORBIDDEN.search(wp["title"] + " " + wp["reason"])
@@ -112,9 +118,13 @@ def run_scout(image_jpeg: bytes, town_hall: int) -> dict:
     weak_points, replayed2 = [], True
     if view["side_counts"]:
         result, replayed2 = llm.generate(
-            model=settings.text_model, prompt=_text_prompt(view["items"], view["side_counts"]), schema=WeakPoints
+            model=settings.text_model,
+            prompt=_text_prompt(view["items"], view["side_counts"]),
+            schema=WeakPoints,
         )
-        weak_points = validate_weak_points([w.model_dump() for w in result.weak_points], view["items"], view["side_counts"])
+        weak_points = validate_weak_points(
+            [w.model_dump() for w in result.weak_points], view["items"], view["side_counts"]
+        )
 
     return {
         "status": "draft",
@@ -123,4 +133,3 @@ def run_scout(image_jpeg: bytes, town_hall: int) -> dict:
         "replayed": replayed1 and replayed2,
         **view,
     }
-

@@ -16,11 +16,29 @@ interface Props {
   onVoice: (v: boolean) => void;
 }
 
-export function ReplayBar({ playing, time, duration, speed, voice, onToggle, onSeek, onSpeed, onVoice }: Props) {
+export function ReplayBar({
+  playing,
+  time,
+  duration,
+  speed,
+  voice,
+  onToggle,
+  onSeek,
+  onSpeed,
+  onVoice,
+}: Props) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2">
       <Button size="sm" onClick={onToggle} aria-label={playing ? "Pause replay" : "Play replay"}>
-        {playing ? <><Pause /> Pause</> : <><Play /> Play</>}
+        {playing ? (
+          <>
+            <Pause /> Pause
+          </>
+        ) : (
+          <>
+            <Play /> Play
+          </>
+        )}
       </Button>
       <span className="w-12 text-right font-mono text-xs tabular-nums">{fmtTime(time)}</span>
       <input
@@ -33,10 +51,26 @@ export function ReplayBar({ playing, time, duration, speed, voice, onToggle, onS
         aria-label="Replay position"
         className="h-2 flex-1 cursor-pointer accent-primary"
       />
-      <span className="w-12 font-mono text-xs tabular-nums text-muted-foreground">{fmtTime(duration)}</span>
+      <span className="w-12 font-mono text-xs tabular-nums text-muted-foreground">
+        {fmtTime(duration)}
+      </span>
       <div role="group" aria-label="Speed" className="flex rounded-lg border border-border p-0.5">
-        <Toggle size="sm" pressed={speed === 1} onPressedChange={() => onSpeed(1)} aria-label="Normal speed">1x</Toggle>
-        <Toggle size="sm" pressed={speed === 2} onPressedChange={() => onSpeed(2)} aria-label="Double speed">2x</Toggle>
+        <Toggle
+          size="sm"
+          pressed={speed === 1}
+          onPressedChange={() => onSpeed(1)}
+          aria-label="Normal speed"
+        >
+          1x
+        </Toggle>
+        <Toggle
+          size="sm"
+          pressed={speed === 2}
+          onPressedChange={() => onSpeed(2)}
+          aria-label="Double speed"
+        >
+          2x
+        </Toggle>
       </div>
       <Toggle
         size="sm"

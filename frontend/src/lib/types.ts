@@ -136,7 +136,12 @@ export interface Run {
   war_note?: string;
   pause_requested?: boolean;
   rules_check?: RulesCheck;
-  usage?: { live_calls: number; replayed_calls: number; input_tokens: number; output_tokens: number };
+  usage?: {
+    live_calls: number;
+    replayed_calls: number;
+    input_tokens: number;
+    output_tokens: number;
+  };
   budget_stop?: { kind: string; message: string } | null;
   war_source?: string | null;
   data_replay?: boolean;
@@ -182,7 +187,6 @@ export interface BudgetInfo {
   calls_today: number;
 }
 
-
 // ---- Judge view (demo_pack/benchmark.json, written by scripts/benchmark.py) ----
 export interface LabelMetrics {
   found: number;
@@ -224,10 +228,22 @@ export interface Benchmark {
   note: string;
   village_source: string;
   skipped: { name: string; reason: string }[];
-  images: { name: string; town_hall: number; truth_items: number; approaches: Record<string, BenchmarkRun> }[];
+  images: {
+    name: string;
+    town_hall: number;
+    truth_items: number;
+    approaches: Record<string, BenchmarkRun>;
+  }[];
   summary: Record<
     string,
-    { images: number; detection: { total: LabelMetrics }; latency_s: number; usage: UsageCounts; plans: number; validator_errors: number }
+    {
+      images: number;
+      detection: { total: LabelMetrics };
+      latency_s: number;
+      usage: UsageCounts;
+      plans: number;
+      validator_errors: number;
+    }
   >;
 }
 
@@ -300,7 +316,12 @@ export interface TargetAssignment {
   member: WarPlayer;
   enemy: WarPlayer;
   score: number;
-  components: { th_diff: number; th_points: number; hero_points: number | null; hero_detail: { hero: string; level: number; max_at_enemy_th: number }[] };
+  components: {
+    th_diff: number;
+    th_points: number;
+    hero_points: number | null;
+    hero_detail: { hero: string; level: number; max_at_enemy_th: number }[];
+  };
   reason: string;
   weak: boolean;
   critic_flag: string | null;
@@ -310,7 +331,11 @@ export interface WarTargets {
   rules: Record<string, string>;
   assignments: TargetAssignment[];
   unassigned: { member: WarPlayer; reason: string }[];
-  critic: { status: "ok" | "skipped" | "unavailable"; reason: string; flags: { member_tag: string; reason: string }[] };
+  critic: {
+    status: "ok" | "skipped" | "unavailable";
+    reason: string;
+    flags: { member_tag: string; reason: string }[];
+  };
   profiles: { cached: number; fetched: number; unknown: number };
 }
 
@@ -382,7 +407,12 @@ export interface TimelineStep {
   estimated: boolean;
 }
 export interface AttackScript {
-  entry: { side: Side; reason: string; scores: { side: Side; total: number; score: number }[]; rule: string };
+  entry: {
+    side: Side;
+    reason: string;
+    scores: { side: Side; total: number; score: number }[];
+    rule: string;
+  };
   waves: ScriptWave[];
   spells: ScriptSpell[];
   heroes: ScriptHero[];
