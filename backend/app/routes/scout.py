@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import io
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -18,6 +18,7 @@ router = APIRouter()
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_SIDE_PX = 1600
+MIN_SIDE_PX = 200  # smaller than this cannot be a screenshot of a base
 
 
 def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
@@ -29,6 +30,8 @@ def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
         img.load()
     except (UnidentifiedImageError, OSError):
         raise HTTPException(400, "That file is not a valid image (use PNG or JPEG).")
+    if min(img.size) < MIN_SIDE_PX:
+        raise HTTPException(400, f"That image is too small ({img.size[0]} x {img.size[1]} px). Use a full screenshot, at least {MIN_SIDE_PX} px on each side.")
     img = img.convert("RGB")
     img.thumbnail((MAX_SIDE_PX, MAX_SIDE_PX))
     out = io.BytesIO()
@@ -39,8 +42,8 @@ def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
 @router.post("/scout")
 async def create_scout(request: Request, town_hall: int):
     """Body = raw image bytes. Query: town_hall."""
-    if town_hall < 1:
-        raise HTTPException(400, "town_hall must be a positive number.")
+    if not 1 <= town_hall <= 50:
+        raise HTTPException(400, "Enter the Town Hall level as a whole number (for example 14).")
     image, size = _prepare_image(await request.body())
     cache_key = f"{hashlib.sha256(image).hexdigest()}:{town_hall}"
     cached = db.get_scout_by_key(cache_key)

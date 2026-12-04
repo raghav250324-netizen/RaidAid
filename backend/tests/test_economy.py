@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -161,7 +161,7 @@ def test_progression_briefing_is_plain_text_from_the_schedule():
 
 # ---- war source ----
 
-def test_war_window_says_where_it_came_from(monkeypatch):
+def test_war_window_says_where_it_came_from(monkeypatch, tmp_path):
     from app import village
 
     def war(is_cwl):
@@ -176,6 +176,7 @@ def test_war_window_says_where_it_came_from(monkeypatch):
         return _login
 
     import asyncio
+    monkeypatch.setattr(village, "REPLAY_WARS", tmp_path / "wars")  # the live read saves its result for Replay: keep it out of demo_pack
     monkeypatch.setattr(village, "_login", login_with(war(True)))
     windows, note = asyncio.run(fetch_war_windows("#C"))
     assert windows[0]["source"].startswith("Clan War League") and "round number is Unknown" in windows[0]["source"] and note.startswith("Clan War League")

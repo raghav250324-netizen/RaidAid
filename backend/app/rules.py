@@ -53,7 +53,7 @@ def validate(data: dict) -> dict:
 def load() -> dict:
     """The saved rules, with defaults for anything missing. A broken file falls back to the defaults (the editor shows them and can repair it)."""
     try:
-        return validate({**DEFAULTS, **json.loads(RULES_FILE.read_text(encoding="utf8"))})
+        return validate({**DEFAULTS, **json.loads(RULES_FILE.read_text(encoding="utf-8-sig"))})
     except (OSError, ValueError):
         return dict(DEFAULTS)
 

@@ -102,7 +102,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
 
     run = db.create_run(
         {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "status": "running", "round": 0, "kind": "battle", "roast": body.roast}
+         "status": "running", "round": 0, "kind": "battle", "roast": body.roast, "data_replay": bool(village.get("replay"))}
     )
     lessons = memory.lessons_for(village["town_hall"])
     state = {
@@ -142,7 +142,7 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
     battle = db.latest_run(village["player_tag"], "battle", FINISHED)
     run = db.create_run(
         {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "war_note": war_note, "war_source": (war_windows[0].get("source") if war_windows else None), "priority_source": priority_source, "battle_run_id": battle["id"] if battle else None}
+         "clan_tag": normalize_tag(body.clan_tag), "status": "running", "round": 0, "kind": "village", "data_replay": bool(village.get("replay")), "war_note": war_note, "war_source": (war_windows[0].get("source") if war_windows else None), "priority_source": priority_source, "battle_run_id": battle["id"] if battle else None}
     )
     state = {
         "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,

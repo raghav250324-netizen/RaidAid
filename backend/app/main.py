@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 
 from app import db, llm, rules
 from app.config import settings
+from app.village import VillageError, normalize_tag
 from app.routes.benchmark import router as benchmark_router
 from app.routes.clan import router as clan_router
 from app.routes.memory import router as memory_router
@@ -51,8 +52,10 @@ async def usage():
 
 @app.get("/health/coc")
 async def health_coc(tag: str):
-    if not tag.strip():
-        raise HTTPException(400, "Please provide a player tag, e.g. ?tag=%232PP")
+    try:
+        tag = normalize_tag(tag)
+    except VillageError as e:
+        raise HTTPException(400, str(e))
     if not settings.coc_email or not settings.coc_password:
         raise HTTPException(503, "COC_EMAIL and COC_PASSWORD are not set in backend/.env")
     client = coc.Client()

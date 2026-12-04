@@ -139,6 +139,7 @@ export interface Run {
   usage?: { live_calls: number; replayed_calls: number; input_tokens: number; output_tokens: number };
   budget_stop?: { kind: string; message: string } | null;
   war_source?: string | null;
+  data_replay?: boolean;
   callouts?: Callout[];
   progression_briefing?: string[];
   constraints?: { pin: string[]; veto: string[] } | null;

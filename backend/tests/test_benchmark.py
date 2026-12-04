@@ -105,7 +105,7 @@ def test_benchmark_without_village_measures_detection_only(tmp_path, monkeypatch
     (pack / "screenshots").mkdir(parents=True)
     (pack / "ground_truth").mkdir()
     buf = io.BytesIO()
-    Image.new("RGB", (100, 100)).save(buf, format="PNG")
+    Image.new("RGB", (300, 300)).save(buf, format="PNG")
     (pack / "screenshots" / "b.png").write_bytes(buf.getvalue())
     (pack / "ground_truth" / "b.json").write_text(json.dumps({"items": []}))
     r = benchmark.run_benchmark(pack, village=None)

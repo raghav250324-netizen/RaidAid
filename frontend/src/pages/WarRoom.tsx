@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentRoster } from "@/components/war-room/AgentRoster";
 import { VillageTab } from "@/components/village/VillageTab";
+import { QuickStart } from "@/components/war-room/QuickStart";
 import { BattleMapCard } from "@/components/war-room/BattleMapCard";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
 import { DebateFeed } from "@/components/war-room/DebateFeed";
@@ -81,9 +82,10 @@ export default function WarRoom() {
     return (
       <div className="max-w-2xl space-y-4 p-6">
         <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
-        <EmptyState icon={Swords} title="No run to show" text="The War Room shows the agents debating a plan as it happens. Scan an enemy base and confirm the map to start one.">
+        <EmptyState icon={Swords} title="No run to show" text="The War Room shows the agents debating a plan as it happens. Start one below.">
           <Button nativeButton={false} render={<Link to="/scout" />}>Scan an enemy base</Button>
         </EmptyState>
+        <QuickStart />
       </div>
     );
   }
@@ -104,6 +106,7 @@ export default function WarRoom() {
         <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
         <div className="flex items-center gap-2">
           <RulesBadge run={run} />
+          {run?.data_replay && <Badge variant="outline">Replay: saved player data</Badge>}
           {run?.replayed && <Badge variant="outline">Replay: recorded model responses</Badge>}
         </div>
       </div>
