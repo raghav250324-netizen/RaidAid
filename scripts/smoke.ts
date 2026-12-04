@@ -77,6 +77,8 @@ for (const url of PAGES) {
     bad.length === 0,
     `axe ${url}: ${bad.length} serious/critical, ${violations.length - bad.length} minor`,
   );
+  const h1s = await page.locator("h1").count();
+  check(h1s === 1, `${url}: exactly one h1 (found ${h1s})`);
   for (const v of bad) {
     console.log(
       `      ${v.impact} ${v.id}: ${v.help} (${v.nodes.length} element(s))`,
@@ -85,6 +87,47 @@ for (const url of PAGES) {
       console.log(`        ${String(n.target)}`);
   }
 }
+
+// 4. Landmarks, skip link and keyboard use
+await page.goto(`${BASE}/scout`, { waitUntil: "networkidle" });
+for (const sel of ["header", "nav", "main", "footer"]) {
+  check((await page.locator(sel).count()) >= 1, `landmark <${sel}> exists`);
+}
+await page.keyboard.press("Tab");
+const firstStop = (
+  await page.evaluate(() => document.activeElement?.textContent ?? "")
+).trim();
+check(
+  firstStop === "Skip to content",
+  `the skip link is the first Tab stop (got "${firstStop}")`,
+);
+await page.keyboard.press("Enter");
+check(
+  (await page.evaluate(() => document.activeElement?.id)) === "main",
+  "activating the skip link moves focus to the main content",
+);
+await page.goto(`${BASE}/blueprint/${RUN}`, { waitUntil: "networkidle" });
+const defenses = page.getByRole("button", { name: "Defenses" });
+await defenses.focus();
+const pressedBefore = await defenses.getAttribute("aria-pressed");
+await page.keyboard.press("Space");
+check(
+  (await defenses.getAttribute("aria-pressed")) !== pressedBefore,
+  "a map layer toggle changes with the Space key",
+);
+const map = page.locator("svg[aria-describedby]").first();
+await map.focus();
+const group = page.locator("[data-zoom-group]").first();
+const zoomBefore = await group.getAttribute("transform");
+await page.keyboard.press("+");
+check(
+  zoomBefore !== (await group.getAttribute("transform")),
+  "the map zooms with the + key",
+);
+check(
+  (await page.locator('[aria-label="The map as text"] li').count()) > 0,
+  "the map has a text version listing its defenses",
+);
 
 check(
   pageErrors.length === 0,

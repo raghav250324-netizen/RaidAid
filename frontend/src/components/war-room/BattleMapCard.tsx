@@ -90,6 +90,7 @@ export function BattleMapCard({
           time={null}
           highlight={{ ref: null, boxIds: [] }}
           svgRef={svgRef}
+          stepsAsText
         />
       </div>
       <Button

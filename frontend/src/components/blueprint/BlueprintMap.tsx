@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent, RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clamp, convexHull } from "@/lib/geometry";
@@ -29,6 +29,8 @@ interface Props {
   time: number | null; // seconds revealed so far; null = everything
   highlight: Highlight;
   svgRef: RefObject<SVGSVGElement | null>;
+  /** List the plan steps in the hidden text version of the map (leave off where the steps are already listed on the page). */
+  stepsAsText?: boolean;
 }
 
 const MIN_ZOOM = 1;
@@ -43,7 +45,9 @@ export function BlueprintMap({
   time,
   highlight,
   svgRef,
+  stepsAsText = false,
 }: Props) {
+  const textId = useId();
   const [w, h] = script.image_size;
   const u = Math.max(w, h) / 1000; // one unit of the 0-1000 scale in image pixels, for sizing markers
   const P = (x: number, y: number): [number, number] => [(x / 1000) * w, (y / 1000) * h];
@@ -104,6 +108,31 @@ export function BlueprintMap({
   };
   const onUp = () => {
     drag.current = null;
+  };
+  // Keyboard: arrow keys pan, + and - zoom (the buttons on the right do the same for zoom).
+  const onKey = (e: KeyboardEvent) => {
+    const step = 40;
+    const move: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    if (move[e.key]) {
+      e.preventDefault();
+      const [dx, dy] = move[e.key];
+      setView((v) => ({
+        ...v,
+        x: clamp(v.x + dx, w - w * v.k, 0),
+        y: clamp(v.y + dy, h - h * v.k, 0),
+      }));
+    } else if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      zoomAt(1.4, w / 2, h / 2);
+    } else if (e.key === "-") {
+      e.preventDefault();
+      zoomAt(1 / 1.4, w / 2, h / 2);
+    }
   };
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
@@ -169,8 +198,11 @@ export function BlueprintMap({
         ref={svgRef}
         viewBox={`0 0 ${w} ${h}`}
         className="h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        tabIndex={0}
+        onKeyDown={onKey}
+        aria-describedby={textId}
         role="img"
-        aria-label="Attack blueprint: the enemy base screenshot with the attack script drawn on it. Scroll to zoom, drag to pan."
+        aria-label="Attack blueprint: the enemy base screenshot with the attack script drawn on it. Scroll or press plus and minus to zoom, drag or use the arrow keys to pan. The same information is listed as text below."
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -526,6 +558,27 @@ export function BlueprintMap({
           )}
         </g>
       </svg>
+      <div className="sr-only" role="group" aria-label="The map as text" id={textId}>
+        <p>{items.length} defenses on the map. Levels are only shown when the player typed them.</p>
+        <ul aria-label="Defenses">
+          {items.map((i) => (
+            <li key={i.id}>
+              {i.label}, level {i.level ?? "Unknown"}
+              {i.side ? `, on the ${i.side} o clock side` : ""}
+            </li>
+          ))}
+        </ul>
+        {stepsAsText && (
+          <ol aria-label="Plan steps">
+            {script.timeline.map((s, n) => (
+              <li key={n}>
+                At {Math.floor(s.second / 60)}:{String(Math.floor(s.second % 60)).padStart(2, "0")}:{" "}
+                {s.text}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
       <div className="absolute right-2 top-2 flex flex-col gap-1">
         <Button
           size="icon-sm"

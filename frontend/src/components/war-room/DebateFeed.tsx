@@ -240,7 +240,8 @@ interface Props {
 export function DebateFeed({ events, changes, run, replay, onDecide, deciding }: Props) {
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bottom.current?.scrollIntoView({ block: "end", behavior: calm ? "auto" : "smooth" });
   }, [events.length]);
   const lastHuman = [...events].reverse().find((e) => e.type === "needs_human");
 
@@ -259,7 +260,12 @@ export function DebateFeed({ events, changes, run, replay, onDecide, deciding }:
           </p>
         ) : (
           <ScrollArea className="h-[60vh] pr-3">
-            <ol className="space-y-3" aria-live="polite" aria-label="Agent events">
+            <ol
+              className="space-y-3"
+              aria-live="polite"
+              aria-relevant="additions"
+              aria-label="Agent events"
+            >
               {events.map((event) => {
                 const key = AGENT_BY_NAME[event.agent];
                 const agent = key ? agentByKey(key) : null;

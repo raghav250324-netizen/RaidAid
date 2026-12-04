@@ -124,6 +124,23 @@ Six are wanted, in `docs/screenshots/`. Five exist today as synthetic QA-fixture
 | `docs/screenshots/rules-memory.png` | Rules & Memory |
 | `docs/screenshots/judge-view.png` | Judge view |
 
+## Accessibility
+
+What the interface does, and how each point is checked. The checks run in CI (`npm run smoke` and `npm test` in `frontend/`).
+
+- **Structure.** Every page has header, navigation, main and footer landmarks and exactly one `h1`, including its empty, loading and error states.
+- **Skip link.** "Skip to content" is the first Tab stop and moves focus to the main content.
+- **Keyboard.** Every control works from the keyboard: map layer toggles, replay controls, pin and veto buttons, dialogs. The attack map takes the arrow keys to pan and `+` and `-` to zoom. Each bar on the upgrade timeline is focusable and read out in full.
+- **Focus.** A visible focus ring is always drawn.
+- **Live updates.** The debate feed is an `aria-live` list, so new agent messages are announced. Auto-scroll is instant when the system asks for reduced motion.
+- **Text alternatives.** The attack map has a hidden text version listing every defense (with "Unknown" where no level was typed) and, on the War Room map, every plan step. The Attack script list sits next to the blueprint.
+- **Raid Call captions.** Each step is shown as large text as the replay reaches it, with or without the voice on.
+- **Forms.** Every input and select has a label.
+- **Motion.** Animation and transitions are switched off under `prefers-reduced-motion`.
+- **Automated check.** axe-core runs in a real browser on six pages and the build fails on any serious or critical finding. The result is in [docs/SUBMISSION_CHECK.md](docs/SUBMISSION_CHECK.md).
+
+Not checked: a real screen reader (NVDA, VoiceOver) has not been used, and axe cannot judge reading order or the quality of the labels. Colour contrast was checked by axe on the pages above only.
+
 ## Limitations
 
 - **Traps, Clan Castle troops and defense levels are invisible in a scout view.** The Base Scout never claims to see them.

@@ -58,7 +58,7 @@ export default function App() {
               <JudgeDrawer />
             </div>
           </header>
-          <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+          <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
             <RouteBoundary>
               <Routes>
                 <Route path="/" element={<Navigate to="/scout" replace />} />

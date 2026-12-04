@@ -33,6 +33,12 @@ const LAYER_LABELS: [keyof Layers, string][] = [
   ["boxes", "Defenses"],
 ];
 
+function PageTitle() {
+  return (
+    <h1 className="font-title text-[length:var(--text-title)] leading-tight">Attack blueprint</h1>
+  );
+}
+
 function Skeletons() {
   return (
     <div
@@ -40,6 +46,7 @@ function Skeletons() {
       aria-busy="true"
       aria-label="Loading the blueprint"
     >
+      <h1 className="sr-only">Attack blueprint</h1>
       <Skeleton className="h-full min-h-96" />
       <div className="space-y-2">
         <Skeleton className="h-16" />
@@ -190,7 +197,8 @@ export default function AttackBlueprint() {
   // ---- states ----
   if (!runId) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
+      <div className="mx-auto max-w-2xl space-y-4 p-6">
+        <PageTitle />
         <EmptyState
           icon={Crosshair}
           title="No attack plan yet"
@@ -206,7 +214,8 @@ export default function AttackBlueprint() {
   if (loading) return <Skeletons />;
   if (error && !run) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
+      <div className="mx-auto max-w-2xl space-y-4 p-6">
+        <PageTitle />
         <div
           role="alert"
           className="flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm"
@@ -222,7 +231,8 @@ export default function AttackBlueprint() {
   const planReady = DONE_PLAN.includes(run.status);
   if (!planReady) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
+      <div className="mx-auto max-w-2xl space-y-4 p-6">
+        <PageTitle />
         <EmptyState
           icon={ScrollText}
           title={
@@ -244,7 +254,8 @@ export default function AttackBlueprint() {
   if (!script) {
     if (run.script_status === "running") return <Skeletons />;
     return (
-      <div className="mx-auto max-w-2xl p-6">
+      <div className="mx-auto max-w-2xl space-y-4 p-6">
+        <PageTitle />
         <EmptyState
           icon={ScrollText}
           title={

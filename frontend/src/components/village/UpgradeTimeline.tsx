@@ -87,7 +87,11 @@ export function UpgradeTimeline({ run }: { run: Run }) {
               {lane.jobs.map((j) => (
                 <span
                   key={`${j.key}-${j.start}`}
-                  className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 text-[11px] leading-5 ${veto.includes(j.key) ? "bg-danger/30 line-through" : pin.includes(j.key) ? "bg-primary text-primary-foreground" : "bg-raised"} border border-border`}
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can read each bar
+                  tabIndex={0}
+                  role="img"
+                  aria-label={`${j.item} ${j.from_level} to ${j.to_level}: ${when(j.start)} to ${when(j.end)}${j.cost ? `, ${j.cost.amount.toLocaleString()} ${j.cost.resource}` : ""}${j.existing ? ", already running" : ""}`}
+                  className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] leading-5 ${veto.includes(j.key) ? "bg-danger/30 line-through" : pin.includes(j.key) ? "bg-primary text-primary-foreground" : "bg-raised"} border border-border`}
                   style={{
                     left: `${pct(j.start)}%`,
                     width: `${Math.max(2, pct(j.end) - pct(j.start))}%`,
