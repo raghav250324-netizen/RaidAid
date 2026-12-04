@@ -7,6 +7,16 @@ from app.game_data import max_count
 SIDES = ("12", "3", "6", "9")
 
 
+MAX_LEVEL = 100
+
+
+def _clean_level(value) -> int | None:
+    """A level the player typed, or None (= Unknown)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
+        return None
+    return int(value) if 1 <= value <= MAX_LEVEL else None
+
+
 def clean_items(raw_items: list[dict], allowed_labels: tuple[str, ...]) -> list[dict]:
     """Drop unknown labels and bad boxes, clamp boxes to 0-1000, make ids unique."""
     by_lower = {label.lower(): label for label in allowed_labels}
@@ -28,7 +38,10 @@ def clean_items(raw_items: list[dict], allowed_labels: tuple[str, ...]) -> list[
                 n += 1
             item_id = f"d{n}"
         used_ids.add(item_id)
-        items.append({"id": item_id, "label": label, "box_2d": [round(v) for v in (y1, x1, y2, x2)], "confidence": round(confidence, 2)})
+        items.append({
+            "id": item_id, "label": label, "box_2d": [round(v) for v in (y1, x1, y2, x2)], "confidence": round(confidence, 2),
+            "level": _clean_level(raw.get("level")),  # only ever typed by the player: a screenshot cannot show it
+        })
     return items
 
 

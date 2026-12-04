@@ -1,0 +1,62 @@
+﻿// All requests go through /api (Vite strips the prefix and forwards to the backend on port 8000).
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, init);
+  } catch {
+    throw new ApiError("Cannot reach the server. Is the backend running on port 8000?", 0);
+  }
+  if (!res.ok) {
+    let message = `Something went wrong (${res.status}).`;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") message = body.detail;
+      else if (Array.isArray(body.detail)) message = "Some of the values sent are not valid.";
+    } catch {
+      /* keep the generic message: never show raw server output */
+    }
+    throw new ApiError(message, res.status);
+  }
+  return res.json() as Promise<T>;
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+import type { AgentEvent, Overlays, Plan, Run, ScoutItem, ScoutMap, Usage } from "./types";
+
+export const api = {
+  labels: () => request<{ labels: string[] }>("/scout/labels"),
+  createScout: (image: File, townHall: number) =>
+    request<ScoutMap>(`/scout?town_hall=${townHall}`, { method: "POST", body: image }),
+  scout: (id: string) => request<ScoutMap>(`/scout/${id}`),
+  confirmScout: (id: string, items: ScoutItem[]) =>
+    request<ScoutMap>(`/scout/${id}`, json("PUT", { items })),
+  // Saves the edits as a draft: the server recomputes side counts and entry zones.
+  saveDraft: (id: string, items: ScoutItem[]) =>
+    request<ScoutMap>(`/scout/${id}?confirm=false`, json("PUT", { items })),
+  overlays: (id: string) => request<Overlays>(`/scout/${id}/overlays`),
+  startBattle: (scoutId: string, playerTag: string) =>
+    request<{ run_id: string }>("/runs/battle", json("POST", { scout_id: scoutId, player_tag: playerTag })),
+  run: (id: string) => request<Run & { plans: { round: number; plan: Plan }[] }>(`/runs/${id}`),
+  events: (id: string) => request<AgentEvent[]>(`/runs/${id}/events`),
+  pause: (id: string) => request<unknown>(`/runs/${id}/pause`, json("POST")),
+  resume: (id: string) => request<unknown>(`/runs/${id}/resume`, json("POST")),
+  decide: (id: string, decision: "accept" | "reject", note = "") =>
+    request<unknown>(`/runs/${id}/resume`, json("POST", { decision, note })),
+  override: (id: string, field: string, value: unknown, note: string) =>
+    request<unknown>(`/runs/${id}/override`, json("POST", { field, value, note })),
+  usage: () => request<Usage>("/usage"),
+};
+

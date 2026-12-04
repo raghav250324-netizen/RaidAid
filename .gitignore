@@ -191,3 +191,6 @@ npm-debug.log*
 *.db-shm
 .env.*
 !.env.example
+
+# Frontend source folder (the Python template rule above would otherwise ignore it)
+!frontend/src/lib/

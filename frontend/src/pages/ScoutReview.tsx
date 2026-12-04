@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
 import { ScoutCanvas } from "@/components/scout/ScoutCanvas";
-import { DetectionList, SelectedEditor, SideCounts, WeakPoints } from "@/components/scout/ScoutPanels";
+import { DetectionList, OverlayPanel, SelectedEditor, SideCounts, WeakPoints } from "@/components/scout/ScoutPanels";
 import { api, ApiError } from "@/lib/api";
-import type { ScoutItem, ScoutMap } from "@/lib/types";
+import { itemsSignature } from "@/lib/geometry";
+import type { Overlays, ScoutItem, ScoutMap } from "@/lib/types";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TAG_PATTERN = /^#?[0289PYLQGRJCUV]{3,}$/i; // characters allowed in Clash of Clans tags
@@ -39,13 +40,21 @@ export default function ScoutReview() {
   const [highlight, setHighlight] = useState<string[]>([]);
   const [drawMode, setDrawMode] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [original, setOriginal] = useState<ScoutItem[]>([]); // items as scanned, for "Undo edits"
+  const [syncedSig, setSyncedSig] = useState(""); // the edit the server has counted
+  const [showRings, setShowRings] = useState(false);
+  const [showSpots, setShowSpots] = useState(false);
+  const [overlays, setOverlays] = useState<Overlays | null>(null);
+  const [overlaysLoading, setOverlaysLoading] = useState(false);
 
   useEffect(() => {
     api.labels().then((r) => setLabels(r.labels)).catch((e) => toast.error(message(e)));
   }, []);
   useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
 
-  const dirty = useMemo(() => map !== null && JSON.stringify(items.map(({ side: _s, ...i }) => i)) !== JSON.stringify(map.items.map(({ side: _s, ...i }) => i)), [items, map]);
+  const sig = useMemo(() => itemsSignature(items), [items]);
+  const dirty = sig !== itemsSignature(original); // edited since the scan (for Undo)
+  const pending = map !== null && sig !== syncedSig; // edited since the server last recounted
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const defaultLabel = labels.find((l) => l !== "Town Hall") ?? "Cannon";
 
@@ -58,6 +67,64 @@ export default function ScoutReview() {
     setImageUrl(URL.createObjectURL(f));
   };
 
+  // Ctrl+V pastes a screenshot, and a file dropped anywhere on the page is used (not opened by the browser).
+  useEffect(() => {
+    if (step !== "upload") return;
+    const onPaste = (e: ClipboardEvent) => {
+      const image = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith("image/"));
+      if (!image) return;
+      e.preventDefault();
+      pickFile(image);
+    };
+    const onDragOver = (e: globalThis.DragEvent) => e.preventDefault();
+    const onWindowDrop = (e: globalThis.DragEvent) => {
+      e.preventDefault();
+      pickFile(e.dataTransfer?.files[0]);
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("drop", onWindowDrop);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("drop", onWindowDrop);
+    };
+  }, [step]);
+
+  // Any edit is saved as a draft after a short pause. The server recounts the sides and re-checks the entry zones.
+  useEffect(() => {
+    if (!map || step !== "review" || sig === syncedSig) return;
+    const sent = items;
+    const timer = setTimeout(async () => {
+      try {
+        const saved = await api.saveDraft(map.id, sent);
+        setMap((m) => (m ? { ...m, side_counts: saved.side_counts, weak_points: saved.weak_points, flags: saved.flags } : m));
+        setItems((current) => {
+          if (itemsSignature(current) !== itemsSignature(sent)) return current; // edited again meanwhile: wait for the next save
+          const sides = new Map(saved.items.map((i) => [i.id, i.side]));
+          return current.map((i) => ({ ...i, side: sides.get(i.id) ?? i.side }));
+        });
+        setSyncedSig(itemsSignature(sent));
+      } catch (e) {
+        toast.error(message(e));
+        setSyncedSig(itemsSignature(sent)); // do not retry in a loop; the next edit tries again
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [items, map?.id, step, sig, syncedSig]);
+
+  // Layers are computed by the server from the saved items, so wait until the save is done.
+  useEffect(() => {
+    if (!map || step !== "review" || pending || !(showRings || showSpots)) return;
+    let current = true;
+    setOverlaysLoading(true);
+    api.overlays(map.id)
+      .then((o) => current && setOverlays(o))
+      .catch((e) => current && toast.error(message(e)))
+      .finally(() => current && setOverlaysLoading(false));
+    return () => { current = false; };
+  }, [map?.id, step, pending, syncedSig, showRings, showSpots]);
+
   const scan = async () => {
     const th = Number(townHall);
     if (!file) return setError("Choose a screenshot first.");
@@ -68,6 +135,9 @@ export default function ScoutReview() {
       const result = await api.createScout(file, th);
       setMap(result);
       setItems(result.items);
+      setOriginal(result.items);
+      setSyncedSig(itemsSignature(result.items));
+      setOverlays(null);
       setSelectedId(null);
       setStep("review");
     } catch (e) {
@@ -85,6 +155,7 @@ export default function ScoutReview() {
       const confirmed = await api.confirmScout(map.id, items);
       setMap(confirmed);
       setItems(confirmed.items);
+      setSyncedSig(itemsSignature(confirmed.items));
       const { run_id } = await api.startBattle(confirmed.id, playerTag.trim());
       toast.success("Map confirmed. The council is starting.");
       navigate(`/war-room/${run_id}`);
@@ -98,6 +169,9 @@ export default function ScoutReview() {
     setStep("upload");
     setMap(null);
     setItems([]);
+    setOriginal([]);
+    setSyncedSig("");
+    setOverlays(null);
     setFile(null);
     setImageUrl(null);
     setError(null);
@@ -106,6 +180,7 @@ export default function ScoutReview() {
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
+    e.stopPropagation(); // the page-level drop handler would pick it a second time
     setDragOver(false);
     pickFile(e.dataTransfer.files[0]);
   };
@@ -137,7 +212,7 @@ export default function ScoutReview() {
               ) : (
                 <>
                   <ImagePlus className="size-8 text-muted-foreground" aria-hidden />
-                  <p className="text-sm text-muted-foreground">Drop a war-scout screenshot here (PNG or JPEG, up to 10 MB)</p>
+                  <p className="text-sm text-muted-foreground">Drop a war-scout screenshot here, paste it with Ctrl+V, or choose a file (PNG or JPEG, up to 10 MB)</p>
                 </>
               )}
               <input ref={fileInput} type="file" accept="image/png,image/jpeg" className="sr-only" aria-label="Screenshot file" onChange={(e: ChangeEvent<HTMLInputElement>) => pickFile(e.target.files?.[0])} />
@@ -173,7 +248,7 @@ export default function ScoutReview() {
               <Toggle pressed={drawMode} onPressedChange={setDrawMode} variant="outline" aria-label="Draw a new box">
                 <PencilRuler /> Draw
               </Toggle>
-              <Button variant="ghost" size="sm" onClick={() => { setItems(map.items); setSelectedId(null); }} disabled={!dirty}>
+              <Button variant="ghost" size="sm" onClick={() => { setItems(original); setSelectedId(null); }} disabled={!dirty}>
                 <RotateCcw /> Undo edits
               </Button>
               <div className="ml-auto flex items-center gap-2">
@@ -191,21 +266,26 @@ export default function ScoutReview() {
               highlightIds={highlight}
               drawMode={drawMode}
               defaultLabel={defaultLabel}
+              overlays={overlays}
+              showRings={showRings}
+              showSpots={showSpots}
               onChange={setItems}
               onSelect={setSelectedId}
             />
             <p className="text-xs text-muted-foreground">
-              Drag a box to move it, click to select, or switch on Draw and drag on empty space to add one. Dashed boxes are low confidence.
+              Drag a box to move it, click to select, or switch on Draw and drag on empty space to add one. Amber dashed boxes are below 70% confidence: check those first.
             </p>
           </div>
 
           <aside className="space-y-4">
             <WeakPoints weakPoints={map.weak_points} onHover={setHighlight} />
-            <SideCounts map={map} items={items} dirty={dirty} />
+            <SideCounts map={map} items={items} dirty={pending} />
+            <OverlayPanel overlays={overlays} showRings={showRings} showSpots={showSpots} onRings={setShowRings} onSpots={setShowSpots} loading={overlaysLoading || pending} />
             <SelectedEditor
               item={selected}
               labels={labels}
               onRelabel={(label) => setItems(items.map((i) => (i.id === selectedId ? { ...i, label } : i)))}
+              onLevel={(level) => setItems(items.map((i) => (i.id === selectedId ? { ...i, level } : i)))}
               onDelete={() => { setItems(items.filter((i) => i.id !== selectedId)); setSelectedId(null); }}
             />
             <DetectionList items={items} selectedId={selectedId} onSelect={setSelectedId} />

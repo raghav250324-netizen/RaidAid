@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
-import { clamp } from "@/lib/geometry";
-import type { ScoutItem } from "@/lib/types";
+import { clamp, isLow } from "@/lib/geometry";
+import type { Overlays, ScoutItem } from "@/lib/types";
 
 type Box = ScoutItem["box_2d"];
 
@@ -16,9 +16,17 @@ interface Props {
   highlightIds: string[];
   drawMode: boolean;
   defaultLabel: string;
+  overlays: Overlays | null;
+  showRings: boolean;
+  showSpots: boolean;
   onChange: (items: ScoutItem[]) => void;
   onSelect: (id: string | null) => void;
 }
+
+const GROUND = "#FF5C6C";
+const AIR = "#6C7BFF";
+const SPELL_COLOR: Record<string, string> = { "Lightning Spell": "#F5B544", "Earthquake Spell": "#3DD68C" };
+const SUCCESS = "#3DD68C";
 
 const MIN_SIZE = 12; // smallest box a drag can draw, on the 0-1000 scale
 const SCOUT = "#3CC6C9";
@@ -27,7 +35,7 @@ const WARNING = "#F5B544";
 const TEXT = "#E8EAF0";
 
 /** The screenshot with SVG boxes on top. Box coordinates are 0-1000 and map straight onto the image. */
-export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMode, defaultLabel, onChange, onSelect }: Props) {
+export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMode, defaultLabel, overlays, showRings, showSpots, onChange, onSelect }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
 
@@ -116,6 +124,43 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
       ) : (
         <div className="aspect-[4/3] w-full" />
       )}
+      {/* Overlay layers use image pixels (not the 0-1000 scale) so a range circle stays a circle. */}
+      {overlays && (showRings || showSpots) && (
+        <svg viewBox={`0 0 ${overlays.image_size[0]} ${overlays.image_size[1]}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+          {showRings &&
+            overlays.rings.filter((r) => r.radius_px).map((r) => (
+              <circle
+                key={`${r.id}-${r.kind}`}
+                cx={r.center_px[0]}
+                cy={r.center_px[1]}
+                r={r.radius_px!}
+                fill={r.kind === "air" ? AIR : GROUND}
+                fillOpacity={0.05}
+                stroke={r.kind === "air" ? AIR : GROUND}
+                strokeWidth={1.5}
+                strokeDasharray={r.kind === "air" ? "3 5" : undefined}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          {showSpots &&
+            Object.entries(overlays.spell_spots).flatMap(([spell, group]) =>
+              group.spots.map((s, n) => (
+                <circle
+                  key={`${spell}-${n}`}
+                  cx={s.center_px[0]}
+                  cy={s.center_px[1]}
+                  r={s.radius_px}
+                  fill={SPELL_COLOR[spell] ?? SUCCESS}
+                  fillOpacity={0.12}
+                  stroke={SPELL_COLOR[spell] ?? SUCCESS}
+                  strokeWidth={2.5}
+                  strokeDasharray={spell === "Earthquake Spell" ? "8 4" : undefined}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )),
+            )}
+        </svg>
+      )}
       <svg
         ref={svgRef}
         viewBox="0 0 1000 1000"
@@ -132,7 +177,8 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
           const [y1, x1, y2, x2] = item.box_2d;
           const selected = item.id === selectedId;
           const highlighted = highlightIds.includes(item.id);
-          const color = selected ? TEXT : highlighted ? WARNING : item.label === "Town Hall" ? ACCENT : SCOUT;
+          const low = isLow(item);
+          const color = selected ? TEXT : low ? WARNING : highlighted ? SUCCESS : item.label === "Town Hall" ? ACCENT : SCOUT;
           return (
             <rect
               key={item.id}
@@ -144,11 +190,11 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
               fillOpacity={selected ? 0.28 : 0.14}
               stroke={color}
               strokeWidth={selected || highlighted ? 3 : 2}
-              strokeDasharray={item.confidence < 0.5 ? "6 4" : undefined}
+              strokeDasharray={low ? "6 4" : undefined}
               vectorEffect="non-scaling-stroke"
               tabIndex={0}
               role="button"
-              aria-label={`${item.label}, ${Math.round(item.confidence * 100)} percent confidence${selected ? ", selected" : ""}`}
+              aria-label={`${item.label}, ${Math.round(item.confidence * 100)} percent confidence${low ? ", low confidence, please check" : ""}${selected ? ", selected" : ""}`}
               className={`outline-none focus-visible:stroke-[#E8EAF0] ${drawMode ? "pointer-events-none" : "cursor-move"}`}
               onPointerDown={(e) => startMove(e, item)}
               onKeyDown={(e) => onKey(e, item)}
@@ -161,12 +207,24 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
       {items.map((item) => (
         <span
           key={item.id}
-          className="pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-[10px] leading-4 text-foreground"
+          className={`pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-[10px] leading-4 ${isLow(item) ? "text-[#F5B544]" : "text-foreground"}`}
           style={{ left: `${item.box_2d[1] / 10}%`, top: `${item.box_2d[0] / 10}%` }}
         >
-          {item.label}
+          {isLow(item) ? "⚠ " : ""}{item.label}{item.level ? ` L${item.level}` : ""}
         </span>
       ))}
+      {showSpots && overlays &&
+        Object.entries(overlays.spell_spots).flatMap(([spell, group]) =>
+          group.spots.map((s, n) => (
+            <span
+              key={`${spell}-${n}`}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-sm bg-background/90 px-1 font-mono text-[10px] leading-4"
+              style={{ left: `${(s.center_px[0] / overlays.image_size[0]) * 100}%`, top: `${(s.center_px[1] / overlays.image_size[1]) * 100}%`, color: SPELL_COLOR[spell] }}
+            >
+              {spell === "Lightning Spell" ? "⚡" : "≈"}{n + 1}: {s.covered_ids.join(", ")}
+            </span>
+          )),
+        )}
     </div>
   );
 }

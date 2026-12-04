@@ -12,6 +12,16 @@ import coc
 TOWN_HALL_LIMITS: dict[int, dict[str, int]] = {}
 
 
+# Attack range in tiles per defense: {label: {"ground": tiles or None, "air": tiles or None}}.
+# Left empty on purpose: coc.py's static data has no ranges, and ranges must never be guessed.
+# Fill from game data you trust (None = that defense cannot hit that kind of target). Until then rings show "range unknown".
+DEFENSE_RANGES: dict[str, dict[str, float | None]] = {}
+
+
+def defense_ranges(label: str) -> dict[str, float | None] | None:
+    return DEFENSE_RANGES.get(label)
+
+
 def max_count(label: str, town_hall: int) -> int | None:
     if label == "Town Hall":
         return 1  # a village only ever has one
@@ -35,6 +45,18 @@ def _definition(kind: str, name: str) -> dict | None:
         if entry["name"] == name and entry.get("village", "home") == "home":
             return entry
     return None
+
+
+def footprint_tiles(label: str) -> int | None:
+    """Width of a building in tiles (its footprint is a square of this size), or None if unknown."""
+    entry = _definition("building", label)
+    return entry.get("width") if entry else None
+
+
+def spell_radius(name: str) -> float | None:
+    """Radius in tiles at the spell's lowest level (the level is not known from a screenshot), or None if unknown."""
+    entry = _definition("spell", name)
+    return entry["levels"][0].get("radius") if entry and entry["levels"] else None
 
 
 def next_level_info(kind: str, name: str, level: int) -> dict | None:
