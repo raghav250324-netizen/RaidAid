@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentRoster } from "@/components/war-room/AgentRoster";
+import { BattleMapCard } from "@/components/war-room/BattleMapCard";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
 import { DebateFeed } from "@/components/war-room/DebateFeed";
 import { RiskCard } from "@/components/war-room/RiskCard";
@@ -20,7 +21,7 @@ import { useRunEvents } from "@/hooks/useRunEvents";
 import { useUsage } from "@/hooks/useUsage";
 import { api, ApiError } from "@/lib/api";
 import { changesByEvent } from "@/lib/diff";
-import type { ScoutMap } from "@/lib/types";
+import type { Overlays, ScoutMap } from "@/lib/types";
 
 const REPLAY_STEP_MS = 700;
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
@@ -36,6 +37,7 @@ export default function WarRoom() {
   const [replayCount, setReplayCount] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [scout, setScout] = useState<ScoutMap | null>(null);
+  const [overlays, setOverlays] = useState<Overlays | null>(null);
   const [deciding, setDeciding] = useState(false);
   const total = useRef(0);
   total.current = liveEvents.length;
@@ -59,6 +61,7 @@ export default function WarRoom() {
       return;
     }
     api.scout(run.scout_id).then(setScout).catch(() => setScout(null));
+    api.overlays(run.scout_id).then(setOverlays).catch(() => setOverlays(null));
   }, [run?.scout_id]);
 
   const shown = mode === "live" ? liveEvents : liveEvents.slice(0, replayCount);
@@ -142,17 +145,9 @@ export default function WarRoom() {
                   <EmptyState icon={Crosshair} title="This is a village run" text="Battle plans come from a scouted enemy base. Scan one to get a plan, a risk score and an attack blueprint.">
                     <Button nativeButton={false} render={<Link to="/scout" />}>Scan an enemy base</Button>
                   </EmptyState>
-                ) : run && (run.status === "approved" || run.status === "accepted_with_issues") ? (
-                  <Card>
-                    <CardContent className="space-y-2 p-4">
-                      <p className="text-sm font-medium">Attack blueprint</p>
-                      <p className="text-sm text-muted-foreground">The approved plan as a timed script on the enemy base: waves, spells, hero paths and likely trap zones.</p>
-                      <Button nativeButton={false} render={<Link to={`/blueprint/${run.id}`} />}>Open the blueprint</Button>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <p className="text-sm text-muted-foreground">The attack blueprint opens once the council approves the plan.</p>
-                )}
+                ) : run ? (
+                  <BattleMapCard run={run} scout={scout} overlays={overlays} />
+                ) : null}
                 {run?.plan && (
                   <Sheet>
                     <SheetTrigger render={<Button variant="secondary" size="sm" className="mt-3 w-full" />}>

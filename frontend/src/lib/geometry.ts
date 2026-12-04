@@ -32,3 +32,21 @@ export const isLow = (i: ScoutItem) => i.confidence < LOW_CONFIDENCE;
 export const itemsSignature = (items: ScoutItem[]) => JSON.stringify(items.map(({ side: _s, ...i }) => i));
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Convex hull (monotone chain) of [x, y] points. */
+export function convexHull(points: [number, number][]): [number, number][] {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (seq: [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const p of seq) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    return out;
+  };
+  const lower = half(pts);
+  const upper = half([...pts].reverse());
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}

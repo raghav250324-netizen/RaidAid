@@ -239,3 +239,32 @@ def test_screenshot_is_stored_for_the_blueprint(tmp_path, monkeypatch):
     r = client.get(f"/scout/{sid}/image")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content[:2] == b"\xff\xd8"
     assert client.get("/scout/nope/image").status_code == 404
+
+
+# ---- pathing facts for the Critic ----
+
+def test_path_findings_list_crossed_zones_and_nearby_defenses():
+    from app.checks.script import path_findings
+    s = scout()
+    out = derive_script(draft(), plan(), village(), s)
+    findings = {f["route"]: f for f in path_findings(out, s)}
+    assert set(findings) >= {"hero:Barbarian King", "wave:0", "wave:1"}
+    assert "a" in findings["hero:Barbarian King"]["defenses_within_3_tiles"]  # the King walks to the Cannon
+    assert "Town Hall" not in str(findings)
+    crossed = {z for f in findings.values() for z in f["crosses_trap_zones"]}
+    assert crossed <= {z["id"] for z in out["trap_zones"]}
+
+
+def test_critic_is_given_trap_zones_and_path_findings(tmp_path, monkeypatch):
+    setup_run(tmp_path, monkeypatch)
+    seen = []
+
+    def fake(*, model, prompt, schema, image=None):
+        if schema is ScriptDraft:
+            return draft(), False
+        seen.append(prompt)
+        return Critique(objections=[], verdict="approve"), False
+
+    monkeypatch.setattr(llm, "generate", fake)
+    build_attack_script("r1")
+    assert '"path_findings"' in seen[0] and '"trap_zones"' in seen[0] and "Estimated - traps are invisible in scout view" in seen[0]

@@ -1,4 +1,4 @@
-﻿export type Side = "12" | "3" | "6" | "9";
+export type Side = "12" | "3" | "6" | "9";
 
 export interface ScoutItem {
   id: string;
@@ -33,6 +33,7 @@ export interface Overlays {
   image_size: [number, number];
   tile_px: number | null;
   rings: Ring[];
+  threats: Record<string, string[]>;
   spell_spots: Record<string, { radius_tiles: number | null; spots: SpellSpot[] }>;
   spell_priority: string[];
   notes: string[];
@@ -161,6 +162,16 @@ export interface Usage {
   output_tokens: number;
   max_live_calls: number;
   replay_mode: boolean;
+  blocked?: boolean;
+  blocked_reason?: string | null;
+  budget?: BudgetInfo;
+  estimated_cost?: { amount: number; currency: string } | null;
+}
+export interface BudgetInfo {
+  max_calls_per_run: number;
+  max_tokens_per_run: number;
+  max_calls_per_day: number;
+  calls_today: number;
 }
 
 

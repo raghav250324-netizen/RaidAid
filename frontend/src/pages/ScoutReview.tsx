@@ -10,8 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
+import { LiveScout } from "@/components/scout/LiveScout";
 import { ScoutCanvas } from "@/components/scout/ScoutCanvas";
-import { DetectionList, OverlayPanel, SelectedEditor, SideCounts, WeakPoints } from "@/components/scout/ScoutPanels";
+import { DetectionList, OverlayPanel, SelectedEditor, SideCounts, ThreatsCard, WeakPoints } from "@/components/scout/ScoutPanels";
 import { api, ApiError } from "@/lib/api";
 import { RoastResults, VulnerabilityCard } from "@/components/roast/RoastPanels";
 import { itemsSignature } from "@/lib/geometry";
@@ -122,7 +123,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
 
   // Layers are computed by the server from the saved items, so wait until the save is done.
   useEffect(() => {
-    if (!map || step !== "review" || pending || !(showRings || showSpots)) return;
+    if (!map || step !== "review" || pending) return;
     let current = true;
     setOverlaysLoading(true);
     api.overlays(map.id)
@@ -153,6 +154,19 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
     } finally {
       setMovesLoading(false);
     }
+  };
+
+  const openLiveScan = (result: ScoutMap, frame: File) => {
+    setFile(frame);
+    setImageUrl(URL.createObjectURL(frame));
+    setMap(result);
+    setItems(result.items);
+    setOriginal(result.items);
+    setSyncedSig(itemsSignature(result.items));
+    setOverlays(null);
+    setSelectedId(null);
+    setError(null);
+    setStep("review");
   };
 
   const scan = async () => {
@@ -270,6 +284,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
                 <Input id="th" inputMode="numeric" placeholder="e.g. 14" value={townHall} onChange={(e) => setTownHall(e.target.value)} disabled={step === "scanning"} />
                 <p className="text-xs text-muted-foreground">Used to flag defense counts above the Town Hall limit.</p>
               </div>
+              <LiveScout townHall={Number.isInteger(Number(townHall)) && Number(townHall) >= 1 ? Number(townHall) : null} onOpen={openLiveScan} />
               <Button onClick={scan} disabled={step === "scanning"} className="w-full">
                 {step === "scanning" ? <><Loader2 className="animate-spin" /> Base Scout is reading the base…</> : "Scan the base"}
               </Button>
@@ -326,6 +341,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
             {roast && <RoastResults runId={roastRunId} moves={moves} movesLoading={movesLoading} onMovesRefresh={() => loadMoves(map.id)} onPick={setSelectedId} />}
             <WeakPoints weakPoints={map.weak_points} onHover={setHighlight} />
             <SideCounts map={map} items={items} dirty={pending} />
+            <ThreatsCard overlays={overlays} onPick={setSelectedId} />
             <OverlayPanel overlays={overlays} showRings={showRings} showSpots={showSpots} onRings={setShowRings} onSpots={setShowSpots} loading={overlaysLoading || pending} />
             <SelectedEditor
               item={selected}

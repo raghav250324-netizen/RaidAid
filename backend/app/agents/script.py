@@ -5,7 +5,7 @@ import logging
 
 from app import db, llm
 from app.agents.strategist import load_prompt, scout_view
-from app.checks.script import ScriptDraft, base_hull, derive_script, side_scores, validate_script
+from app.checks.script import ScriptDraft, base_hull, derive_script, path_findings, side_scores, validate_script
 from app.config import settings
 from app.council.state import Critique
 from app.events import emit
@@ -61,7 +61,15 @@ def build_attack_script(run_id: str) -> None:
             draft = new
             errors, warnings = validate_script(draft, plan, village, scout_map, {o["id"] for o in previous})
             emit(run_id, CODE, "validation", "Script passed all code checks." if not errors else f"{len(errors)} problem(s) found in the script.", {"errors": errors, "warnings": warnings})
-            objections, verdict, _ = _review({"scout": context["scout"], "plan": plan, "script": draft.model_dump(), "validator_errors": errors, "warnings": warnings}, previous, round_, errors)
+            review_data = {"scout": context["scout"], "plan": plan, "script": draft.model_dump(), "validator_errors": errors, "warnings": warnings}
+            try:  # the Critic also gets the pathing facts that code computed (trap zones are estimates, never seen in the screenshot)
+                preview = derive_script(draft, plan, village, scout_map)
+                review_data["trap_zones"] = [{k: z[k] for k in ("id", "kind", "guess", "label")} for z in preview["trap_zones"]]
+                review_data["path_findings"] = path_findings(preview, scout_map)
+            except Exception:
+                logger.exception("pathing facts for the script review could not be computed")
+                warnings.append("Trap zones and pathing could not be computed for this draft, so the Critic reviewed without them.")
+            objections, verdict, _ = _review(review_data, previous, round_, errors)
             n = len(objections)
             emit(run_id, CRITIC, "verdict", f'Script verdict: {verdict} ({n} objection{"s" if n != 1 else ""}).', {"objections": objections, "verdict": verdict})
             rounds.append({"round": round_, "errors": errors, "objections": objections, "verdict": verdict, "changed_fields": changed})

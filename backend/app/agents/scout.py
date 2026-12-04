@@ -1,4 +1,4 @@
-﻿"""Base Scout: finds key defenses in a war-scout screenshot, then names weak points.
+"""Base Scout: finds key defenses in a war-scout screenshot, then names weak points.
 Code (app/checks/scout_counts.py) does the counting; the model only reads the picture and explains."""
 import re
 
@@ -24,6 +24,7 @@ ALLOWED_LABELS = (
     "Scattershot",
     "Spell Tower",
     "Monolith",
+    "Clan Castle",  # the building only: a screenshot never shows the troops inside it
 )
 
 # The Scout must never claim to see these in a screenshot.
@@ -64,7 +65,7 @@ def _vision_prompt() -> str:
         "List ONLY these key defenses you can clearly see: " + ", ".join(ALLOWED_LABELS) + ".\n"
         "For each give: id (short unique string), label (exactly one of the list), "
         "box_2d as [ymin, xmin, ymax, xmax] on a 0-1000 scale relative to the whole image, and confidence 0-1.\n"
-        "Include the Town Hall. Do not list walls, traps, Clan Castle, resource buildings or anything not in the list. "
+        "Include the Town Hall. Do not list walls, traps, resource buildings or anything not in the list. The Clan Castle may be listed as a building only: never say anything about the troops inside it. "
         "Do not guess levels. If unsure, leave it out."
     )
 

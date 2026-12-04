@@ -135,3 +135,16 @@ def test_overlays_endpoint_and_draft_saves(tmp_path, monkeypatch):
     assert out["rings"][0]["radius_px"] == 180
     assert out["spell_spots"]["Lightning Spell"]["spots"][0]["covered_ids"] == ["c"]
     assert client.get("/scout/nope/overlays").status_code == 404
+
+
+def test_threats_list_the_key_defenses_by_label(monkeypatch):
+    monkeypatch.setattr(game_data, "DEFENSE_RANGES", {})
+    out = build_overlays(synthetic_map([box("s1", "Scattershot", 100, 100), box("i1", "Inferno Tower", 200, 200), box("i2", "Inferno Tower", 300, 300),
+                                        box("ad", "Air Defense", 400, 100), box("cc", "Clan Castle", 500, 800)]), priority=[])
+    assert out["threats"] == {"Scattershot": ["s1"], "Inferno Tower": ["i1", "i2"], "Air Defense": ["ad"], "Clan Castle": ["cc"]}
+    assert any(r["label"] == "Clan Castle" and r["status"] == "range unknown" for r in out["rings"])  # no range in game data: shown as unknown, never guessed
+
+
+def test_clan_castle_is_a_scout_label_for_the_building_only():
+    from app.agents.scout import ALLOWED_LABELS, _vision_prompt
+    assert "Clan Castle" in ALLOWED_LABELS and "never say anything about the troops" in _vision_prompt()

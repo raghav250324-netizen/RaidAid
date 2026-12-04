@@ -10,11 +10,12 @@ import { BlueprintHeader } from "@/components/blueprint/BlueprintHeader";
 import { BlueprintMap } from "@/components/blueprint/BlueprintMap";
 import type { Highlight, Layers } from "@/components/blueprint/BlueprintMap";
 import { CouncilPanel } from "@/components/blueprint/CouncilPanel";
+import { ThreatsCard } from "@/components/scout/ScoutPanels";
 import { ReplayBar } from "@/components/blueprint/ReplayBar";
-import { ScriptTimeline } from "@/components/blueprint/ScriptTimeline";
+import { ScriptTimeline, fmtTime } from "@/components/blueprint/ScriptTimeline";
 import { api, ApiError } from "@/lib/api";
 import { exportBlueprintPng } from "@/lib/exportPng";
-import { say, stopSpeaking } from "@/lib/raidCall";
+import { say, spoken, stopSpeaking } from "@/lib/raidCall";
 import type { Overlays, Run, ScoutMap, TimelineStep } from "@/lib/types";
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
@@ -210,6 +211,15 @@ export default function AttackBlueprint() {
               svgRef={svgRef}
             />
           </div>
+          {playing && (() => {
+            const now = [...script.timeline].reverse().find((s) => s.second <= time);
+            return now ? (
+              <div role="status" aria-live="polite" className="rounded-xl border border-border bg-raised px-4 py-2">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Raid Call · <span className="font-mono">{fmtTime(now.second)}</span></p>
+                <p className="text-base">{spoken(now.text)}</p>
+              </div>
+            ) : null;
+          })()}
           <ReplayBar
             playing={playing}
             time={time}
@@ -228,6 +238,7 @@ export default function AttackBlueprint() {
             <ScriptTimeline steps={script.timeline} time={time} onHover={setHover} onJump={(s) => { setPlaying(false); setTime(s.second); }} />
             {script.notes.map((n, i) => <p key={i} className="mt-3 text-xs text-muted-foreground">{n}</p>)}
           </div>
+          <ThreatsCard overlays={overlays} />
           <CouncilPanel run={run} />
         </aside>
       </div>

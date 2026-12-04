@@ -12,6 +12,7 @@ from app.config import BACKEND_DIR
 
 STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 SPELLS = ("Lightning Spell", "Earthquake Spell")
+THREAT_LABELS = ("Scattershot", "Inferno Tower", "Air Defense", "Clan Castle")  # the defenses the player most needs to see
 TOP_SPOTS = 3
 GRID_STEP_TILES = 0.5  # candidate centres are tested every half tile
 
@@ -140,6 +141,7 @@ def build_overlays(scout_map: dict, priority: list[str] | None = None) -> dict:
         "image_size": [width, height],
         "tile_px": round(tile_px, 2) if tile_px else None,
         "rings": build_rings(items, tile_px, width, height),
+        "threats": {label: [i["id"] for i in items if i["label"] == label] for label in THREAT_LABELS},
         "spell_spots": spots,
         "spell_priority": priority,
         "notes": notes,

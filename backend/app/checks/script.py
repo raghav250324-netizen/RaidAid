@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app import game_data
-from app.checks.geometry import convex_hull, point_in_polygon
+from app.checks.geometry import convex_hull, dist_to_box, point_in_polygon, sample_polyline
 from app.checks.overlays import tile_size_px
 from app.checks.scout_counts import SIDES
 from app.checks.traps import trap_zones
@@ -279,3 +279,31 @@ def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict
         "trap_zones": zones, "timeline": timeline, "duration_s": max((e["second"] for e in timeline), default=0),
         "image_size": [width, height], "tile_px": round(tile, 2) if tile else None, "air_army": bool(air), "notes": notes,
     }
+
+
+def path_findings(script: dict, scout_map: dict) -> list[dict]:
+    """Pathing check in code, for the Critic: for every hero path and wave route, which estimated trap zones it crosses
+    and which defenses sit within 3 tiles of it. Pure geometry on the derived script."""
+    width, height = script["image_size"]
+    tile = script["tile_px"]
+    items = {i["id"]: i for i in scout_map["items"]}
+    routes = [(h["id"], h["path"]) for h in script["heroes"]]
+    for w in script["waves"]:
+        centres = [list(_centre(items[b])) for b in w["target_box_ids"] if b in items]
+        if w["deploy_points"]:
+            routes.append((w["id"], [[w["deploy_points"][0]["x"], w["deploy_points"][0]["y"]]] + centres))
+    boxes = {i: (it["box_2d"][1] / 1000 * width, it["box_2d"][0] / 1000 * height, it["box_2d"][3] / 1000 * width, it["box_2d"][2] / 1000 * height)
+             for i, it in items.items() if it["label"] != "Town Hall"}
+    out = []
+    for route_id, path in routes:
+        if len(path) < 2:
+            continue
+        samples = sample_polyline([(x, y) for x, y in path], 10)  # every 10 units of the 0-1000 scale
+        crossed = [z["id"] for z in script["trap_zones"]
+                   if any(point_in_polygon(p, [tuple(v) for v in z["polygon"]]) and not (z["hole"] and point_in_polygon(p, [tuple(v) for v in z["hole"]])) for p in samples)]
+        near = []
+        if tile:
+            px = [(x / 1000 * width, y / 1000 * height) for x, y in samples]
+            near = [b for b, box in boxes.items() if any(dist_to_box(p, box) <= 3 * tile for p in px)]
+        out.append({"route": route_id, "crosses_trap_zones": crossed, "defenses_within_3_tiles": near})
+    return out

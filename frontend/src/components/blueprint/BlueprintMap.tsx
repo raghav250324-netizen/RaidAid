@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
 import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { clamp } from "@/lib/geometry";
+import { clamp, convexHull } from "@/lib/geometry";
 import type { AttackScript, Overlays, ScoutItem } from "@/lib/types";
 
 export interface Layers {
@@ -206,6 +206,22 @@ export function BlueprintMap({ imageUrl, script, items, overlays, layers, time, 
 
           {layers.entry && (
             <g>
+              {(() => {
+                // Funnel zone: the area between the funnel deploy points and the boxes the funnel is meant to pull.
+                const pts: [number, number][] = script.waves.filter((wv) => wv.purpose === "funnel" && shown(wv.second)).flatMap((wv) => [
+                  ...wv.deploy_points.map((p) => P(p.x, p.y)),
+                  ...wv.target_box_ids.map(centre).filter((c): c is [number, number] => c !== null),
+                ]);
+                const hull = convexHull(pts);
+                if (hull.length < 3) return null;
+                const [fx, fy] = [hull.reduce((a, p) => a + p[0], 0) / hull.length, hull.reduce((a, p) => a + p[1], 0) / hull.length];
+                return (
+                  <g opacity={dim("funnel")}>
+                    <path d={"M" + hull.map((p) => p.join(" ")).join("L") + "Z"} fillOpacity={0.12} strokeWidth={2} strokeDasharray="2 6" vectorEffect="non-scaling-stroke" style={{ fill: "var(--map-entry)", stroke: "var(--map-entry)" }} />
+                    <text x={fx} y={fy} textAnchor="middle" fontSize={11 * u} fontFamily="Inter, sans-serif" style={{ fill: "var(--map-entry)" }}>Funnel</text>
+                  </g>
+                );
+              })()}
               {script.waves.filter((wv) => shown(wv.second)).map((wv, n) => {
                 const [x, y] = P(wv.deploy_points[0].x, wv.deploy_points[0].y);
                 const first = wv.target_box_ids.map(centre).find((c) => c !== null) ?? null;
