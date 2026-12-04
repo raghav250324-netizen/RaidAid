@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, data TEXT NOT NULL, create
 CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, round INTEGER NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, agent TEXT NOT NULL, type TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS village_states (id INTEGER PRIMARY KEY AUTOINCREMENT, player_tag TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS scout_images (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS player_profiles (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);
 """
 
@@ -115,6 +116,18 @@ def latest_village_state(player_tag: str) -> dict | None:
     with connect() as c:
         row = c.execute("SELECT data FROM village_states WHERE player_tag = ? ORDER BY id DESC LIMIT 1", (player_tag,)).fetchone()
     return json.loads(row[0]) if row else None
+
+
+def save_image(scout_id: str, jpeg: bytes) -> None:
+    """The prepared screenshot, kept so the Attack Blueprint can show it after a reload."""
+    with connect() as c:
+        c.execute("INSERT OR REPLACE INTO scout_images (id, jpeg) VALUES (?, ?)", (scout_id, jpeg))
+
+
+def get_image(scout_id: str) -> bytes | None:
+    with connect() as c:
+        row = c.execute("SELECT jpeg FROM scout_images WHERE id = ?", (scout_id,)).fetchone()
+    return bytes(row[0]) if row else None
 
 
 def get_profile(tag: str, max_age_seconds: float) -> dict | None:

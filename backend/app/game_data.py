@@ -59,6 +59,12 @@ def spell_radius(name: str) -> float | None:
     return entry["levels"][0].get("radius") if entry and entry["levels"] else None
 
 
+def is_flying(troop_name: str) -> bool | None:
+    """Whether a troop is an air unit, from game data. None if the troop is unknown."""
+    entry = _definition("troop", troop_name)
+    return None if entry is None else bool(entry.get("is_flying"))
+
+
 def max_hero_level(name: str, town_hall: int) -> int | None:
     """Highest level the hero can have at this Town Hall, or None if the hero does not exist or is not unlocked there yet."""
     entry = _definition("hero", name)

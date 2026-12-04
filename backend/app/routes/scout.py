@@ -1,7 +1,7 @@
 ﻿import hashlib
 import io
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
 
@@ -45,13 +45,26 @@ async def create_scout(request: Request, town_hall: int):
     cache_key = f"{hashlib.sha256(image).hexdigest()}:{town_hall}"
     cached = db.get_scout_by_key(cache_key)
     if cached:
+        if db.get_image(cached["id"]) is None:
+            db.save_image(cached["id"], image)
         return {**cached, "cached": True}
     try:
         scout_map = run_scout(image, town_hall)
     except llm.LLMError as e:
         raise HTTPException(502, str(e))
     scout_map["image_size"] = size
-    return {**db.save_scout(scout_map, cache_key), "cached": False}
+    saved = db.save_scout(scout_map, cache_key)
+    db.save_image(saved["id"], image)
+    return {**saved, "cached": False}
+
+
+@router.get("/scout/{scout_id}/image")
+async def get_scout_image(scout_id: str):
+    """The screenshot as it was scanned (resized JPEG)."""
+    image = db.get_image(scout_id)
+    if image is None:
+        raise HTTPException(404, "No screenshot is stored for this scan. Scan it again.")
+    return Response(image, media_type="image/jpeg")
 
 
 class CorrectedItem(BaseModel):

@@ -1,4 +1,4 @@
-﻿"""VillageState: what the player actually has unlocked, at real levels.
+"""VillageState: what the player actually has unlocked, at real levels.
 Built from the official API. Fields the API cannot tell us stay None (= Unknown):
 hero upgrading status and army/spell capacity (these come from the village export, not built yet)."""
 import json
@@ -33,7 +33,11 @@ def village_state_from_player(player) -> dict:
         for t in player.home_troops
     ]
     units += [{"name": s.name, "kind": "spell", "level": s.level, "housing_space": s.housing_space} for s in player.spells]
-    heroes = [{"name": h.name, "level": h.level, "upgrading": None} for h in player.heroes if getattr(h, "is_home_base", True)]
+    heroes = [
+        {"name": h.name, "level": h.level, "upgrading": None,
+         "equipment": [{"name": e.name, "level": e.level} for e in h.equipment] if getattr(h, "equipment", None) is not None else None}  # equipped, from the API
+        for h in player.heroes if getattr(h, "is_home_base", True)
+    ]
     equipment = [{"name": e.name, "level": e.level, "hero": e.hero} for e in player.equipment if getattr(e, "is_home_base", True)]
     return {
         "player_tag": player.tag,
@@ -154,4 +158,5 @@ def load_rules() -> dict:
     if problems:
         raise VillageError("Fix knowledge/village_rules.json: " + "; ".join(problems) + ".")
     return rules
+
 

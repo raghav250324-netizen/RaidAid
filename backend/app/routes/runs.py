@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import db, llm, memory
 from app.agents.critic import run_lesson
+from app.agents.script import build_attack_script
 from app.checks.schedule import build_candidates
 from app.config import BACKEND_DIR
 from app.council.graph import MAX_ROUNDS, run_graph
@@ -188,6 +189,21 @@ async def override_run(run_id: str, body: OverrideRequest, background: Backgroun
     emit(run_id, "Human", "override", f'You changed {body.field}. Re-checking...', {"field": body.field, "value": body.value, "note": body.note})
     background.add_task(run_graph, run_id, None, None, (values, as_node))
     return {"run_id": run_id, "status": "running"}
+
+
+@router.post("/runs/{run_id}/script")
+async def start_script(run_id: str, background: BackgroundTasks):
+    """Turn the approved battle plan into a timed Attack Script (waves, spells, heroes, trap zones). Poll GET /runs/{id} for `script`."""
+    run = _get_run_or_404(run_id)
+    if run.get("kind", "battle") != "battle" or not run.get("plan") or run["status"] not in FINISHED:
+        raise HTTPException(409, "The attack script is written from an approved battle plan.")
+    if run.get("script_status") == "running":
+        raise HTTPException(409, "The attack script is already being written.")
+    if db.get_scout(run["scout_id"]) is None or db.latest_village_state(run["player_tag"]) is None:
+        raise HTTPException(409, "The scout map or the village data is missing. Start a new battle run.")
+    db.update_run(run_id, script_status="running", script_error=None)
+    background.add_task(build_attack_script, run_id)
+    return {"run_id": run_id, "script_status": "running"}
 
 
 @router.post("/runs/{run_id}/replan")
