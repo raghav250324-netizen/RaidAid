@@ -1,47 +1,58 @@
-import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JudgeDrawer } from "@/components/judge/JudgeDrawer";
+import { Rail } from "@/components/shell/Rail";
+import { Wordmark } from "@/components/shell/Logo";
+import { useLastRun } from "@/hooks/useLastRun";
+import AttackBlueprint from "@/pages/AttackBlueprint";
 import RoastMyBase from "@/pages/RoastMyBase";
 import ScoutReview from "@/pages/ScoutReview";
-import AttackBlueprint from "@/pages/AttackBlueprint";
+import Village from "@/pages/Village";
 import WarRoom from "@/pages/WarRoom";
 import WarTargets from "@/pages/WarTargets";
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "bg-primary/20 text-foreground" : "text-muted-foreground hover:text-foreground"}`;
+const TITLES: [string, string][] = [
+  ["/scout", "Scout"], ["/war-room", "War Room"], ["/blueprint", "Attack blueprint"], ["/village", "Village"], ["/targets", "War targets"], ["/roast", "Roast my base"],
+];
 
 export default function App() {
+  const { pathname } = useLocation();
+  const lastRun = useLastRun();
+  useEffect(() => {
+    const page = TITLES.find(([p]) => pathname.startsWith(p))?.[1];
+    document.title = page ? `${page} · War Council` : "War Council";
+  }, [pathname]);
+
   return (
     <TooltipProvider>
-      <div className="flex min-h-svh flex-col">
-        <header className="border-b border-border bg-card">
-          <nav className="mx-auto flex max-w-[1600px] items-center gap-2 px-4 py-2 md:px-6" aria-label="Main">
-            <Link to="/" className="mr-4 font-title text-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">War Council</Link>
-            <NavLink to="/scout" className={navClass}>Scout review</NavLink>
-            <NavLink to="/war-room" className={navClass}>War Room</NavLink>
-            <NavLink to="/blueprint" className={navClass}>Attack blueprint</NavLink>
-            <NavLink to="/roast" className={navClass}>Roast my base</NavLink>
-            <NavLink to="/targets" className={navClass}>War targets</NavLink>
-            <JudgeDrawer />
-          </nav>
-        </header>
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<Navigate to="/scout" replace />} />
-            <Route path="/scout" element={<ScoutReview />} />
-            <Route path="/blueprint" element={<AttackBlueprint />} />
-            <Route path="/blueprint/:runId" element={<AttackBlueprint />} />
-            <Route path="/roast" element={<RoastMyBase />} />
-            <Route path="/targets" element={<WarTargets />} />
-            <Route path="/war-room" element={<WarRoom />} />
-            <Route path="/war-room/:runId" element={<WarRoom />} />
-            <Route path="*" element={<Navigate to="/scout" replace />} />
-          </Routes>
-        </main>
-        <footer className="border-t border-border px-4 py-3 text-center text-xs text-muted-foreground">
-          This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy
-        </footer>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">Skip to content</a>
+      <div className="flex h-svh">
+        <Rail lastRun={lastRun} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-[var(--topbar-height)] shrink-0 items-center gap-4 border-b border-border bg-surface px-4">
+            <Link to="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="War Council home"><Wordmark /></Link>
+            <div className="ml-auto"><JudgeDrawer /></div>
+          </header>
+          <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+            <Routes>
+              <Route path="/" element={<Navigate to="/scout" replace />} />
+              <Route path="/scout" element={<ScoutReview />} />
+              <Route path="/blueprint" element={<AttackBlueprint />} />
+              <Route path="/blueprint/:runId" element={<AttackBlueprint />} />
+              <Route path="/roast" element={<RoastMyBase />} />
+              <Route path="/targets" element={<WarTargets />} />
+              <Route path="/village" element={<Village />} />
+              <Route path="/war-room" element={<WarRoom />} />
+              <Route path="/war-room/:runId" element={<WarRoom />} />
+              <Route path="*" element={<Navigate to="/scout" replace />} />
+            </Routes>
+          </main>
+          <footer className="shrink-0 border-t border-border px-4 py-2 text-[length:var(--text-xs)] text-muted-foreground">
+            This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy
+          </footer>
+        </div>
       </div>
       <Toaster />
     </TooltipProvider>

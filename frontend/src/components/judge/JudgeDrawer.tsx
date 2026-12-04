@@ -70,7 +70,7 @@ function Loop({ run }: { run: BenchmarkRun }) {
         <li key={r.round} className="rounded-lg border border-border p-2">
           <p className="font-medium">Round {r.round} <span className="text-muted-foreground">· verdict {r.verdict ?? "Unknown"} · {r.errors.length} validator error(s)</span></p>
           {r.changed_fields.length > 0 && <p className="text-muted-foreground">Changed from the previous round: <span className="font-mono">{r.changed_fields.join(", ")}</span></p>}
-          {r.errors.map((e, i) => <p key={i} className="text-[#FF5C6C]">{e.field}: {e.text}</p>)}
+          {r.errors.map((e, i) => <p key={i} className="text-danger">{e.field}: {e.text}</p>)}
           {r.objections.map((o) => <p key={o.id} className="text-muted-foreground"><span className="font-mono">{o.severity}</span> · {o.target_field}: {o.text}</p>)}
         </li>
       ))}
@@ -100,7 +100,7 @@ export function JudgeDrawer() {
         </SheetHeader>
         <ScrollArea className="h-[calc(100vh-8rem)] px-4">
           {state.kind === "loading" && <div className="space-y-2"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-40" /></div>}
-          {state.kind === "error" && <p role="alert" className="text-sm text-[#FF5C6C]">{state.message}</p>}
+          {state.kind === "error" && <p role="alert" className="text-sm text-danger">{state.message}</p>}
           {state.kind === "missing" && (
             <div className="space-y-2 text-sm">
               <p>No benchmark has been run yet. Put screenshots in <span className="font-mono">demo_pack/screenshots</span> with matching files in <span className="font-mono">demo_pack/ground_truth</span>, then run:</p>
@@ -117,7 +117,7 @@ export function JudgeDrawer() {
               <p className="text-xs text-muted-foreground">{state.data.note}</p>
               {Object.keys(state.data.summary).length === 0 ? <p className="text-sm">No image had ground truth, so nothing was measured.</p> : <Table data={state.data} />}
               {state.data.skipped.length > 0 && (
-                <ul className="text-xs text-[#F5B544]">{state.data.skipped.map((s) => <li key={s.name}>Skipped {s.name}: {s.reason}</li>)}</ul>
+                <ul className="text-xs text-warning">{state.data.skipped.map((s) => <li key={s.name}>Skipped {s.name}: {s.reason}</li>)}</ul>
               )}
               {state.data.images.map((img) => (
                 <section key={img.name} className="space-y-3">
@@ -125,7 +125,7 @@ export function JudgeDrawer() {
                   {Object.entries(img.approaches).map(([k, run]) => (
                     <div key={k} className="rounded-xl border border-border p-3">
                       <p className="font-medium">{name(k)}</p>
-                      {run.error ? <p className="text-sm text-[#FF5C6C]">{run.error}</p> : (
+                      {run.error ? <p className="text-sm text-danger">{run.error}</p> : (
                         <div className="mt-1 space-y-2">
                           <p className="font-mono text-xs text-muted-foreground">
                             {run.latency_s.toFixed(1)} s · {run.usage.live_calls} live + {run.usage.replayed_calls} replayed calls · {run.usage.input_tokens}/{run.usage.output_tokens} tokens

@@ -62,6 +62,8 @@ export const api = {
   replan: (id: string, body: { surprise: string; custom_text: string; used_so_far: { spells: { unit: string; count: number }[]; heroes_dead: string[]; seconds_elapsed: number | null } }) =>
     request<ReplanCard>(`/runs/${id}/replan`, json("POST", body)),
   warTargets: (clanTag: string) => request<WarTargets>(`/clan/${encodeURIComponent(clanTag)}/war/targets`),
+  startVillage: (playerTag: string, clanTag: string) =>
+    request<{ run_id: string }>("/runs/village", json("POST", { player_tag: playerTag, clan_tag: clanTag })),
   startScript: (id: string) => request<{ script_status: string }>(`/runs/${id}/script`, json("POST")),
   screenshotUrl: (scoutId: string) => `/api/scout/${scoutId}/image`,
   usage: () => request<Usage>("/usage"),

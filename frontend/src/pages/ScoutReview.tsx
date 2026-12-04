@@ -228,7 +228,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
       <header className="space-y-1">
-        <h1 className="font-title text-3xl">{roast ? "Roast my base" : "Scout review"}</h1>
+        <h1 className="font-title text-[length:var(--text-title)] leading-tight">{roast ? "Roast my base" : "Scout review"}</h1>
         <p className="text-sm text-muted-foreground">
           {roast
             ? "Upload a screenshot of your own base. Check the boxes, then get the strongest attack against it, a vulnerability score and defense moves."

@@ -189,7 +189,7 @@ export default function AttackBlueprint() {
   }
 
   return (
-    <div className="flex h-[calc(100svh-var(--topbar-height))] min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <BlueprintHeader run={run} scout={scout} onExport={exportPng} exporting={exporting} />
       <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)]">
         <div className="flex min-h-0 flex-col gap-2">

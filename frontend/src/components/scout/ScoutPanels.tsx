@@ -1,4 +1,4 @@
-﻿import { AlertTriangle, Crosshair, Trash2 } from "lucide-react";
+import { AlertTriangle, Crosshair, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ export function DetectionList({ items: all, selectedId, onSelect }: { items: Sco
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">Detections ({items.length})</CardTitle>
         {lowCount > 0 && (
-          <p className="flex items-center gap-1 text-xs text-[#F5B544]">
+          <p className="flex items-center gap-1 text-xs text-warning">
             <AlertTriangle className="size-3.5" aria-hidden /> {lowCount} below {pct(LOW_CONFIDENCE)} confidence: please check these first.
           </p>
         )}
@@ -39,16 +39,16 @@ export function DetectionList({ items: all, selectedId, onSelect }: { items: Sco
                     aria-pressed={item.id === selectedId}
                     className={`flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       item.id === selectedId ? "bg-primary/20" : "hover:bg-muted/30"
-                    } ${isLow(item) ? "border-l-2 border-[#F5B544]" : ""}`}
+                    } ${isLow(item) ? "border-l-2 border-warning" : ""}`}
                   >
                     <span className="flex items-center gap-1 truncate">
-                      {isLow(item) && <AlertTriangle className="size-3.5 shrink-0 text-[#F5B544]" aria-label="Low confidence" />}
+                      {isLow(item) && <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-label="Low confidence" />}
                       {item.label}
                       {item.level ? <span className="font-mono text-xs text-muted-foreground">L{item.level}</span> : null}
                     </span>
                     <span className="flex items-center gap-2">
                       {item.side && <Badge variant="outline" className="font-mono">{item.side}</Badge>}
-                      <span className={`font-mono text-xs ${isLow(item) ? "text-[#F5B544]" : "text-muted-foreground"}`}>{pct(item.confidence)}</span>
+                      <span className={`font-mono text-xs ${isLow(item) ? "text-warning" : "text-muted-foreground"}`}>{pct(item.confidence)}</span>
                     </span>
                   </button>
                 </li>
@@ -156,11 +156,11 @@ export function SideCounts({ map, items, dirty }: { map: ScoutMap; items: ScoutI
           {cell("6", "")}
           <div />
         </div>
-        {dirty && !preview && <p className="text-xs text-[#F5B544]">No Town Hall box, so sides cannot be counted.</p>}
+        {dirty && !preview && <p className="text-xs text-warning">No Town Hall box, so sides cannot be counted.</p>}
         {map.flags.length > 0 && (
           <ul className="space-y-1" aria-label="Warnings">
             {map.flags.map((f, i) => (
-              <li key={i} className="flex gap-2 text-xs text-[#F5B544]">
+              <li key={i} className="flex gap-2 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {flagText(f)}
               </li>
             ))}
@@ -201,10 +201,10 @@ export function OverlayPanel({
         {showRings && overlays && (
           <div className="space-y-1 text-xs">
             <p className="text-muted-foreground">
-              <span className="text-[#FF5C6C]">Solid red</span> = ground range, <span className="text-[#6C7BFF]">dotted blue</span> = air range. {drawn} ring{drawn === 1 ? "" : "s"} drawn.
+              <span className="text-danger">Solid red</span> = ground range, <span className="text-primary">dotted blue</span> = air range. {drawn} ring{drawn === 1 ? "" : "s"} drawn.
             </p>
             {unknown.length > 0 && (
-              <p className="flex gap-1 text-[#F5B544]">
+              <p className="flex gap-1 text-warning">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Range unknown, no ring: {unknown.join(", ")}.
               </p>
             )}
@@ -242,7 +242,7 @@ export function WeakPoints({ weakPoints, onHover }: { weakPoints: WeakPoint[]; o
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm" style={{ color: "#3CC6C9" }}>
+        <CardTitle className="flex items-center gap-2 text-sm" style={{ color: "var(--agent-scout)" }}>
           <Crosshair className="size-4" aria-hidden /> Base Scout: weak points and entry zones
         </CardTitle>
       </CardHeader>

@@ -23,16 +23,16 @@ interface Props {
   onSelect: (id: string | null) => void;
 }
 
-const GROUND = "#FF5C6C";
-const AIR = "#6C7BFF";
-const SPELL_COLOR: Record<string, string> = { "Lightning Spell": "#F5B544", "Earthquake Spell": "#3DD68C" };
-const SUCCESS = "#3DD68C";
+const GROUND = "var(--danger)";
+const AIR = "var(--action)";
+const SPELL_COLOR: Record<string, string> = { "Lightning Spell": "var(--warning)", "Earthquake Spell": "var(--success)" };
+const SUCCESS = "var(--success)";
 
 const MIN_SIZE = 12; // smallest box a drag can draw, on the 0-1000 scale
-const SCOUT = "#3CC6C9";
-const ACCENT = "#6C7BFF";
-const WARNING = "#F5B544";
-const TEXT = "#E8EAF0";
+const SCOUT = "var(--agent-scout)";
+const ACCENT = "var(--action)";
+const WARNING = "var(--warning)";
+const TEXT = "var(--text)";
 
 /** The screenshot with SVG boxes on top. Box coordinates are 0-1000 and map straight onto the image. */
 export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMode, defaultLabel, overlays, showRings, showSpots, onChange, onSelect }: Props) {
@@ -195,7 +195,7 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
               tabIndex={0}
               role="button"
               aria-label={`${item.label}, ${Math.round(item.confidence * 100)} percent confidence${low ? ", low confidence, please check" : ""}${selected ? ", selected" : ""}`}
-              className={`outline-none focus-visible:stroke-[#E8EAF0] ${drawMode ? "pointer-events-none" : "cursor-move"}`}
+              className={`outline-none focus-visible:stroke-foreground ${drawMode ? "pointer-events-none" : "cursor-move"}`}
               onPointerDown={(e) => startMove(e, item)}
               onKeyDown={(e) => onKey(e, item)}
               onFocus={() => onSelect(item.id)}
@@ -207,10 +207,10 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
       {items.map((item) => (
         <span
           key={item.id}
-          className={`pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-[10px] leading-4 ${isLow(item) ? "text-[#F5B544]" : "text-foreground"}`}
+          className={`pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-[10px] leading-4 ${isLow(item) ? "text-warning" : "text-foreground"}`}
           style={{ left: `${item.box_2d[1] / 10}%`, top: `${item.box_2d[0] / 10}%` }}
         >
-          {isLow(item) ? "⚠ " : ""}{item.label}{item.level ? ` L${item.level}` : ""}
+          {isLow(item) ? "! " : ""}{item.label}{item.level ? ` L${item.level}` : ""}
         </span>
       ))}
       {showSpots && overlays &&
@@ -221,7 +221,7 @@ export function ScoutCanvas({ imageUrl, items, selectedId, highlightIds, drawMod
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-sm bg-background/90 px-1 font-mono text-[10px] leading-4"
               style={{ left: `${(s.center_px[0] / overlays.image_size[0]) * 100}%`, top: `${(s.center_px[1] / overlays.image_size[1]) * 100}%`, color: SPELL_COLOR[spell] }}
             >
-              {spell === "Lightning Spell" ? "⚡" : "≈"}{n + 1}: {s.covered_ids.join(", ")}
+              {spell === "Lightning Spell" ? "L" : "E"}{n + 1}: {s.covered_ids.join(", ")}
             </span>
           )),
         )}

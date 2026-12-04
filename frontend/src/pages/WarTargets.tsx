@@ -34,7 +34,7 @@ export default function WarTargets() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <header className="space-y-1">
-        <h1 className="font-title text-3xl">War targets</h1>
+        <h1 className="font-title text-[length:var(--text-title)] leading-tight">War targets</h1>
         <p className="text-sm text-muted-foreground">Suggested attack targets for your clan's current war. The code scores every match; the Critic flags the weak ones.</p>
       </header>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); load(); }}>
@@ -56,7 +56,7 @@ export default function WarTargets() {
               <Badge variant="outline">{data.war.is_cwl ? "Clan War League" : "Regular war"} · {data.war.state}</Badge>
               <span>{data.war.team_size} v {data.war.team_size}</span>
               <span>· profiles: {data.profiles.fetched} fetched, {data.profiles.cached} cached, {data.profiles.unknown} Unknown</span>
-              {data.critic.status !== "ok" && <Badge variant="outline" className="border-[#F5B544] text-[#F5B544]">Critic {data.critic.status}{data.critic.reason ? `: ${data.critic.reason}` : ""}</Badge>}
+              {data.critic.status !== "ok" && <Badge variant="outline" className="border-warning text-warning">Critic {data.critic.status}{data.critic.reason ? `: ${data.critic.reason}` : ""}</Badge>}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -73,8 +73,8 @@ export default function WarTargets() {
                       <td className="pr-3 text-right font-mono">{a.score}</td>
                       <td className="space-y-1 py-2">
                         <p>{a.reason}</p>
-                        {a.weak && <p className="flex items-center gap-1 text-xs text-[#F5B544]"><AlertTriangle className="size-3.5" aria-hidden /> Weak match (code rule).</p>}
-                        {a.critic_flag && <p className="flex items-center gap-1 text-xs" style={{ color: "#FF8A6B" }}><AlertTriangle className="size-3.5" aria-hidden /> Critic: {a.critic_flag}</p>}
+                        {a.weak && <p className="flex items-center gap-1 text-xs text-warning"><AlertTriangle className="size-3.5" aria-hidden /> Weak match (code rule).</p>}
+                        {a.critic_flag && <p className="flex items-center gap-1 text-xs" style={{ color: "var(--agent-critic)" }}><AlertTriangle className="size-3.5" aria-hidden /> Critic: {a.critic_flag}</p>}
                       </td>
                     </tr>
                   ))}
@@ -83,7 +83,7 @@ export default function WarTargets() {
             </div>
             {data.assignments.length === 0 && <p className="text-sm text-muted-foreground">No assignments could be made.</p>}
             {data.unassigned.length > 0 && (
-              <ul className="space-y-1 text-xs text-[#F5B544]">{data.unassigned.map((u) => <li key={u.member.tag}>{u.member.name} (TH{u.member.town_hall}): {u.reason}</li>)}</ul>
+              <ul className="space-y-1 text-xs text-warning">{data.unassigned.map((u) => <li key={u.member.tag}>{u.member.name} (TH{u.member.town_hall}): {u.reason}</li>)}</ul>
             )}
             <ul className="space-y-1 text-xs text-muted-foreground">{Object.values(data.rules).map((r, i) => <li key={i}>{r}</li>)}</ul>
           </CardContent>

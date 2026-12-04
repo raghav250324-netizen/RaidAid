@@ -6,12 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import type { DefenseMove, Run, Vulnerability } from "@/lib/types";
 
-const LEVEL_COLOR = { Low: "#3DD68C", Medium: "#F5B544", High: "#FF5C6C" } as const;
+const LEVEL_COLOR = { Low: "var(--success)", Medium: "var(--warning)", High: "var(--danger)" } as const;
 
 /** Base Vulnerability Score: computed by code from the saved boxes, so it updates after every move. */
 export function VulnerabilityCard({ vuln, loading }: { vuln: Vulnerability | null; loading: boolean }) {
   return (
-    <Card style={{ borderTop: "3px solid #FF8A6B" }}>
+    <Card style={{ borderTop: "3px solid var(--agent-critic)" }}>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between gap-2 text-sm">
           <span className="flex items-center gap-2"><Flame className="size-4" aria-hidden /> Base Vulnerability Score</span>
@@ -76,7 +76,7 @@ export function RoastResults({ runId, moves, movesLoading, onMovesRefresh, onPic
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center justify-between gap-2 text-sm">
-            <span className="flex items-center gap-2" style={{ color: "#A99BFF" }}><Swords className="size-4" aria-hidden /> Strongest attack against your base</span>
+            <span className="flex items-center gap-2" style={{ color: "var(--agent-strategist)" }}><Swords className="size-4" aria-hidden /> Strongest attack against your base</span>
             <Badge variant="outline" className="capitalize">{run ? run.status.replaceAll("_", " ") : "starting"}</Badge>
           </CardTitle>
         </CardHeader>
@@ -90,14 +90,14 @@ export function RoastResults({ runId, moves, movesLoading, onMovesRefresh, onPic
             </>
           )}
           {run?.briefing && <ul className="list-disc space-y-1 border-t border-border pt-2 pl-5 text-muted-foreground">{run.briefing.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-          {run?.status === "failed" && <p className="text-[#FF5C6C]">{run.error}</p>}
+          {run?.status === "failed" && <p className="text-danger">{run.error}</p>}
           {run && <a className="text-xs text-primary underline" href={`/war-room/${run.id}`}>Open in the War Room</a>}
         </CardContent>
       </Card>
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center justify-between gap-2 text-sm">
-            <span style={{ color: "#FF8A6B" }}>Critic: defense moves</span>
+            <span style={{ color: "var(--agent-critic)" }}>Critic: defense moves</span>
             <Button size="sm" variant="secondary" onClick={onMovesRefresh} disabled={movesLoading}>{movesLoading ? "Thinking…" : "Refresh"}</Button>
           </CardTitle>
         </CardHeader>

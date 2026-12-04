@@ -1,4 +1,4 @@
-﻿import { Pause, Play, Timer } from "lucide-react";
+import { Pause, Play, Timer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
@@ -56,7 +56,7 @@ export function TopBar({ run, usage, connection, mode, onMode, now, onPause, onR
       <div className="ml-auto flex flex-wrap items-center gap-3">
         <div role="group" aria-label="Event source" className="flex rounded-lg border border-border p-0.5">
           <Toggle size="sm" pressed={mode === "live"} onPressedChange={() => onMode("live")} aria-label="Live">
-            <span className={`mr-1 size-2 rounded-full ${connection === "live" ? "bg-[#3DD68C]" : "bg-[#F5B544]"}`} aria-hidden /> Live
+            <span className={`mr-1 size-2 rounded-full ${connection === "live" ? "bg-success" : "bg-warning"}`} aria-hidden /> Live
           </Toggle>
           <Toggle size="sm" pressed={mode === "replay"} onPressedChange={() => onMode("replay")} aria-label="Replay">Replay</Toggle>
         </div>

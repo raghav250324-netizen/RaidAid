@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Risk, Run } from "@/lib/types";
 
-const LEVEL_COLOR: Record<Risk["level"], string> = { Low: "#3DD68C", Medium: "#F5B544", High: "#FF5C6C" };
+const LEVEL_COLOR: Record<Risk["level"], string> = { Low: "var(--success)", Medium: "var(--warning)", High: "var(--danger)" };
 
 /** Heuristic risk of the current plan. After a what-if (override) it also shows before -> after for each factor. */
 export function RiskCard({ run }: { run: Run | null }) {

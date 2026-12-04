@@ -1,4 +1,4 @@
-﻿import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
 import { AGENTS } from "@/lib/agents";
 import { agentStatus } from "@/lib/status";
@@ -25,7 +25,7 @@ export function AgentRoster({ events, run, scout }: { events: AgentEvent[]; run:
                     <span
                       aria-hidden
                       className={`size-2 shrink-0 rounded-full ${status.state === "working" ? "animate-pulse" : ""}`}
-                      style={{ background: status.state === "error" ? "#FF5C6C" : status.state === "waiting" ? "#F5B544" : status.state === "done" ? "#3DD68C" : status.state === "working" ? agent.color : "#8B93A7" }}
+                      style={{ background: status.state === "error" ? "var(--danger)" : status.state === "waiting" ? "var(--warning)" : status.state === "done" ? "var(--success)" : status.state === "working" ? agent.color : "var(--text-muted)" }}
                     />
                     <span className="font-medium">{STATE_LABEL[status.state]}</span>
                     <span className="truncate text-muted-foreground">{status.state === "idle" || status.state === "na" ? "" : status.text}</span>

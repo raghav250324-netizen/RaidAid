@@ -107,7 +107,7 @@ export function ReplanDialog({ run }: { run: Run | null }) {
             <Label htmlFor="seconds">Seconds into the attack (optional)</Label>
             <Input id="seconds" inputMode="numeric" className="w-24" value={seconds} onChange={(e) => setSeconds(e.target.value)} />
           </div>
-          {error && <p role="alert" className="text-sm text-[#FF5C6C]">{error}</p>}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         </div>
         <DialogFooter>
           <Button onClick={submit} disabled={busy}>{busy ? "Re-planning…" : "Re-plan"}</Button>

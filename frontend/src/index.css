@@ -6,6 +6,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    --default-transition-duration: var(--dur);
+    --default-transition-timing-function: var(--ease);
     --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-heading: var(--font-sans);
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -111,5 +113,29 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Numbers, times and coordinates line up. */
+.font-mono,
+[class*="font-mono"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard focus is always visible. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Motion is 180ms ease-out (tokens) and off when the user asks for less. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

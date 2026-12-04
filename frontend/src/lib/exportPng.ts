@@ -26,7 +26,7 @@ export async function exportBlueprintPng(svg: SVGSVGElement, size: [number, numb
   const styles = getComputedStyle(document.documentElement);
   const markup = new XMLSerializer()
     .serializeToString(clone)
-    .replace(/var\((--[\w-]+)\)/g, (_, name: string) => styles.getPropertyValue(name).trim() || "#ffffff");
+    .replace(/var\((--[\w-]+)\)/g, (_, name: string) => styles.getPropertyValue(name).trim() || "currentColor");
 
   const image = new Image();
   const loaded = new Promise<void>((resolve, reject) => {

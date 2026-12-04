@@ -1,13 +1,14 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { AlertCircle, FileText, Swords } from "lucide-react";
+import { AlertCircle, Crosshair, FileText, Hammer, Swords } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentRoster } from "@/components/war-room/AgentRoster";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
@@ -24,14 +25,6 @@ import type { ScoutMap } from "@/lib/types";
 const REPLAY_STEP_MS = 700;
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 
-function Placeholder({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-border p-6 text-center">
-      <p className="font-medium">{title}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-    </div>
-  );
-}
 
 export default function WarRoom() {
   const { runId } = useParams();
@@ -79,15 +72,11 @@ export default function WarRoom() {
 
   if (!runId) {
     return (
-      <div className="mx-auto max-w-3xl p-6">
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
-            <Swords className="size-8 text-muted-foreground" aria-hidden />
-            <h1 className="font-title text-2xl">War Room</h1>
-            <p className="text-sm text-muted-foreground">No run selected. Scan an enemy base and confirm the map to start the council.</p>
-            <Button nativeButton={false} render={<Link to="/scout" />}>Go to Scout review</Button>
-          </CardContent>
-        </Card>
+      <div className="max-w-2xl space-y-4 p-6">
+        <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
+        <EmptyState icon={Swords} title="No run to show" text="The War Room shows the agents debating a plan as it happens. Scan an enemy base and confirm the map to start one.">
+          <Button nativeButton={false} render={<Link to="/scout" />}>Scan an enemy base</Button>
+        </EmptyState>
       </div>
     );
   }
@@ -95,8 +84,8 @@ export default function WarRoom() {
   if (error && !run) {
     return (
       <div className="mx-auto max-w-3xl p-6">
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-4 text-sm">
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> {error}
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 p-4 text-sm">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden /> {error} Check that the backend is running, then reload.
         </div>
       </div>
     );
@@ -105,7 +94,7 @@ export default function WarRoom() {
   return (
     <div className="mx-auto max-w-[1600px] space-y-4 p-4 md:p-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="font-title text-3xl">War Room</h1>
+        <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
         {run?.replayed && <Badge variant="outline">Replay: recorded model responses</Badge>}
       </div>
       <TopBar
@@ -146,7 +135,21 @@ export default function WarRoom() {
               </TabsList>
               <TabsContent value="battle">
                 {run?.kind !== "village" && <div className="mb-3"><RiskCard run={run} /></div>}
-                <Placeholder title="Battle view" text="The battle map and step timeline will appear here." />
+                {run?.kind === "village" ? (
+                  <EmptyState icon={Crosshair} title="This is a village run" text="Battle plans come from a scouted enemy base. Scan one to get a plan, a risk score and an attack blueprint.">
+                    <Button nativeButton={false} render={<Link to="/scout" />}>Scan an enemy base</Button>
+                  </EmptyState>
+                ) : run && (run.status === "approved" || run.status === "accepted_with_issues") ? (
+                  <Card>
+                    <CardContent className="space-y-2 p-4">
+                      <p className="text-sm font-medium">Attack blueprint</p>
+                      <p className="text-sm text-muted-foreground">The approved plan as a timed script on the enemy base: waves, spells, hero paths and likely trap zones.</p>
+                      <Button nativeButton={false} render={<Link to={`/blueprint/${run.id}`} />}>Open the blueprint</Button>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <p className="text-sm text-muted-foreground">The attack blueprint opens once the council approves the plan.</p>
+                )}
                 {run?.plan && (
                   <Sheet>
                     <SheetTrigger render={<Button variant="secondary" size="sm" className="mt-3 w-full" />}>
@@ -165,7 +168,22 @@ export default function WarRoom() {
                 )}
               </TabsContent>
               <TabsContent value="village">
-                <Placeholder title="Village view" text="Builder, lab and hero lanes will appear here." />
+                {run?.kind === "village" && run.ranking && run.ranking.length > 0 ? (
+                  <Card>
+                    <CardContent className="space-y-2 p-4">
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Upgrade ranking, best first</p>
+                      <ol className="space-y-2 text-sm">
+                        {run.ranking.map((r, i) => (
+                          <li key={r.key} className="flex gap-3"><span className="font-mono text-muted-foreground">{i + 1}</span><span>{r.key}<span className="block text-xs text-muted-foreground">{r.reason}</span></span></li>
+                        ))}
+                      </ol>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <EmptyState icon={Hammer} title="No village run" text="Rank your upgrades and schedule them around the clan's war.">
+                    <Button nativeButton={false} render={<Link to="/village" />}>Plan my upgrades</Button>
+                  </EmptyState>
+                )}
               </TabsContent>
             </Tabs>
           </div>

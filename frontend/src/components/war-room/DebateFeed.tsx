@@ -9,7 +9,7 @@ import type { Change } from "@/lib/diff";
 import { timeOf } from "@/lib/time";
 import type { AgentEvent, Conflict, ConflictNote, Objection, ReplanCard, Run, ValidatorError } from "@/lib/types";
 
-const SEVERITY: Record<Objection["severity"], string> = { high: "#FF5C6C", medium: "#F5B544", low: "#8B93A7" };
+const SEVERITY: Record<Objection["severity"], string> = { high: "var(--danger)", medium: "var(--warning)", low: "var(--text-muted)" };
 
 function ChangeChips({ changes }: { changes: Change[] }) {
   if (changes.length === 0) return null;
@@ -18,9 +18,9 @@ function ChangeChips({ changes }: { changes: Change[] }) {
       {changes.map((c) => (
         <li key={c.field} className="flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]">
           <span className="text-muted-foreground">{c.field}</span>
-          <span className="text-[#FF5C6C] line-through decoration-1">{c.from}</span>
+          <span className="text-danger line-through decoration-1">{c.from}</span>
           <ArrowRight className="size-3 text-muted-foreground" aria-label="changed to" />
-          <span className="text-[#3DD68C]">{c.to}</span>
+          <span className="text-success">{c.to}</span>
         </li>
       ))}
     </ul>
@@ -29,7 +29,7 @@ function ChangeChips({ changes }: { changes: Change[] }) {
 
 function ObjectionCard({ o }: { o: Objection }) {
   return (
-    <div className="rounded-lg border bg-background p-2 text-sm" style={{ borderColor: `${SEVERITY[o.severity]}80` }}>
+    <div className="rounded-lg border bg-background p-2 text-sm" style={{ borderColor: `color-mix(in srgb, ${SEVERITY[o.severity]} 50%, transparent)` }}>
       <div className="flex items-center gap-2">
         <Badge variant="outline" style={{ color: SEVERITY[o.severity], borderColor: SEVERITY[o.severity] }}>{o.severity}</Badge>
         <span className="font-mono text-[11px] text-muted-foreground">{o.id} · {o.target_field}</span>
@@ -41,9 +41,9 @@ function ObjectionCard({ o }: { o: Objection }) {
 
 function ConflictCard({ conflict, note }: { conflict: Conflict; note?: ConflictNote }) {
   return (
-    <div className="rounded-lg border border-[#F5B544]/60 bg-background p-2 text-sm">
+    <div className="rounded-lg border border-warning/60 bg-background p-2 text-sm">
       <div className="flex items-center gap-2">
-        <AlertTriangle className="size-4 text-[#F5B544]" aria-hidden />
+        <AlertTriangle className="size-4 text-warning" aria-hidden />
         <span className="font-medium">{conflict.item}</span>
         <span className="font-mono text-[11px] text-muted-foreground">{conflict.id} · {conflict.type.replaceAll("_", " ")}</span>
       </div>
@@ -52,7 +52,7 @@ function ConflictCard({ conflict, note }: { conflict: Conflict; note?: ConflictN
         <div className="mt-2 space-y-1 border-t border-border pt-2">
           <p>{note.explanation}</p>
           <p className="flex flex-wrap items-center gap-2">
-            <Badge className="bg-[#FF8A6B] text-[#0B0D12]">Change the {note.change === "battle_plan" ? "battle plan" : "village plan"}</Badge>
+            <Badge className="bg-agent-critic text-primary-foreground">Change the {note.change === "battle_plan" ? "battle plan" : "village plan"}</Badge>
             <span className="text-muted-foreground">{note.suggestion}</span>
           </p>
         </div>
@@ -80,8 +80,8 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
       <div className="space-y-2">
         <p>{event.text}</p>
         {errors.map((e, i) => (
-          <p key={i} className="flex gap-2 rounded-lg border border-[#FF5C6C]/60 bg-background p-2">
-            <CircleAlert className="mt-0.5 size-4 shrink-0 text-[#FF5C6C]" aria-hidden />
+          <p key={i} className="flex gap-2 rounded-lg border border-danger/60 bg-background p-2">
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
             <span><span className="font-mono text-[11px] text-muted-foreground">{e.field}</span> {e.text}</span>
           </p>
         ))}
@@ -112,7 +112,7 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
         <p className="text-xs text-muted-foreground">
           Left: {card.remaining_spells.length ? card.remaining_spells.map((s) => `${s.count} ${s.unit}`).join(", ") : "no spells"}; heroes: {card.remaining_heroes.join(", ") || "none"}.
         </p>
-        {card.validator_errors.map((e, i) => <p key={i} className="text-xs text-[#FF5C6C]">{e.text}</p>)}
+        {card.validator_errors.map((e, i) => <p key={i} className="text-xs text-danger">{e.text}</p>)}
       </div>
     );
   }
@@ -127,7 +127,7 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
   }
   return (
     <div>
-      <p className={event.type === "error" ? "text-[#FF5C6C]" : ""}>{event.text}</p>
+      <p className={event.type === "error" ? "text-danger" : ""}>{event.text}</p>
       <ChangeChips changes={changes} />
     </div>
   );
@@ -165,7 +165,7 @@ export function DebateFeed({ events, changes, run, replay, onDecide, deciding }:
                 const key = AGENT_BY_NAME[event.agent];
                 const agent = key ? agentByKey(key) : null;
                 const system = SYSTEM_STYLE[event.agent];
-                const color = agent?.color ?? system?.color ?? "#8B93A7";
+                const color = agent?.color ?? system?.color ?? "var(--text-muted)";
                 const Icon = agent?.icon ?? Bot;
                 const name = agent?.name ?? system?.label ?? event.agent;
                 return (

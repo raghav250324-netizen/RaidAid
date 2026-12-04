@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,7 +78,7 @@ export function OverrideDialog({ run }: { run: Run | null }) {
             <Label htmlFor="override-note">Why (optional)</Label>
             <Input id="override-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
-          {error && <p role="alert" className="text-sm text-[#FF5C6C]">{error}</p>}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         </div>
         <DialogFooter>
           <Button onClick={submit} disabled={!field || busy}>{busy ? "Sending…" : "Send override"}</Button>
