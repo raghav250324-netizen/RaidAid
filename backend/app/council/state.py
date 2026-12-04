@@ -1,4 +1,5 @@
-"""Shared shapes: the Plan the Strategist writes, the Critic's output, and the graph state."""
+"""Shared shapes for the council: the Plan the Battle Strategist writes, the objections and verdict the Critic / Chief Reviewer returns,
+and the state that moves between graph nodes. Keeping them in one place means agents and code checks agree on every field name."""
 from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field

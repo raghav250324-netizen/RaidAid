@@ -1,4 +1,6 @@
-﻿"""Pure code, no LLM: can this plan actually be executed by this player on this scouted base?"""
+﻿"""Pure code, no LLM: can this plan actually be executed by this player on this scouted base?
+It checks that every unit, spell, hero and siege machine is owned and unlocked, that the army fits, and that every box id
+and the entry side exist on the map. Its errors go to the Battle Strategist to fix and to the Critic as hard facts."""
 from app.checks.scout_counts import SIDES
 
 

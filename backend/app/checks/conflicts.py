@@ -1,4 +1,6 @@
-﻿"""Pure code, no LLM: does the village (upgrade) plan collide with the battle plan for the same player?"""
+﻿"""Pure code, no LLM: does the village (upgrade) plan collide with the battle plan for the same player?
+For example, a hero or unit that the Village Optimizer schedules to upgrade during the war while the Battle Strategist's plan uses it.
+The results are shown as conflict cards so the player can decide which plan gives way."""
 from datetime import datetime
 
 

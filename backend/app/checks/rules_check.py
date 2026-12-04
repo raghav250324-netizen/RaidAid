@@ -1,4 +1,5 @@
-"""Pure code: does this plan obey the player's rules? Each rule is passed, blocked or unknown (or n/a when it does not apply)."""
+"""Pure code, no LLM: does this plan obey the player's rules (priority mode, heroes ready before war, call and token budgets)?
+Each rule is reported as passed, blocked or unknown (or n/a when it does not apply). Computed on every read, so editing the rules updates it."""
 from app import rules as player_rules
 
 

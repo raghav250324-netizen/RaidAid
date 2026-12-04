@@ -177,6 +177,7 @@ def test_war_window_says_where_it_came_from(monkeypatch, tmp_path):
 
     import asyncio
     monkeypatch.setattr(village, "REPLAY_WARS", tmp_path / "wars")  # the live read saves its result for Replay: keep it out of demo_pack
+    monkeypatch.setattr(village.settings, "replay", False)  # this test exercises the live read with a fake API client, so it must pass under REPLAY=1 (CI) too
     monkeypatch.setattr(village, "_login", login_with(war(True)))
     windows, note = asyncio.run(fetch_war_windows("#C"))
     assert windows[0]["source"].startswith("Clan War League") and "round number is Unknown" in windows[0]["source"] and note.startswith("Clan War League")

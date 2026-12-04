@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # No secrets: Replay mode, and every key left empty. Tests stub the model and the CoC API.
+      REPLAY: "1"
+      GEMINI_API_KEY: ""
+      COC_EMAIL: ""
+      COC_PASSWORD: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - run: uv sync
+      - run: uv run pytest -q

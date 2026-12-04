@@ -1,4 +1,5 @@
-﻿"""Pure code, no LLM: clean scout items, flag counts, group by side of the Town Hall."""
+﻿"""Pure code, no LLM: cleans what the Base Scout returned (drops unknown labels and bad boxes), flags suspicious counts,
+and groups the defenses by side of the Town Hall. The model reads the picture; this module does all the counting."""
 import math
 from collections import Counter
 

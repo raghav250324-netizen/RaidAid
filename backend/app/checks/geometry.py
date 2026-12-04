@@ -1,4 +1,5 @@
-"""Small 2D helpers (pure code). Points are (x, y) tuples."""
+"""Small 2D helpers (pure code, no LLM): convex hulls, point-in-polygon, circle polygons, distance to a box, polylines and clusters.
+Points are (x, y) tuples. Kept separate so the checks that draw on the map (range rings, trap zones, paths) share one set of geometry."""
 import math
 
 Point = tuple[float, float]

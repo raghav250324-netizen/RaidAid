@@ -1,27 +1,144 @@
 ﻿# RaidAid
 
-War Council: a team of AI agents that plans Clash of Clans war attacks and upgrades using real API data.
-Code decides what is possible (validators, scheduler, budgets, rules); the agents decide what is best and check each other.
+**Four AI agents argue. You decide.**
 
-```powershell
-cd backend; uv sync            # install
-./start.ps1                    # run (from repo root; -Reset wipes the database)
-cd backend; uv run pytest -q   # test
-cd frontend; npm run build     # type-check and build the UI (dev server: http://localhost:5173)
+RaidAid checks your real Clash of Clans account, scouts the enemy base, and lets four agents argue until the war plan survives - while you watch and overrule them.
+
+[![tests](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/tests.yml/badge.svg)](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/tests.yml)
+
+![Attack Blueprint](docs/screenshots/attack-blueprint.png)
+
+*Attack Blueprint. This image is from the synthetic QA fixture (a drawn base, a stubbed model), not real data. See [docs/screenshots/README.md](docs/screenshots/README.md).*
+
+## Judging criteria at a glance
+
+Weights come from [docs/CRITERIA.md](docs/CRITERIA.md). `docs/problem_statement.md` is not in this repository, so that file lists the four metrics and sub-items as given in the task brief.
+Nothing has been run against real data yet (no CoC credentials, Gemini key or real screenshots were available when this was written); "not measured yet" means exactly that.
+
+| Metric (weight) | What we built | Where in the code | Evidence |
+|---|---|---|---|
+| **Battle & Scouting (30%)** | Base Scout reads a screenshot, paste, drop or shared window and finds key defenses with box ids. Battle Strategist plans; a timed Attack Script with spells, heroes and siege follows. Trap zones are estimated in code. The Critic reviews with trap and path findings before the plan is shown. | `backend/app/agents/scout.py`, `strategist.py`, `critic.py`, `backend/app/checks/scout_counts.py`, `army.py`, `script.py`, `traps.py`, `overlays.py` | Screenshot: `docs/screenshots/attack-blueprint.png` (fixture). Scout accuracy: **not measured yet**, run `cd backend; uv run python ../scripts/benchmark.py --village ../demo_pack/exports/village.json`, then see [docs/EVIDENCE.md](docs/EVIDENCE.md) |
+| **Upgrade & Economy (25%)** | Player state from the official API plus the in-game village export (builders, lab, hero timers). War or CWL schedule with its source and times. Callouts, hero lock before war, pin or veto and re-plan. | `backend/app/village.py`, `village_export.py`, `agents/village_optimizer.py`, `checks/schedule.py`, `checks/callouts.py`, `council/village_graph.py` | Screenshot: `docs/screenshots/village-planner.png` (fixture). Real-data run: **not measured yet** (needs CoC credentials) |
+| **Agent Teamwork & Guardrails (25%)** | Validator, Critic and Strategist or Optimizer revise each other (max two rounds, then a human decides). Lessons from past outcomes. Rules editor with a "Rules check". Per-run, per-token and per-day caps that stop a run. | `backend/app/council/graph.py`, `memory.py`, `rules.py`, `checks/rules_check.py`, `llm.py` | Screenshot: `docs/screenshots/rules-memory.png` (fixture). Tests: `cd backend; uv run pytest -q` (166 passed on the last run, with the model stubbed). Objections that changed a plan, validator repairs, rule checks: [docs/EVIDENCE.md](docs/EVIDENCE.md), **not measured yet** until a run exists: `cd backend; uv run python ../scripts/make_evidence.py` |
+| **Dashboard & Polish (20%)** | War Room live feed with a rationale on every model step, annotated Attack Blueprint, interactive upgrade timeline, Pause and Override on every run, plain-English briefings, Judge view. | `frontend/src/pages/`, `frontend/src/components/war-room/`, `backend/app/routes/ws.py`, `events.py` | Screenshots: `docs/screenshots/war-room.png`, `judge-view.png` (fixture). Browser checks: `scripts/flows.ts` (31 checks, see CRITERIA.md) |
+
+## Why RaidAid
+
+- **Grounded:** plans use only your real troops, levels and war dates.
+- **Argued:** a Critic / Chief Reviewer must approve every plan, and you can see each objection change it.
+- **Yours:** pause, override and set the rules and the budget.
+
+## The problem
+
+A general chatbot will happily plan your war attack with troops you do not own, at levels you have not reached, on a day your heroes are upgrading.
+Planning a war attack and an upgrade schedule needs facts from your real account, a careful read of the enemy base, and someone to check the plan before you spend an attack on it.
+
+## How it works
+
+| Role (problem statement) | In the app | What it does |
+|---|---|---|
+| Scout Agent | Base Scout | Reads the war-scout screenshot: key defenses with boxes, weak points, entry zones |
+| Battle Tactician | Battle Strategist | Drafts and revises the attack plan and the timed Attack Script |
+| Chief Reviewer | Critic / Chief Reviewer | Objects to the plan, gives a verdict, writes the briefing |
+| Upgrade & Economy Agent | Village Optimizer | Ranks upgrades; code schedules them around the war calendar |
+
+Code decides what is possible (validators, scheduler, risk score, rules check, budget caps never call a model); agents decide what is best.
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```
+ screenshot --> Base Scout --> code cleans + counts --> you confirm the map
+                                                              |
+ official API + village export --> your real army ------------+
+                                                              v
+        Battle Strategist --> code validator --> Critic / Chief Reviewer --+--> briefing
+              ^                                                            |
+              +------------------ revise (max 2 rounds) <------------------+--> you accept or reject
+ Village Optimizer --> code scheduler + validator --> Critic (same loop)
+ every step emits an event --> War Room feed;  every model call goes through app/llm.py (caps, usage, replay)
 ```
 
-Fill `backend/.env` first (see `backend/.env.example`): CoC API login, `GEMINI_API_KEY`, `VISION_MODEL`, `TEXT_MODEL`.
-With `REPLAY=1` the app serves saved player and war data and recorded model responses, and labels them **Replay**.
+## Quick start (Windows)
 
-## How we meet each criterion
+Prerequisites: Windows with PowerShell, [uv](https://docs.astral.sh/uv/) (Python 3.12 is installed by uv), Node.js and npm.
 
-The full table, with how each row was verified, is in [docs/CRITERIA.md](docs/CRITERIA.md). Summary:
+```powershell
+cd backend; uv sync            # install the backend
+cd ../frontend; npm install    # install the UI
+```
 
-| Criterion | What we built | Where to see it |
-|---|---|---|
-| **Battle & Scouting (30%)** | Base Scout reads a screenshot, paste, drop or a shared emulator window (Live scout). Key threats (Scattershots, Infernos, Air Defenses, Clan Castle) with box ids. Battle Strategist plan, then a timed Attack Script with deploy points, spells, heroes and equipment. Estimated trap zones are computed in code. The Critic reviews the script with the trap zones and path findings before it is shown. Raid Call reads the steps aloud. | Scout, Attack Blueprint, War Room Battle tab |
-| **Upgrade & Economy (25%)** | Player state from the API plus the in-game village export (builders, lab, hero timers). War or CWL schedule with its source and times. Callouts for builders finishing within 3 hours, an idle lab, heroes upgrading at war start and storages near full. Typed loot when the export has none. Interactive timeline: pin or veto, the Optimizer re-plans, the Critic re-checks. Nothing is shown before the Critic verifies it. | Village, War Room Village tab |
-| **Agent Teamwork & Guardrails (25%)** | Validator, Critic and Strategist or Optimizer revise each other (max two rounds, then a human decides). Lessons from past runs are used and shown as "Memory: lesson #id". Rules editor (offense / defense / balanced, hero-ready hours, call and token caps) saved to `knowledge/rules.json`, checked by code on every plan ("Rules check"), with per-run and per-day caps that stop a run with a banner. Cost is shown only if a price table is set in `.env`. | Rules, War Room feed and header |
-| **Dashboard & Polish (20%)** | Live feed of every agent step with a one-line rationale. Annotated map (entry arrows, funnel, spell drops, trap zones). Interactive upgrade timeline. Pause and Override on every run. Plain-English battle and progression briefings. Judge view with the measured baseline comparison. | War Room, Attack Blueprint, Judge view |
+Copy `backend/.env.example` to `backend/.env` and fill in:
 
-Inputs are validated (tags, images, village export, rules) with messages that say what to do next. Honest limits: ranges for defenses and the Clan Castle are not in the bundled game data, so those rings say "range unknown"; trap zones are labelled "Estimated - traps are invisible in scout view".
+| Field | Meaning |
+|---|---|
+| `COC_EMAIL`, `COC_PASSWORD` | Login for the official Clash of Clans developer API (coc.py) |
+| `GEMINI_API_KEY` | Google Gemini key |
+| `VISION_MODEL`, `TEXT_MODEL` | Gemini model ids for screenshots and for text |
+| `REPLAY` | `1` serves saved data and recordings and makes no network calls |
+| `PRICE_INPUT_PER_MTOK`, `PRICE_OUTPUT_PER_MTOK`, `PRICE_CURRENCY` | Optional. Without both prices the app shows calls and tokens, never a cost |
+
+Start both servers from the repo root:
+
+```powershell
+./start.ps1          # add -Reset to wipe backend/war_council.db
+```
+
+API docs: http://localhost:8000/docs. UI: http://localhost:5173.
+
+## Run without keys (Replay)
+
+```powershell
+$env:REPLAY = "1"; ./start.ps1
+```
+
+Replay serves player and war data from `demo_pack/players` and `demo_pack/wars` and model answers from `backend/replay/`. All of it is labelled **Replay** in the UI.
+**Status: those folders hold no recordings yet** (`demo_pack/` has only placeholder files). A recording is made by running once with keys and `REPLAY=0`;
+every live call and live read saves itself. Until then Replay mode shows friendly "no recorded response" messages instead of results.
+The tests need neither keys nor network: `cd backend; uv run pytest -q`.
+
+## Measured results
+
+Headline numbers come from [docs/EVIDENCE.md](docs/EVIDENCE.md), which `scripts/make_evidence.py` writes from `demo_pack/benchmark.json` and the SQLite database.
+
+**Not measured yet.** No benchmark has been run and the database holds no runs, so EVIDENCE.md says "not measured yet" for every table. To measure:
+
+```powershell
+cd backend
+uv run python ../scripts/benchmark.py --village ../demo_pack/exports/village.json   # needs demo_pack/screenshots + ground_truth
+uv run python ../scripts/make_evidence.py
+```
+
+## Demo
+
+Video: TODO (add link). Script: [docs/demo_transcript.md](docs/demo_transcript.md).
+
+## Screenshots
+
+Six are wanted, in `docs/screenshots/`. Five exist today as synthetic QA-fixture images (layout only, not real data); `scout-review.png` is missing.
+
+| File | Screen |
+|---|---|
+| `docs/screenshots/war-room.png` | War Room |
+| `docs/screenshots/scout-review.png` | Scout Review (not captured yet) |
+| `docs/screenshots/attack-blueprint.png` | Attack Blueprint |
+| `docs/screenshots/village-planner.png` | Village Planner |
+| `docs/screenshots/rules-memory.png` | Rules & Memory |
+| `docs/screenshots/judge-view.png` | Judge view |
+
+## Limitations
+
+- **Traps, Clan Castle troops and defense levels are invisible in a scout view.** The Base Scout never claims to see them.
+- **Trap zones are estimates**, labelled "Estimated - traps are invisible in scout view". They are not measured against real attacks.
+- **The risk score is a heuristic, not a win probability.**
+- **Advice only.** RaidAid never touches the game: no bots, no auto-attacks.
+- Defense and Clan Castle ranges are not in the bundled game data, so range rings say "range unknown".
+- The village export importer has not been checked against a real export, and nothing has been run with a real Gemini key, real screenshots or CoC credentials. See [docs/CRITERIA.md](docs/CRITERIA.md) for each row.
+- Storage capacity is not read from the export, so "storage near full" callouts fire only when storages are supplied.
+
+## Tech stack and credits
+
+Frontend: React, Vite, TypeScript, Tailwind, shadcn/ui, lucide-react. Backend: Python 3.12, FastAPI, uv, coc.py, google-genai (Gemini), LangGraph with a SQLite checkpointer, Pillow. Database: SQLite.
+Fonts: Inter, JetBrains Mono, Oxanium. Player and war data come from the official Clash of Clans API via coc.py; unit and building facts come from coc.py's static data in `backend/app/game_data.py`, and anything it does not know stays "Unknown".
+
+This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy
+
+Team: TODO (add names).

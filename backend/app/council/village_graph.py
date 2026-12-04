@@ -2,7 +2,8 @@
 
 optimizer -> schedule + validate (code) -> critic -> [revise | finalize | ask human]
 
-Same shape and same max-2-round revise loop as the battle graph; escalate / ask_human / rejected are shared."""
+Same shape and same max-2-round revise loop as the battle graph; escalate / ask_human / rejected are shared.
+The Village Optimizer (Upgrade & Economy Agent) ranks, code schedules, and the Critic / Chief Reviewer checks before anything is shown."""
 from datetime import datetime
 
 from langgraph.graph import END, START, StateGraph

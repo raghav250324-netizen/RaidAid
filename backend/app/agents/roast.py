@@ -1,4 +1,5 @@
-"""Roast My Base: the Critic suggests up to 5 defense moves. Code drops any move that cites a box that is not on the map."""
+"""Roast My Base: the Critic / Chief Reviewer looks at the player's own base and suggests up to 5 defense moves.
+Code drops any move that cites a box that is not on the map, so every suggestion points at something that exists."""
 import json
 
 from pydantic import BaseModel

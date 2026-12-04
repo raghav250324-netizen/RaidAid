@@ -1,4 +1,5 @@
-"""Base Scout: finds key defenses in a war-scout screenshot, then names weak points.
+"""Base Scout (Scout Agent): finds key defenses in a war-scout screenshot, then names weak points.
+It cannot see traps, Clan Castle troops or defense levels in a scout view, and never claims to.
 Code (app/checks/scout_counts.py) does the counting; the model only reads the picture and explains."""
 import re
 

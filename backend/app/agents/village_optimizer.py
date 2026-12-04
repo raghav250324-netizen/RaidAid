@@ -1,4 +1,6 @@
-"""Village Optimizer: ranks upgrade candidates by the player's priority. Code (app/checks/schedule.py) schedules and validates."""
+"""Village Optimizer (Upgrade & Economy Agent): ranks the player's upgrade candidates by their priority and the war calendar.
+It only ranks and explains; code (app/checks/schedule.py) assigns builders, lab and heroes, applies the costs and times
+from game_data, and checks the player's rules. The Critic reviews the result before it is shown."""
 import json
 
 from app import llm

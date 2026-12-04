@@ -1,4 +1,6 @@
-"""Critic / Verification: finds weaknesses in the plan, then writes the 5-line briefing."""
+"""Critic / Chief Reviewer: challenges every plan before it is shown. It returns objections with a severity and the plan
+field they target, and a verdict (approve, revise or needs_human). Once a plan is accepted it also writes the 5-line briefing.
+It only reads and judges; code decides what is possible (app/checks) and the Strategist or Optimizer does the revising."""
 import json
 
 from app import llm

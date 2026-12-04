@@ -1,4 +1,6 @@
-﻿"""Battle Strategist: drafts and revises the attack Plan. Code (app/checks/army.py) validates it."""
+﻿"""Battle Strategist (Battle Tactician): drafts the attack plan (army, spells, entry side, funnel, steps) for a scouted base,
+and revises it when the code checks or the Critic object, answering each objection by id.
+It may only use units the player owns; code (app/checks/army.py) validates the plan, so nothing here is trusted blindly."""
 import json
 from pathlib import Path
 

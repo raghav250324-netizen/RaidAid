@@ -2,7 +2,8 @@
 
 strategist -> validate (code) -> critic -> [revise | briefing | ask human] -> end
 
-Code decides what is possible (validate, routing); agents decide what is best (strategist, critic)."""
+Code decides what is possible (validate, routing); agents decide what is best (Battle Strategist, Critic / Chief Reviewer).
+Max two revision rounds, then a human accepts or rejects. A run can be paused before any node, and every step emits an event."""
 import functools
 import logging
 import sqlite3
