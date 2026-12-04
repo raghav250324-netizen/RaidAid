@@ -112,6 +112,28 @@ async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
     return [{"start": _utc(war.start_time), "end": _utc(war.end_time), "state": war.state}], "Only the current war is known."
 
 
+async def fetch_player_attack(clan_tag: str, player_tag: str) -> dict:
+    """The player's latest attack in the clan's current war: {stars, destruction}."""
+    client = await _login()
+    try:
+        war = await client.get_current_war(clan_tag)
+    except coc.NotFound:
+        raise VillageError("Clan not found. Check the clan tag.")
+    except coc.PrivateWarLog:
+        raise VillageError("The clan's war log is private, so the attack cannot be read.")
+    except Exception:
+        raise VillageError("Could not read the clan's war from the Clash of Clans API. Try again.")
+    finally:
+        await client.close()
+    member = war.get_member(player_tag) if war is not None else None
+    if member is None:
+        raise VillageError("This player is not in the clan's current war.")
+    if not member.attacks:
+        raise VillageError("This player has not attacked in the current war yet.")
+    attack = member.attacks[-1]
+    return {"stars": attack.stars, "destruction": attack.destruction}
+
+
 def load_rules() -> dict:
     """knowledge/village_rules.json, validated. Raises VillageError with a friendly message."""
     try:
@@ -132,3 +154,4 @@ def load_rules() -> dict:
     if problems:
         raise VillageError("Fix knowledge/village_rules.json: " + "; ".join(problems) + ".")
     return rules
+

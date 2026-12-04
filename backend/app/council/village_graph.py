@@ -12,7 +12,7 @@ from app.agents.critic import run_conflict_notes, run_critic_village
 from app.agents.village_optimizer import run_optimizer
 from app.checks.conflicts import find_conflicts
 from app.checks.schedule import build_schedule, validate_ranking
-from app.council.graph import MAX_ROUNDS, _blocking, _live, ask_human_node, escalate_node, rejected_node, _unresolved, CODE, CRITIC
+from app.council.graph import MAX_ROUNDS, _blocking, _live, ask_human_node, escalate_node, pausable, rejected_node, _unresolved, CODE, CRITIC
 from app.council.state import VillageRunState
 from app.events import emit
 
@@ -97,12 +97,12 @@ def finalize_node(state: VillageRunState):
 
 def build_village_graph(checkpointer):
     g = StateGraph(VillageRunState)
-    g.add_node("optimizer", optimizer_node)
-    g.add_node("schedule", schedule_node)
-    g.add_node("critic", critic_node)
+    g.add_node("optimizer", pausable(optimizer_node))
+    g.add_node("schedule", pausable(schedule_node))
+    g.add_node("critic", pausable(critic_node))
     g.add_node("escalate", escalate_node)
     g.add_node("ask_human", ask_human_node)
-    g.add_node("finalize", finalize_node)
+    g.add_node("finalize", pausable(finalize_node))
     g.add_node("rejected", rejected_node)
     g.add_edge(START, "optimizer")
     g.add_edge("optimizer", "schedule")
@@ -113,3 +113,4 @@ def build_village_graph(checkpointer):
     g.add_edge("finalize", END)
     g.add_edge("rejected", END)
     return g.compile(checkpointer=checkpointer)
+

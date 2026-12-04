@@ -4,7 +4,9 @@ import json
 from app import llm
 from app.agents.strategist import load_prompt, scout_view
 from app.config import settings
-from app.council.state import Briefing, ConflictNotes, Critique, RunState, VillageRunState
+import re
+
+from app.council.state import Briefing, ConflictNotes, Critique, Lesson, RunState, VillageRunState
 
 
 def run_critic(state: RunState) -> tuple[dict, bool]:
@@ -71,3 +73,24 @@ def run_conflict_notes(state: VillageRunState) -> tuple[list[dict], bool]:
             seen.add(n.conflict_id)
             notes.append(n.model_dump())
     return notes, replayed
+
+
+FORBIDDEN = re.compile(r"\btraps?\b|\bclan castle\b|\bcc\b|\blevels?\b|\blvl\b", re.IGNORECASE)
+
+
+def run_lesson(run: dict, scout_map: dict | None, outcome: dict) -> tuple[str, bool]:
+    """The Critic writes ONE line about what this attack teaches. Falls back to a plain code-written line if the model
+    returns something multi-line or claims things a screenshot cannot show."""
+    data = {
+        "town_hall": run["town_hall"],
+        "plan": run["plan"],
+        "scout": scout_view(scout_map) if scout_map else None,
+        "unresolved_at_approval": run.get("validator_errors", []) + [o for o in run.get("objections", []) if o["severity"] in ("high", "medium")],
+        "outcome": outcome,
+    }
+    prompt = load_prompt("lesson") + "\n\nDATA:\n" + json.dumps(data, indent=1)
+    lesson, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Lesson)
+    text = " ".join(lesson.text.split())
+    if not text or len(text) > 300 or FORBIDDEN.search(text):
+        text = f'Attack at Town Hall {run["town_hall"]} scored {outcome["stars"]} star(s), {outcome["destruction"]:g}% destruction; the cause is Unknown.'
+    return text, replayed

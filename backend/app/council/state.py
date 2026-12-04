@@ -66,6 +66,10 @@ class Briefing(BaseModel):
     lines: list[str] = Field(min_length=5, max_length=5)
 
 
+class Lesson(BaseModel):
+    text: str  # one line
+
+
 class RankedItem(BaseModel):
     key: str  # a candidate key, e.g. "hero:Barbarian King"
     reason: str  # one line
@@ -111,6 +115,7 @@ class VillageRunState(TypedDict, total=False):
     village: dict
     rules: dict
     war_windows: list[dict]
+    lessons: list[str]
     now: str  # ISO time the run started; every round schedules from the same moment
     answers: list[dict]  # the Optimizer's answers to the previous objections
     candidates: list[dict]
@@ -127,5 +132,6 @@ class VillageRunState(TypedDict, total=False):
     conflicts: list[dict]
     conflict_notes: list[dict]
     live_calls: int
+
 
 

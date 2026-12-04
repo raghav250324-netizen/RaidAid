@@ -3,6 +3,7 @@
 strategist -> validate (code) -> critic -> [revise | briefing | ask human] -> end
 
 Code decides what is possible (validate, routing); agents decide what is best (strategist, critic)."""
+import functools
 import logging
 import sqlite3
 
@@ -21,6 +22,26 @@ logger = logging.getLogger("war_council")
 
 MAX_ROUNDS = 2  # the Strategist may revise at most twice
 STRATEGIST, CRITIC, CODE = "Battle Strategist", "Critic", "Validator"
+
+
+def pausable(node):
+    """Wrap a node so the run stops before it when a pause was requested (POST /runs/{id}/pause).
+    The pause is an interrupt(); /resume continues from the same node."""
+
+    @functools.wraps(node)
+    def wrapper(state):
+        run_id = state["run_id"]
+        run = db.get_run(run_id) or {}
+        if run.get("pause_requested"):
+            if run.get("status") != "paused":  # first time here; on resume the node restarts and skips this
+                db.update_run(run_id, status="paused")
+                emit(run_id, "System", "paused", "Run paused. It continues when you resume.", {"before": node.__name__})
+            interrupt({"paused": True})
+            db.update_run(run_id, pause_requested=False, status="running")
+            emit(run_id, "System", "resumed", "Run resumed.", {})
+        return node(state)
+
+    return wrapper
 
 
 def _blocking(state: RunState) -> bool:
@@ -124,12 +145,12 @@ def rejected_node(state: RunState):
 
 def build_graph(checkpointer):
     g = StateGraph(RunState)
-    g.add_node("strategist", strategist_node)
-    g.add_node("validate", validate_node)
-    g.add_node("critic", critic_node)
+    g.add_node("strategist", pausable(strategist_node))
+    g.add_node("validate", pausable(validate_node))
+    g.add_node("critic", pausable(critic_node))
     g.add_node("escalate", escalate_node)
     g.add_node("ask_human", ask_human_node)
-    g.add_node("briefing", briefing_node)
+    g.add_node("briefing", pausable(briefing_node))
     g.add_node("rejected", rejected_node)
     g.add_edge(START, "strategist")
     g.add_edge("strategist", "validate")
@@ -156,12 +177,17 @@ def get_graph(kind: str = "battle"):
     return _graphs[key]
 
 
-def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None) -> None:
-    """Start a run (start=initial state) or resume an interrupted one (resume=human answer). Runs in a worker thread."""
+def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None, fork: tuple[dict, str] | None = None) -> None:
+    """Start a run (start=initial state), resume an interrupted one (resume=answer), or fork it (fork=(new values, as_node)):
+    a fork writes the values as if `as_node` had just produced them, then continues with the node after it. Runs in a worker thread."""
     config = {"configurable": {"thread_id": run_id}}
     try:
-        kind = (db.get_run(run_id) or {}).get("kind", "battle")
-        get_graph(kind).invoke(Command(resume=resume) if resume is not None else start, config=config)
+        graph = get_graph((db.get_run(run_id) or {}).get("kind", "battle"))
+        if fork is not None:
+            graph.update_state(config, fork[0], as_node=fork[1])
+            graph.invoke(None, config=config)
+        else:
+            graph.invoke(Command(resume=resume) if resume is not None else start, config=config)
     except llm.LLMError as e:
         db.update_run(run_id, status="failed", error=str(e))
         emit(run_id, "System", "error", str(e), {})
@@ -169,5 +195,6 @@ def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None
         logger.exception("run %s failed", run_id)
         db.update_run(run_id, status="failed", error="Something went wrong while planning. Please try again.")
         emit(run_id, "System", "error", "Something went wrong while planning. Please try again.", {})
+
 
 

@@ -155,7 +155,7 @@ class FakeLLM:
 
 def village_state(run_id, wars=(), battle_plan=None):
     return {"run_id": run_id, "village": VILLAGE, "rules": RULES, "war_windows": list(wars), "candidates": build_candidates(VILLAGE),
-            "battle_plan": battle_plan, "now": NOW.isoformat(), "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [],
+            "battle_plan": battle_plan, "lessons": [], "now": NOW.isoformat(), "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [],
             "objections": [], "answers": []}
 
 
@@ -226,4 +226,5 @@ def test_village_api(env, monkeypatch):
     body = client.get(f"/runs/{r.json()['run_id']}").json()
     assert body["kind"] == "village" and body["status"] == "approved" and body["war_note"]
     assert client.post("/runs/village", json={"player_tag": "bad tag!", "clan_tag": "#8PYL"}).status_code == 400
+
 

@@ -15,6 +15,7 @@ def run_optimizer(state: VillageRunState) -> tuple[dict, bool]:
         "rules": {k: v for k, v in state["rules"].items() if k != "priority"},
         "war_windows": state["war_windows"],
         "village": {"town_hall": state["village"]["town_hall"], "heroes": state["village"]["heroes"]},
+        "lessons": state["lessons"],
     }
     if state.get("ranking"):
         data.update(previous_ranking=state["ranking"], validator_errors=state["validator_errors"], objections=state["objections"],
@@ -29,4 +30,5 @@ def _summary(schedule: dict) -> dict:
         "lanes": [{"name": ln["name"], "jobs": [(j["item"], j["start"], j["end"]) for j in ln["jobs"]], "idle_hours": ln["idle_hours"]} for ln in schedule["lanes"]],
         "rule_checks": schedule["rule_checks"],
     }
+
 

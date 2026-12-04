@@ -1,20 +1,24 @@
 ﻿import uuid
-from typing import Literal
+from datetime import datetime, timezone
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
 
-from app import db
-from app.config import BACKEND_DIR
-from datetime import datetime, timezone
-
+from app import db, llm, memory
+from app.agents.critic import run_lesson
 from app.checks.schedule import build_candidates
-from app.council.graph import run_graph
-from app.village import VillageError, fetch_village_state, fetch_war_windows, load_rules, normalize_tag
+from app.config import BACKEND_DIR
+from app.council.graph import MAX_ROUNDS, run_graph
+from app.council.state import Plan, RankedItem
+from app.events import emit
+from app.village import VillageError, fetch_player_attack, fetch_village_state, fetch_war_windows, load_rules, normalize_tag
 
 router = APIRouter()
 
 STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
+FINISHED = ("approved", "accepted_with_issues")
 
 
 class BattleRequest(BaseModel):
@@ -32,6 +36,26 @@ class HumanAnswer(BaseModel):
     note: str = ""
 
 
+class OverrideRequest(BaseModel):
+    field: str  # a Plan field (battle run) or "ranking" (village run)
+    value: Any
+    note: str = ""
+
+
+class OutcomeRequest(BaseModel):
+    stars: int | None = Field(None, ge=0, le=3)
+    destruction: float | None = Field(None, ge=0, le=100)
+    from_war: bool = False  # read the player's attack from the clan's current war instead
+    clan_tag: str | None = None
+
+
+def _get_run_or_404(run_id: str) -> dict:
+    run = db.get_run(run_id)
+    if run is None:
+        raise HTTPException(404, "Run not found.")
+    return run
+
+
 @router.post("/runs/battle")
 async def start_battle(body: BattleRequest, background: BackgroundTasks):
     scout_map = db.get_scout(body.scout_id)
@@ -45,14 +69,15 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         raise HTTPException(400, str(e))
 
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "status": "running", "round": 0, "kind": "battle"}
+        {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "town_hall": village["town_hall"],
+         "status": "running", "round": 0, "kind": "battle"}
     )
     state = {
         "run_id": run["id"],
         "scout_map": scout_map,
         "village": village,
         "strategies": STRATEGIES_FILE.read_text(encoding="utf8") if STRATEGIES_FILE.exists() else "",
-        "lessons": db.last_lessons(3),
+        "lessons": memory.lesson_texts(village["town_hall"]),
         "round": 0,
         "live_calls": 0,
         "validator_errors": [],
@@ -73,14 +98,15 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
         raise HTTPException(400, str(e))
 
     candidates = build_candidates(village)
-    battle = db.latest_run(village["player_tag"], "battle", ("approved", "accepted_with_issues"))
+    battle = db.latest_run(village["player_tag"], "battle", FINISHED)
     run = db.create_run(
-        {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "status": "running", "round": 0,
-         "kind": "village", "war_note": war_note, "battle_run_id": battle["id"] if battle else None}
+        {"id": uuid.uuid4().hex[:12], "scout_id": None, "player_tag": village["player_tag"], "town_hall": village["town_hall"],
+         "status": "running", "round": 0, "kind": "village", "war_note": war_note, "battle_run_id": battle["id"] if battle else None}
     )
     state = {
         "run_id": run["id"], "village": village, "rules": rules, "war_windows": war_windows, "candidates": candidates,
         "battle_plan": battle["plan"] if battle else None, "now": datetime.now(timezone.utc).isoformat(),
+        "lessons": memory.lesson_texts(village["town_hall"]),
         "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [], "objections": [], "answers": [],
     }
     background.add_task(run_graph, run["id"], state)
@@ -89,27 +115,105 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
 
 @router.get("/runs/{run_id}")
 async def get_run(run_id: str):
-    run = db.get_run(run_id)
-    if run is None:
-        raise HTTPException(404, "Run not found.")
-    return {**run, "plans": db.list_plans(run_id)}
+    run = _get_run_or_404(run_id)
+    return {**run, "plans": db.list_plans(run_id), "outcome": memory.get_outcome(run_id)}
 
 
 @router.get("/runs/{run_id}/events")
 async def get_events(run_id: str, after: int = 0):
-    if db.get_run(run_id) is None:
-        raise HTTPException(404, "Run not found.")
+    _get_run_or_404(run_id)
     return db.list_events(run_id, after)
 
 
+@router.post("/runs/{run_id}/pause")
+async def pause_run(run_id: str):
+    """Stops the run before its next step. Resume with POST /runs/{id}/resume."""
+    run = _get_run_or_404(run_id)
+    if run["status"] != "running":
+        raise HTTPException(409, "Only a running run can be paused.")
+    db.update_run(run_id, pause_requested=True)
+    return {"run_id": run_id, "status": "pausing"}
+
+
 @router.post("/runs/{run_id}/resume")
-async def resume_run(run_id: str, body: HumanAnswer, background: BackgroundTasks):
-    run = db.get_run(run_id)
-    if run is None:
-        raise HTTPException(404, "Run not found.")
-    if run["status"] != "awaiting_human":
-        raise HTTPException(409, "This run is not waiting for a human decision.")
-    db.update_run(run_id, status="running")
-    background.add_task(run_graph, run_id, None, body.model_dump())
+async def resume_run(run_id: str, background: BackgroundTasks, body: HumanAnswer | None = None):
+    """Continues a paused run (no body), or answers a run that is waiting for a human decision (body required)."""
+    run = _get_run_or_404(run_id)
+    if run["status"] == "paused":
+        background.add_task(run_graph, run_id, None, {"paused": False})
+    elif run["status"] == "awaiting_human":
+        if body is None:
+            raise HTTPException(422, 'Send {"decision": "accept" | "reject", "note": ""}.')
+        db.update_run(run_id, status="running")
+        background.add_task(run_graph, run_id, None, body.model_dump())
+    else:
+        raise HTTPException(409, "This run is neither paused nor waiting for a human decision.")
     return {"run_id": run_id, "status": "running"}
 
+
+@router.post("/runs/{run_id}/override")
+async def override_run(run_id: str, body: OverrideRequest, background: BackgroundTasks):
+    """The human edits one field of the plan. It goes back through the code checks and the Critic.
+    The Strategist/Optimizer does not get to rewrite it: anything still blocking goes back to the human."""
+    run = _get_run_or_404(run_id)
+    if run["status"] == "running":
+        raise HTTPException(409, "Pause the run or wait for it to stop before overriding.")
+    reset = {"round": MAX_ROUNDS, "objections": [], "unanswered": [], "validator_errors": []}
+
+    if run.get("kind", "battle") == "village":
+        if body.field != "ranking":
+            raise HTTPException(400, 'On a village run you can only override "ranking".')
+        try:
+            ranking = [RankedItem.model_validate(item).model_dump() for item in body.value]
+        except (ValidationError, TypeError):
+            raise HTTPException(400, 'ranking must be a list of {"key": ..., "reason": ...}.')
+        values, as_node, changes = {**reset, "ranking": ranking, "answers": []}, "optimizer", {"ranking": ranking}
+    else:
+        if not run.get("plan"):
+            raise HTTPException(409, "This run has no plan yet.")
+        if body.field not in Plan.model_fields or body.field == "answers":
+            raise HTTPException(400, f'Unknown plan field "{body.field}".')
+        try:
+            plan = Plan.model_validate({**run["plan"], body.field: body.value, "answers": []}).model_dump()
+        except ValidationError:
+            raise HTTPException(400, f'"{body.value!r}" is not a valid value for {body.field}.')
+        db.save_plan(run_id, MAX_ROUNDS, plan)
+        values, as_node, changes = {**reset, "plan": plan}, "strategist", {"plan": plan}
+
+    db.update_run(run_id, status="running", pending_question=None, pause_requested=False, briefing=None, round=MAX_ROUNDS, **changes)
+    emit(run_id, "Human", "override", f'You changed {body.field}. Re-checking...', {"field": body.field, "value": body.value, "note": body.note})
+    background.add_task(run_graph, run_id, None, None, (values, as_node))
+    return {"run_id": run_id, "status": "running"}
+
+
+@router.post("/runs/{run_id}/outcome")
+async def record_outcome(run_id: str, body: OutcomeRequest):
+    """Record how the attack went (typed in, or read from the current war). The Critic writes a one-line lesson."""
+    run = _get_run_or_404(run_id)
+    if run.get("kind", "battle") != "battle" or run["status"] not in FINISHED:
+        raise HTTPException(409, "Outcomes can only be recorded for a finished battle plan.")
+    if memory.get_outcome(run_id):
+        raise HTTPException(409, "This run already has an outcome.")
+
+    if body.from_war:
+        if not body.clan_tag:
+            raise HTTPException(400, "clan_tag is required to read the attack from the current war.")
+        try:
+            attack = await fetch_player_attack(normalize_tag(body.clan_tag), run["player_tag"])
+        except VillageError as e:
+            raise HTTPException(400, str(e))
+        stars, destruction, source = attack["stars"], attack["destruction"], "api"
+    elif body.stars is not None and body.destruction is not None:
+        stars, destruction, source = body.stars, body.destruction, "manual"
+    else:
+        raise HTTPException(400, "Send stars and destruction, or from_war with clan_tag.")
+
+    outcome = {"stars": stars, "destruction": destruction, "source": source}
+    try:
+        text, replayed = await run_in_threadpool(run_lesson, run, db.get_scout(run["scout_id"]), outcome)
+    except llm.LLMError as e:
+        raise HTTPException(502, str(e))
+    outcome_id = memory.save_outcome(run_id, stars, destruction, source)
+    memory.add_lesson(run_id, run["town_hall"], text, outcome_id)
+    emit(run_id, "Critic", "lesson", text, {**outcome, "town_hall": run["town_hall"]})
+    return {"outcome": {"run_id": run_id, **outcome}, "lesson": text, "replayed": replayed}
