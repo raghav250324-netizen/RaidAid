@@ -40,6 +40,9 @@ const page = await (
 ).newPage();
 const pageErrors: string[] = [];
 page.on("pageerror", (e: Error) => pageErrors.push(e.message));
+page.on("console", (m: { type(): string; text(): string }) => {
+  if (m.type() === "error") pageErrors.push(`console: ${m.text()}`);
+});
 
 // 1. Replay mode
 const usage = await (await fetch(`${API}/usage`)).json();
@@ -130,9 +133,22 @@ check(
   "the map has a text version listing its defenses",
 );
 
+// 5. The Welcome card and the Judge view say "Not measured yet" before any benchmark has run
+const bench = await (await fetch(`${API}/benchmark`)).json();
+if (bench.status === "not_measured") {
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  check(
+    (await page.getByText("Not measured yet").count()) > 0,
+    "Welcome card says 'Not measured yet'",
+  );
+  await page.getByRole("button", { name: /judge view/i }).click();
+  await page.getByRole("dialog").getByText("Not measured yet").waitFor();
+  check(true, "Judge view says 'Not measured yet'");
+}
+
 check(
   pageErrors.length === 0,
-  `no uncaught page errors${pageErrors.length ? ": " + pageErrors[0] : ""}`,
+  `no uncaught page errors or console errors${pageErrors.length ? ": " + pageErrors[0] : ""}`,
 );
 await browser.close();
 process.exit(failed ? 1 : 0);

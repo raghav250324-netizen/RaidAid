@@ -34,7 +34,7 @@ Every number below was read from the command's own output in that run. "Blocked"
 ## Known limits (unchanged, not hidden)
 
 - **No benchmark has been run.** `demo_pack/` holds only `.gitkeep` files (no screenshots, ground truth, village export or recordings), so `demo_pack/benchmark.json` does not exist.
-  `GET /benchmark` answers 404 on purpose and the Welcome page and Judge view show their empty state. The browser logs that handled 404 in its console. No numbers are invented to fill it.
+  `GET /benchmark` answers 200 `{"status": "not_measured", "command": ...}`, and the Welcome page and Judge view show "Not measured yet" with that command and hide the proof chips. No console errors on any page (checked by `npm run smoke`). No numbers are invented to fill it.
 - Nothing has run against a real Gemini key, real screenshots, a real village export or CoC credentials.
 - `docs/screenshots/scout-review.png` has not been captured. The other five are synthetic QA-fixture images (layout only).
 - Replay mode with no recordings shows "no recorded response" messages instead of results.

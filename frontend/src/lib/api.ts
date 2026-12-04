@@ -37,6 +37,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
 import type {
   AgentEvent,
   Benchmark,
+  NotMeasured,
   DefenseMove,
   Overlays,
   Plan,
@@ -122,5 +123,5 @@ export const api = {
   rules: () => request<RulesPayload>("/rules"),
   saveRules: (rules: PlayerRules) => request<RulesPayload>("/rules", json("PUT", rules)),
   usage: () => request<Usage>("/usage"),
-  benchmark: () => request<Benchmark>("/benchmark"),
+  benchmark: () => request<Benchmark | NotMeasured>("/benchmark"),
 };

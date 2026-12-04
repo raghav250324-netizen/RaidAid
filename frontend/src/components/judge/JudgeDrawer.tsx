@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
-import type { Benchmark, BenchmarkRun } from "@/lib/types";
+import { isNotMeasured, type Benchmark, type BenchmarkRun } from "@/lib/types";
 
 const NAMES: Record<string, string> = {
   baseline: "Baseline (one prompt)",
@@ -23,12 +23,10 @@ const NAMES: Record<string, string> = {
 const name = (k: string) => NAMES[k] ?? k;
 const pct = (v: number | null | undefined) =>
   v === null || v === undefined ? "Unknown" : `${(v * 100).toFixed(0)}%`;
-const COMMAND =
-  "cd backend; uv run python ../scripts/benchmark.py --village ../demo_pack/exports/village.json";
 
 type State =
   | { kind: "loading" }
-  | { kind: "missing"; message: string }
+  | { kind: "missing"; command: string }
   | { kind: "error"; message: string }
   | { kind: "ok"; data: Benchmark };
 
@@ -169,16 +167,16 @@ export function JudgeDrawer() {
     setState({ kind: "loading" });
     api
       .benchmark()
-      .then((data) => setState({ kind: "ok", data }))
-      .catch((e) =>
+      .then((data) =>
         setState(
-          e instanceof ApiError && e.status === 404
-            ? { kind: "missing", message: e.message }
-            : {
-                kind: "error",
-                message: e instanceof ApiError ? e.message : "Could not load the benchmark.",
-              },
+          isNotMeasured(data) ? { kind: "missing", command: data.command } : { kind: "ok", data },
         ),
+      )
+      .catch((e) =>
+        setState({
+          kind: "error",
+          message: e instanceof ApiError ? e.message : "Could not load the benchmark.",
+        }),
       );
   };
 
@@ -209,13 +207,14 @@ export function JudgeDrawer() {
           )}
           {state.kind === "missing" && (
             <div className="space-y-2 text-sm">
+              <p className="font-medium">Not measured yet</p>
               <p>
-                No benchmark has been run yet. Put screenshots in{" "}
+                No benchmark has been run. Put screenshots in{" "}
                 <span className="font-mono">demo_pack/screenshots</span> with matching files in{" "}
                 <span className="font-mono">demo_pack/ground_truth</span>, then run:
               </p>
               <pre className="whitespace-pre-wrap break-all rounded-lg border border-border bg-muted/20 p-2 font-mono text-xs">
-                {COMMAND}
+                {state.command}
               </pre>
             </div>
           )}

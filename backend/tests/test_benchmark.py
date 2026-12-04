@@ -209,7 +209,9 @@ def test_benchmark_endpoint(tmp_path, monkeypatch):
     client = TestClient(app)
     monkeypatch.setattr(benchmark_route, "BENCHMARK_FILE", tmp_path / "none.json")
     r = client.get("/benchmark")
-    assert r.status_code == 404 and "scripts/benchmark.py" in r.json()["detail"]
+    body = r.json()
+    assert r.status_code == 200 and body["status"] == "not_measured"
+    assert "scripts/benchmark.py" in body["command"]
     f = tmp_path / "b.json"
     f.write_text('{"mode": "replay"}')
     monkeypatch.setattr(benchmark_route, "BENCHMARK_FILE", f)

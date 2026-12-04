@@ -222,6 +222,13 @@ export interface BenchmarkRun {
     rounds?: LoopRound[];
   };
 }
+/** What GET /benchmark answers (200) before scripts/benchmark.py has been run. */
+export interface NotMeasured {
+  status: "not_measured";
+  command: string;
+}
+export const isNotMeasured = (b: Benchmark | NotMeasured): b is NotMeasured =>
+  "status" in b && b.status === "not_measured";
 export interface Benchmark {
   generated_at: string;
   mode: "live" | "replay";

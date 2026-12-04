@@ -14,9 +14,12 @@ COMMAND = (
 
 @router.get("/benchmark")
 async def get_benchmark():
-    """The measured baseline-vs-pipeline comparison written by scripts/benchmark.py."""
+    """The measured baseline-vs-pipeline comparison written by scripts/benchmark.py.
+
+    Before any benchmark has been run this answers 200 "not_measured" (not 404), so the UI can show an
+    empty state without a failed request."""
     if not BENCHMARK_FILE.exists():
-        raise HTTPException(404, f"No benchmark has been run yet. Run: {COMMAND}")
+        return {"status": "not_measured", "command": COMMAND}
     try:
         return json.loads(BENCHMARK_FILE.read_text(encoding="utf8"))
     except ValueError:
