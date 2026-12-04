@@ -59,6 +59,8 @@ class UnsafePathError(ValueError):
 def safe_join(base: Path, name: str) -> Path:
     """base / name, but only if the result is really inside base once symlinks and ".." are resolved.
     Every file path built from a request value (a tag, an id, a hash) goes through this."""
+    if "\\" in name:  # a separator on Windows, an ordinary character on Linux: refuse on both
+        raise UnsafePathError("Not a valid file name.")
     try:
         root = base.resolve()
         candidate = (root / name).resolve()
