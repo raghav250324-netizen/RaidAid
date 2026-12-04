@@ -1,0 +1,37 @@
+﻿import logging
+
+import coc
+from fastapi import FastAPI, HTTPException
+
+from app.config import settings
+
+logger = logging.getLogger("war_council")
+
+app = FastAPI(title="War Council")
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
+@app.get("/health/coc")
+async def health_coc(tag: str):
+    if not tag.strip():
+        raise HTTPException(400, "Please provide a player tag, e.g. ?tag=%232PP")
+    if not settings.coc_email or not settings.coc_password:
+        raise HTTPException(503, "COC_EMAIL and COC_PASSWORD are not set in backend/.env")
+    client = coc.Client()
+    try:
+        await client.login(settings.coc_email, settings.coc_password)
+        player = await client.get_player(tag.strip())
+        return {"tag": player.tag, "name": player.name}
+    except coc.NotFound:
+        raise HTTPException(404, "Player not found. Check the tag.")
+    except coc.InvalidCredentials:
+        raise HTTPException(401, "Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD.")
+    except Exception:
+        logger.exception("coc health check failed")
+        raise HTTPException(502, "Could not reach the Clash of Clans API. Try again.")
+    finally:
+        await client.close()
