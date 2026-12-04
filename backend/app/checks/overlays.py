@@ -28,7 +28,7 @@ def load_spell_priority(path: Path = STRATEGIES_FILE) -> list[str]:
     """Tie-break order from knowledge/strategies.md: a line like "Spell priority: Inferno Tower, Eagle Artillery, X-Bow".
     Returns [] if the file or the line is missing (ties are then broken by position only)."""
     try:
-        text = path.read_text(encoding="utf8")
+        text = path.read_text(encoding="utf-8")
     except OSError:
         return []
     match = re.search(r"^\s*spell priority\s*:\s*(.+)$", text, re.IGNORECASE | re.MULTILINE)

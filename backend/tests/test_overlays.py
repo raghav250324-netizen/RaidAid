@@ -116,10 +116,10 @@ def test_more_defenses_beats_priority():
 
 def test_priority_line_is_read_from_strategies(tmp_path):
     f = tmp_path / "s.md"
-    f.write_text("notes\nSpell priority: Inferno Tower, Eagle Artillery ,X-Bow\n", encoding="utf8")
+    f.write_text("notes\nSpell priority: Inferno Tower, Eagle Artillery ,X-Bow\n", encoding="utf-8")
     assert load_spell_priority(f) == ["Inferno Tower", "Eagle Artillery", "X-Bow"]
     assert load_spell_priority(tmp_path / "missing.md") == []
-    f.write_text("nothing here", encoding="utf8")
+    f.write_text("nothing here", encoding="utf-8")
     assert load_spell_priority(f) == []
 
 

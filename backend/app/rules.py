@@ -65,7 +65,7 @@ def save(data: dict) -> dict:
     rules = validate(data)
     RULES_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = RULES_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rules, indent=2) + "\n", encoding="utf8")
+    tmp.write_text(json.dumps(rules, indent=2) + "\n", encoding="utf-8")
     tmp.replace(RULES_FILE)
     return rules
 

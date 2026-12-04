@@ -50,7 +50,7 @@ def test_replay_read_with_a_crafted_tag_is_refused_and_reads_nothing_outside(tmp
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "t.db")
     folder = tmp_path / "players"
     folder.mkdir()
-    (tmp_path / "secret.json").write_text("{}")
+    (tmp_path / "secret.json").write_text("{}", encoding="utf-8")
     monkeypatch.setattr(village, "REPLAY_PLAYERS", folder)
     monkeypatch.setattr(village.settings, "replay", True)
     with pytest.raises(village.VillageError):

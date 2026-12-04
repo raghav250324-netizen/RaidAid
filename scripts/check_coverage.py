@@ -23,6 +23,7 @@ def percent(include: str) -> float:
         [sys.executable, "-m", "coverage", "report", f"--include={include}", "--format=total"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     ).stdout.strip()
     return float(out)

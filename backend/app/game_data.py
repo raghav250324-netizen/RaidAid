@@ -43,7 +43,7 @@ _SECTION = {
 @lru_cache(maxsize=1)
 def _static() -> dict[str, Any]:
     path = Path(coc.__file__).parent / "static" / "static_data.json"
-    data: dict[str, Any] = json.loads(path.read_text(encoding="utf8"))
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return data
 
 

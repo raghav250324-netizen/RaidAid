@@ -147,7 +147,7 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     if path.exists():
         usage["replayed_calls"] += 1
         db.log_call(run_id, True)
-        return schema.model_validate_json(path.read_text(encoding="utf8")), True
+        return schema.model_validate_json(path.read_text(encoding="utf-8")), True
     if settings.replay:
         raise LLMError("Replay mode is on and no recorded response exists for this request.")
     if not settings.gemini_api_key:
@@ -185,5 +185,5 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     db.log_call(run_id, False, tokens_in, tokens_out)
 
     REPLAY_DIR.mkdir(exist_ok=True)
-    path.write_text(parsed.model_dump_json(), encoding="utf8")
+    path.write_text(parsed.model_dump_json(), encoding="utf-8")
     return parsed, False

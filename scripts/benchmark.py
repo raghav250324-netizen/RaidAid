@@ -27,7 +27,7 @@ def main() -> None:
 
     village = None
     if args.village:
-        village = json.loads(Path(args.village).read_text(encoding="utf8"))
+        village = json.loads(Path(args.village).read_text(encoding="utf-8"))
     elif args.player_tag:
         try:
             village = asyncio.run(fetch_village_state(normalize_tag(args.player_tag)))

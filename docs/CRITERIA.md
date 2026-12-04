@@ -1,7 +1,6 @@
 ﻿# Judging criteria checklist
 
-`docs/problem_statement.md` does not exist in this repository, so the "your solution should include" list could not be read.
-The rows below are the four judging metrics and the sub-items given in the task brief. If the file is added, extend the table.
+The rows below are the four judging metrics and the sub-items given in the task brief. Extend the table if the brief's list changes.
 
 **What "verified" means here.** There are no CoC API credentials, Gemini key, real screenshots or village exports on this machine
 (`backend/.env` is blank), so **nothing has been run against real data**. Every row has two proofs, and the last column says which kind is missing:

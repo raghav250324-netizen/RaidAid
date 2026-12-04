@@ -62,7 +62,7 @@ def main() -> None:
     truth_path = GROUND_TRUTH_DIR / f"{name}.json"
     if not truth_path.exists():
         sys.exit(f"Ground truth not found: {truth_path}")
-    truth = json.loads(truth_path.read_text(encoding="utf8"))["items"]
+    truth = json.loads(truth_path.read_text(encoding="utf-8"))["items"]
 
     result = compare(scout_map["items"], truth)
     print(f"ScoutMap {scout_id} ({scout_map['status']}) vs {name}")

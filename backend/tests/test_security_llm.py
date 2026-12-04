@@ -99,6 +99,6 @@ def test_no_code_evaluation_or_model_driven_paths_in_the_app():
     root = Path(llm.__file__).parent
     banned = ("eval(", "exec(", "os.system", "subprocess", "pickle")
     for py in root.rglob("*.py"):
-        text = py.read_text(encoding="utf8")
+        text = py.read_text(encoding="utf-8")
         for word in banned:
             assert word not in text, f"{py.name} uses {word}"

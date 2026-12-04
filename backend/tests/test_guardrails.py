@@ -32,7 +32,7 @@ def test_rules_defaults_save_and_validate(env):
     saved = rules.save({**rules.DEFAULTS, "priority_mode": "offense", "max_calls_per_run": 5})
     assert (
         saved["priority_mode"] == "offense"
-        and json.loads((env / "rules.json").read_text())["max_calls_per_run"] == 5
+        and json.loads((env / "rules.json").read_text(encoding="utf-8"))["max_calls_per_run"] == 5
     )
     assert rules.load()["max_calls_per_run"] == 5
     for bad in (
@@ -45,7 +45,7 @@ def test_rules_defaults_save_and_validate(env):
     ):
         with pytest.raises(rules.RulesError):
             rules.save({**rules.DEFAULTS, **bad})
-    (env / "rules.json").write_text("{broken")
+    (env / "rules.json").write_text("{broken", encoding="utf-8")
     assert rules.load() == rules.DEFAULTS  # a broken file falls back to the defaults
 
 

@@ -13,7 +13,9 @@ MIN_SECRET_LENGTH = (
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     # Secrets: repr=False keeps them out of any accidental print or log of the settings object.
     coc_email: str = Field("", repr=False)

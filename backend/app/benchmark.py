@@ -204,7 +204,7 @@ def run_council(scout_map: dict, village: dict) -> dict:
             "run_id": run["id"],
             "scout_map": scout_map,
             "village": village,
-            "strategies": STRATEGIES_FILE.read_text(encoding="utf8")
+            "strategies": STRATEGIES_FILE.read_text(encoding="utf-8")
             if STRATEGIES_FILE.exists()
             else "",
             "lessons": [],
@@ -319,7 +319,7 @@ def run_benchmark(
                 }
             )
             continue
-        truth = json.loads(truth_path.read_text(encoding="utf8"))
+        truth = json.loads(truth_path.read_text(encoding="utf-8"))
         town_hall = truth.get("town_hall") or default_town_hall
         if not town_hall:
             skipped.append(
@@ -360,5 +360,5 @@ def run_benchmark(
         "skipped": skipped,
         "summary": {name: summarize(ok(name)) for name in approaches if ok(name)},
     }
-    (demo_pack / "benchmark.json").write_text(json.dumps(result, indent=2), encoding="utf8")
+    (demo_pack / "benchmark.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result

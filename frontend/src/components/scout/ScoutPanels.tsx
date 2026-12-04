@@ -154,7 +154,7 @@ export function SelectedEditor({
               />
             </div>
             <p className="font-mono text-xs text-muted-foreground">
-              {item.id} Â· box {item.box_2d.map(Math.round).join(", ")} Â· {pct(item.confidence)}
+              {item.id} · box {item.box_2d.map(Math.round).join(", ")} · {pct(item.confidence)}
             </p>
             <Button variant="destructive" size="sm" onClick={onDelete}>
               <Trash2 /> Delete box
@@ -376,7 +376,7 @@ export function WeakPoints({
                 </div>
                 <p className="mt-1 text-muted-foreground">{w.reason}</p>
                 <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  cites {w.box_ids.join(", ")} Â· counts{" "}
+                  cites {w.box_ids.join(", ")} · counts{" "}
                   {w.cited_counts.map((c) => `${c.side}:${c.total}`).join(" ")}
                 </p>
               </li>

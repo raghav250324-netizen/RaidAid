@@ -62,7 +62,7 @@ def load_benchmark(path: Path = BENCHMARK_FILE) -> dict | None:
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         return None
 
@@ -304,7 +304,7 @@ def main() -> None:
     lines += memory_table(conn, runs, now)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf8", newline="\n")
+    args.out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8", newline="\n")
     print(f"Wrote {args.out}")
     print(f"  benchmark.json: {'found' if bench else 'missing'}   database: {'found' if conn else 'missing'}   runs: {len(runs) if runs else 0}")
 

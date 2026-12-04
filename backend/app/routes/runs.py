@@ -141,7 +141,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         "run_id": run["id"],
         "scout_map": scout_map,
         "village": village,
-        "strategies": STRATEGIES_FILE.read_text(encoding="utf8")
+        "strategies": STRATEGIES_FILE.read_text(encoding="utf-8")
         if STRATEGIES_FILE.exists()
         else "",
         "lessons": [x["text"] for x in lessons],
@@ -429,7 +429,7 @@ async def replan_run(run_id: ResourceId, body: ReplanRequest):
     scout_map = db.get_scout(run["scout_id"])
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
-    strategies = STRATEGIES_FILE.read_text(encoding="utf8") if STRATEGIES_FILE.exists() else ""
+    strategies = STRATEGIES_FILE.read_text(encoding="utf-8") if STRATEGIES_FILE.exists() else ""
     try:
         with llm.run_context(run_id):
             card = await run_in_threadpool(build_replan, run, scout_map, body, strategies)

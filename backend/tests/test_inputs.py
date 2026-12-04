@@ -146,7 +146,7 @@ def test_player_replay_serves_saved_data_and_says_what_is_missing(env, monkeypat
     ):
         asyncio.run(fetch_village_state("#2PP"))
     (env / "players").mkdir()
-    (env / "players" / "2PP.json").write_text(json.dumps(RAW))
+    (env / "players" / "2PP.json").write_text(json.dumps(RAW), encoding="utf-8")
     state = asyncio.run(fetch_village_state("#2pp"))
     assert state["name"] == "Saved Player" and state["town_hall"] == 12 and state["replay"] is True
     assert [h["name"] for h in state["heroes"]] == ["Barbarian King"]
@@ -174,7 +174,8 @@ def test_a_live_read_saves_the_raw_response_for_replay(env, monkeypatch):
     state = asyncio.run(fetch_village_state("#2PP"))
     assert (
         state["name"] == "Saved Player"
-        and json.loads((env / "players" / "2PP.json").read_text())["name"] == "Saved Player"
+        and json.loads((env / "players" / "2PP.json").read_text(encoding="utf-8"))["name"]
+        == "Saved Player"
     )
     monkeypatch.setattr(
         settings, "replay", True

@@ -12,7 +12,7 @@ RaidAid checks your real Clash of Clans account, scouts the enemy base, and lets
 
 ## Judging criteria at a glance
 
-Weights come from [docs/CRITERIA.md](docs/CRITERIA.md). `docs/problem_statement.md` is not in this repository, so that file lists the four metrics and sub-items as given in the task brief.
+Weights come from [docs/CRITERIA.md](docs/CRITERIA.md), which lists the four metrics and their sub-items as given in the task brief.
 Nothing has been run against real data yet (no CoC credentials, Gemini key or real screenshots were available when this was written); "not measured yet" means exactly that.
 
 | Metric (weight) | What we built | Where in the code | Evidence |

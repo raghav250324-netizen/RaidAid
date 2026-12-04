@@ -138,7 +138,8 @@ def test_benchmark_end_to_end_with_fake_model(tmp_path, monkeypatch):
                     {"label": "Cannon", "box_2d": [100, 480, 140, 520]},
                 ],
             }
-        )
+        ),
+        encoding="utf-8",
     )
 
     result = benchmark.run_benchmark(pack, village=VILLAGE)
@@ -198,7 +199,7 @@ def test_benchmark_without_village_measures_detection_only(tmp_path, monkeypatch
     buf = io.BytesIO()
     Image.new("RGB", (300, 300)).save(buf, format="PNG")
     (pack / "screenshots" / "b.png").write_bytes(buf.getvalue())
-    (pack / "ground_truth" / "b.json").write_text(json.dumps({"items": []}))
+    (pack / "ground_truth" / "b.json").write_text(json.dumps({"items": []}), encoding="utf-8")
     r = benchmark.run_benchmark(pack, village=None)
     assert r["skipped"][0]["reason"].startswith('ground truth has no "town_hall"')
     r = benchmark.run_benchmark(pack, village=None, default_town_hall=10)
@@ -213,6 +214,6 @@ def test_benchmark_endpoint(tmp_path, monkeypatch):
     assert r.status_code == 200 and body["status"] == "not_measured"
     assert "scripts/benchmark.py" in body["command"]
     f = tmp_path / "b.json"
-    f.write_text('{"mode": "replay"}')
+    f.write_text('{"mode": "replay"}', encoding="utf-8")
     monkeypatch.setattr(benchmark_route, "BENCHMARK_FILE", f)
     assert client.get("/benchmark").json() == {"mode": "replay"}

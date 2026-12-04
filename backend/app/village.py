@@ -151,7 +151,7 @@ async def fetch_village_state(tag: str) -> dict:
         offline = coc.Client()
         offline._load_static()  # what login() does: the bundled game data, so troop and hero facts are available with no network
         player = coc.Player(
-            data=json.loads(path.read_text(encoding="utf8")), client=offline, load_game_data=True
+            data=json.loads(path.read_text(encoding="utf-8")), client=offline, load_game_data=True
         )
         state = {**village_state_from_player(player), "replay": True}
         return merge_known(state, db.latest_village_state(state["player_tag"]))
@@ -162,7 +162,7 @@ async def fetch_village_state(tag: str) -> dict:
         try:  # keep the raw response so the demo still works without the API
             REPLAY_PLAYERS.mkdir(parents=True, exist_ok=True)
             _replay_path(REPLAY_PLAYERS, tag).write_text(
-                json.dumps(player._raw_data), encoding="utf8"
+                json.dumps(player._raw_data), encoding="utf-8"
             )
         except (OSError, AttributeError, TypeError):
             pass
@@ -192,13 +192,13 @@ async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
             raise VillageError(
                 "Replay mode is on and no saved war data exists for this clan. Set REPLAY=0 in backend/.env and read the war once to save it."
             )
-        saved = json.loads(path.read_text(encoding="utf8"))
+        saved = json.loads(path.read_text(encoding="utf-8"))
         return saved["windows"], "Replay: " + saved["note"]
     result = await _fetch_war_windows_live(clan_tag)
     try:
         REPLAY_WARS.mkdir(parents=True, exist_ok=True)
         _replay_path(REPLAY_WARS, clan_tag).write_text(
-            json.dumps({"windows": result[0], "note": result[1]}), encoding="utf8"
+            json.dumps({"windows": result[0], "note": result[1]}), encoding="utf-8"
         )
     except OSError:
         pass

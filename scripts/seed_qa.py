@@ -190,4 +190,4 @@ print(f'village run qavillage01: status {vfinal["status"]}, {len(vfinal.get("cal
 
 import json  # noqa: E402
 
-(ROOT / "qa" / "export.json").write_text(json.dumps(export), encoding="utf8")  # a village export to paste in the Village page
+(ROOT / "qa" / "export.json").write_text(json.dumps(export), encoding="utf-8")  # a village export to paste in the Village page

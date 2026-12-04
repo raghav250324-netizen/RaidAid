@@ -79,7 +79,8 @@ def child(out_file: str) -> None:
             "SELECT COUNT(*) FROM events WHERE run_id = 'qafixture01'"
         ).fetchone()[0]
     Path(out_file).write_text(
-        json.dumps({"seconds": t, "db": stats, "events": events, "battle_events": battle_events})
+        json.dumps({"seconds": t, "db": stats, "events": events, "battle_events": battle_events}),
+        encoding="utf-8",
     )
 
 
@@ -137,7 +138,7 @@ def main() -> None:
     for i in range(args.repeats):
         f = Path(tempfile.mkdtemp()) / "r.json"
         subprocess.run([sys.executable, __file__, "--child", str(f)], check=True)
-        runs.append(json.loads(f.read_text()))
+        runs.append(json.loads(f.read_text(encoding="utf-8")))
     result: dict = {"repeats": args.repeats, "stages": {}, "micro": micro()}
     for stage in ("scout", "battle run", "attack script", "village run", "whole seed"):
         xs = [r["seconds"][stage] for r in runs]
@@ -162,7 +163,7 @@ def main() -> None:
     for k, v in result["micro"].items():
         print(f"| {k} | {v:.3f} |")
     if args.json:
-        Path(args.json).write_text(json.dumps(result, indent=2))
+        Path(args.json).write_text(json.dumps(result, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ async def get_benchmark():
     if not BENCHMARK_FILE.exists():
         return {"status": "not_measured", "command": COMMAND}
     try:
-        return json.loads(BENCHMARK_FILE.read_text(encoding="utf8"))
+        return json.loads(BENCHMARK_FILE.read_text(encoding="utf-8"))
     except ValueError:
         raise HTTPException(
             500, f"demo_pack/benchmark.json is not valid JSON. Run it again: {COMMAND}"

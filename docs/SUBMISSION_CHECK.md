@@ -25,7 +25,7 @@ Every number below was read from the command's own output in that run. "Blocked"
 | Accessibility | axe-core (WCAG 2 A, AA, 2.1 AA) in a real browser on 7 pages (`/`, `/scout`, War Room, Blueprint, `/village`, `/targets`, `/rules`) | **pass**: 0 serious or critical findings, 0 minor, one `h1` per page |
 | Accessibility | Landmarks, skip link, keyboard | **pass**: header, nav, main, footer present; "Skip to content" is the first Tab stop and moves focus to main; map layer toggle works with Space; map zooms with `+`; the map has a text version |
 | Accessibility | Not checked | A real screen reader (NVDA, VoiceOver) has not been used. axe cannot judge reading order or label quality |
-| Problem statement alignment | [CRITERIA.md](CRITERIA.md) | **partial, stated honestly**: `docs/problem_statement.md` does not exist in the repository, so the rows come from the task brief. Every "Real data" cell is still "not run" |
+| Problem statement alignment | [CRITERIA.md](CRITERIA.md) | **partial, stated honestly**: the rows come from the task brief. Every "Real data" cell is still "not run" |
 
 ## What CI runs
 

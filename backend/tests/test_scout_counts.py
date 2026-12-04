@@ -18,7 +18,7 @@ def item(id_, label, cx, cy):
 
 def test_allowed_labels_are_real_building_names():
     path = os.path.join(os.path.dirname(coc.__file__), "static", "static_data.json")
-    with open(path, encoding="utf8") as f:
+    with open(path, encoding="utf-8") as f:
         names = {b["name"] for b in json.load(f)["buildings"]}
     assert set(ALLOWED_LABELS) <= names
 

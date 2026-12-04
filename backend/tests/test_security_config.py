@@ -59,7 +59,7 @@ def test_log_lines_and_tracebacks_are_redacted(monkeypatch, caplog):
 
 def test_env_example_has_no_secret_values():
     secret_names = ("COC_EMAIL", "COC_PASSWORD", "GEMINI_API_KEY")
-    lines = (BACKEND_DIR / ".env.example").read_text(encoding="utf8").splitlines()
+    lines = (BACKEND_DIR / ".env.example").read_text(encoding="utf-8").splitlines()
     values = {
         ln.split("=", 1)[0]: ln.split("=", 1)[1]
         for ln in lines
