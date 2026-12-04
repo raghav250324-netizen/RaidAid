@@ -263,3 +263,29 @@ export interface DefenseMove {
   box_ids: string[];
   reason: string;
 }
+
+// ---- Clan war target matcher ----
+export interface WarPlayer {
+  tag: string;
+  name: string;
+  town_hall: number;
+  map_position: number;
+  heroes?: { name: string; level: number }[] | null;
+}
+export interface TargetAssignment {
+  member: WarPlayer;
+  enemy: WarPlayer;
+  score: number;
+  components: { th_diff: number; th_points: number; hero_points: number | null; hero_detail: { hero: string; level: number; max_at_enemy_th: number }[] };
+  reason: string;
+  weak: boolean;
+  critic_flag: string | null;
+}
+export interface WarTargets {
+  war: { state: string; is_cwl: boolean; team_size: number };
+  rules: Record<string, string>;
+  assignments: TargetAssignment[];
+  unassigned: { member: WarPlayer; reason: string }[];
+  critic: { status: "ok" | "skipped" | "unavailable"; reason: string; flags: { member_tag: string; reason: string }[] };
+  profiles: { cached: number; fetched: number; unknown: number };
+}

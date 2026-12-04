@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, data TEXT NOT NULL, create
 CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, round INTEGER NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, agent TEXT NOT NULL, type TEXT NOT NULL, text TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS village_states (id INTEGER PRIMARY KEY AUTOINCREMENT, player_tag TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS player_profiles (tag TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);
 """
 
 
@@ -114,6 +115,22 @@ def latest_village_state(player_tag: str) -> dict | None:
     with connect() as c:
         row = c.execute("SELECT data FROM village_states WHERE player_tag = ? ORDER BY id DESC LIMIT 1", (player_tag,)).fetchone()
     return json.loads(row[0]) if row else None
+
+
+def get_profile(tag: str, max_age_seconds: float) -> dict | None:
+    """A cached player profile younger than max_age_seconds, else None."""
+    with connect() as c:
+        row = c.execute("SELECT data, fetched_at FROM player_profiles WHERE tag = ?", (tag,)).fetchone()
+    if row is None:
+        return None
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(row[1])).total_seconds()
+    return json.loads(row[0]) if age <= max_age_seconds else None
+
+
+def save_profile(tag: str, data: dict) -> None:
+    with connect() as c:
+        c.execute("INSERT INTO player_profiles (tag, data, fetched_at) VALUES (?, ?, ?) ON CONFLICT(tag) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at",
+                  (tag, json.dumps(data), _now()))
 
 
 def latest_run(player_tag: str, kind: str, statuses: tuple[str, ...]) -> dict | None:

@@ -5,6 +5,7 @@ import { JudgeDrawer } from "@/components/judge/JudgeDrawer";
 import RoastMyBase from "@/pages/RoastMyBase";
 import ScoutReview from "@/pages/ScoutReview";
 import WarRoom from "@/pages/WarRoom";
+import WarTargets from "@/pages/WarTargets";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "bg-primary/20 text-foreground" : "text-muted-foreground hover:text-foreground"}`;
@@ -19,6 +20,7 @@ export default function App() {
             <NavLink to="/scout" className={navClass}>Scout review</NavLink>
             <NavLink to="/war-room" className={navClass}>War Room</NavLink>
             <NavLink to="/roast" className={navClass}>Roast my base</NavLink>
+            <NavLink to="/targets" className={navClass}>War targets</NavLink>
             <JudgeDrawer />
           </nav>
         </header>
@@ -27,6 +29,7 @@ export default function App() {
             <Route path="/" element={<Navigate to="/scout" replace />} />
             <Route path="/scout" element={<ScoutReview />} />
             <Route path="/roast" element={<RoastMyBase />} />
+            <Route path="/targets" element={<WarTargets />} />
             <Route path="/war-room" element={<WarRoom />} />
             <Route path="/war-room/:runId" element={<WarRoom />} />
             <Route path="*" element={<Navigate to="/scout" replace />} />

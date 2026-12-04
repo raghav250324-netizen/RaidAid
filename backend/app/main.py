@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from app import llm
 from app.config import settings
 from app.routes.benchmark import router as benchmark_router
+from app.routes.clan import router as clan_router
 from app.routes.memory import router as memory_router
 from app.routes.runs import router as runs_router
 from app.routes.scout import router as scout_router
@@ -18,6 +19,7 @@ app.include_router(scout_router)
 app.include_router(runs_router)
 app.include_router(memory_router)
 app.include_router(benchmark_router)
+app.include_router(clan_router)
 app.include_router(ws_router)
 
 

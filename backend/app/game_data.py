@@ -59,6 +59,19 @@ def spell_radius(name: str) -> float | None:
     return entry["levels"][0].get("radius") if entry and entry["levels"] else None
 
 
+def max_hero_level(name: str, town_hall: int) -> int | None:
+    """Highest level the hero can have at this Town Hall, or None if the hero does not exist or is not unlocked there yet."""
+    entry = _definition("hero", name)
+    if entry is None:
+        return None
+    levels = [lv["level"] for lv in entry["levels"] if lv.get("required_townhall") is not None and lv["required_townhall"] <= town_hall]
+    return max(levels) if levels else None
+
+
+def home_hero_names() -> list[str]:
+    return [e["name"] for e in _static()["heroes"] if e.get("village", "home") == "home"]
+
+
 def next_level_info(kind: str, name: str, level: int) -> dict | None:
     """The upgrade from `level` to `level + 1`, or None if the item is unknown or already max.
     kind: troop (includes siege) | spell | hero | equipment | building.
