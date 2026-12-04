@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -16,6 +16,7 @@ from app.config import BACKEND_DIR
 from app.council.graph import MAX_ROUNDS, run_graph
 from app.council.state import Plan, RankedItem
 from app.events import emit
+from app.security import NOTE_MAX_LENGTH, RESOURCE_ID_PATTERN, ResourceId, TagField
 from app.replan import ReplanError, ReplanRequest, build_replan
 from app.village import VillageError, fetch_player_attack, fetch_village_state, fetch_war_windows, load_rules, normalize_tag
 
@@ -23,11 +24,12 @@ router = APIRouter()
 
 STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 FINISHED = ("approved", "accepted_with_issues")
+MAX_CONSTRAINTS = 500  # pins or vetoes in one request; a village has far fewer upgrade candidates
 
 
 class BattleRequest(BaseModel):
-    scout_id: str
-    player_tag: str
+    scout_id: Annotated[str, Field(pattern=RESOURCE_ID_PATTERN)]
+    player_tag: TagField
     roast: bool = False  # Roast My Base: the map is the player's own base, the plan is the strongest attack against it
 
 
@@ -39,32 +41,32 @@ class Loot(BaseModel):
 
 
 class VillageRequest(BaseModel):
-    player_tag: str
-    clan_tag: str
+    player_tag: TagField
+    clan_tag: TagField
     loot: Loot | None = None
 
 
 class ConstraintsRequest(BaseModel):
-    pin: list[str] = []  # upgrade keys that must be ranked first, in this order
-    veto: list[str] = []  # upgrade keys that must not be planned
+    pin: list[Annotated[str, Field(max_length=200)]] = Field([], max_length=MAX_CONSTRAINTS)  # upgrade keys that must be ranked first, in this order
+    veto: list[Annotated[str, Field(max_length=200)]] = Field([], max_length=MAX_CONSTRAINTS)  # upgrade keys that must not be planned
 
 
 class HumanAnswer(BaseModel):
     decision: Literal["accept", "reject"]
-    note: str = ""
+    note: str = Field("", max_length=NOTE_MAX_LENGTH)
 
 
 class OverrideRequest(BaseModel):
-    field: str  # a Plan field (battle run) or "ranking" (village run)
+    field: str = Field(max_length=64)  # a Plan field (battle run) or "ranking" (village run)
     value: Any
-    note: str = ""
+    note: str = Field("", max_length=NOTE_MAX_LENGTH)
 
 
 class OutcomeRequest(BaseModel):
     stars: int | None = Field(None, ge=0, le=3)
     destruction: float | None = Field(None, ge=0, le=100)
     from_war: bool = False  # read the player's attack from the clan's current war instead
-    clan_tag: str | None = None
+    clan_tag: TagField | None = None
 
 
 def _announce_memory(run_id: str, lessons: list[dict]) -> None:
@@ -156,7 +158,7 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
 
 
 @router.post("/runs/{run_id}/constraints")
-async def set_constraints(run_id: str, body: ConstraintsRequest, background: BackgroundTasks):
+async def set_constraints(run_id: ResourceId, body: ConstraintsRequest, background: BackgroundTasks):
     """The player pins or vetoes upgrades on the timeline. The Village Optimizer re-plans, the code checks and the Critic re-check."""
     run = _get_run_or_404(run_id)
     if run.get("kind") != "village":
@@ -183,19 +185,19 @@ async def set_constraints(run_id: str, body: ConstraintsRequest, background: Bac
 
 
 @router.get("/runs/{run_id}")
-async def get_run(run_id: str):
+async def get_run(run_id: ResourceId):
     run = _get_run_or_404(run_id)
     return {**run, "plans": db.list_plans(run_id), "outcome": memory.get_outcome(run_id), "usage": db.run_usage(run_id), "rules_check": _rules_check(run)}
 
 
 @router.get("/runs/{run_id}/events")
-async def get_events(run_id: str, after: int = 0):
+async def get_events(run_id: ResourceId, after: int = Query(0, ge=0)):
     _get_run_or_404(run_id)
     return db.list_events(run_id, after)
 
 
 @router.post("/runs/{run_id}/pause")
-async def pause_run(run_id: str):
+async def pause_run(run_id: ResourceId):
     """Stops the run before its next step. Resume with POST /runs/{id}/resume."""
     run = _get_run_or_404(run_id)
     if run["status"] != "running":
@@ -205,7 +207,7 @@ async def pause_run(run_id: str):
 
 
 @router.post("/runs/{run_id}/resume")
-async def resume_run(run_id: str, background: BackgroundTasks, body: HumanAnswer | None = None):
+async def resume_run(run_id: ResourceId, background: BackgroundTasks, body: HumanAnswer | None = None):
     """Continues a paused run (no body), or answers a run that is waiting for a human decision (body required)."""
     run = _get_run_or_404(run_id)
     if run["status"] == "paused":
@@ -221,7 +223,7 @@ async def resume_run(run_id: str, background: BackgroundTasks, body: HumanAnswer
 
 
 @router.post("/runs/{run_id}/override")
-async def override_run(run_id: str, body: OverrideRequest, background: BackgroundTasks):
+async def override_run(run_id: ResourceId, body: OverrideRequest, background: BackgroundTasks):
     """The human edits one field of the plan. It goes back through the code checks and the Critic.
     The Strategist/Optimizer does not get to rewrite it: anything still blocking goes back to the human."""
     run = _get_run_or_404(run_id)
@@ -258,7 +260,7 @@ async def override_run(run_id: str, body: OverrideRequest, background: Backgroun
 
 
 @router.post("/runs/{run_id}/script")
-async def start_script(run_id: str, background: BackgroundTasks):
+async def start_script(run_id: ResourceId, background: BackgroundTasks):
     """Turn the approved battle plan into a timed Attack Script (waves, spells, heroes, trap zones). Poll GET /runs/{id} for `script`."""
     run = _get_run_or_404(run_id)
     if run.get("kind", "battle") != "battle" or not run.get("plan") or run["status"] not in FINISHED:
@@ -273,7 +275,7 @@ async def start_script(run_id: str, background: BackgroundTasks):
 
 
 @router.post("/runs/{run_id}/replan")
-async def replan_run(run_id: str, body: ReplanRequest):
+async def replan_run(run_id: ResourceId, body: ReplanRequest):
     """Something went wrong mid-raid. The Strategist suggests what to do with the remaining spells and heroes,
     code checks the suggestion, the Critic reviews it. It is added to the feed as two short cards."""
     run = _get_run_or_404(run_id)
@@ -297,7 +299,7 @@ async def replan_run(run_id: str, body: ReplanRequest):
 
 
 @router.post("/runs/{run_id}/outcome")
-async def record_outcome(run_id: str, body: OutcomeRequest):
+async def record_outcome(run_id: ResourceId, body: OutcomeRequest):
     """Record how the attack went (typed in, or read from the current war). The Critic writes a one-line lesson."""
     run = _get_run_or_404(run_id)
     if run.get("kind", "battle") != "battle" or run["status"] not in FINISHED:

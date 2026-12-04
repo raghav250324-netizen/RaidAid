@@ -27,8 +27,15 @@ class VillageError(Exception):
     """Message is safe to show to the user."""
 
 
+TAG_MAX_CHARS = 15  # longest tag we accept, including the "#"; real Clash of Clans tags are shorter than this
+
+
 def normalize_tag(tag: str) -> str:
-    tag = correct_tag(tag.strip())
+    """A clean "#TAG": upper case, "O" read as "0", only the characters Clash of Clans tags use, and a sane length."""
+    tag = tag.strip()
+    if len(tag) > TAG_MAX_CHARS:  # also keeps a huge string away from the regex and from file names
+        raise VillageError("That player tag does not look right. Example: #2PP")
+    tag = correct_tag(tag)
     if not is_valid_tag(tag):
         raise VillageError("That player tag does not look right. Example: #2PP")
     return tag

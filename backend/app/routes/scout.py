@@ -1,11 +1,13 @@
 import hashlib
 import io
+import warnings
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import db, llm
+from app.security import ResourceId
 from app.agents.scout import ALLOWED_LABELS, run_scout, validate_weak_points
 from starlette.concurrency import run_in_threadpool
 
@@ -19,17 +21,40 @@ router = APIRouter()
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_SIDE_PX = 1600
 MIN_SIDE_PX = 200  # smaller than this cannot be a screenshot of a base
+MAX_IMAGE_PIXELS = 40_000_000  # width x height; a phone screenshot is about 3 to 10 million. Guards against decompression bombs.
+ALLOWED_IMAGE_FORMATS = ("PNG", "JPEG", "WEBP")  # decided from the file's content, never from its name or Content-Type
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS  # Pillow also refuses (and warns on) anything far beyond this
+
+NOT_AN_IMAGE = "That file is not a valid image (use PNG or JPEG)."
+
+
+def _open_checked(data: bytes) -> Image.Image:
+    """Open the bytes as an image only if they really are one of the allowed formats and not absurdly large.
+    verify() checks the file's structure without decoding the pixels; the image has to be opened again afterwards."""
+    too_large = HTTPException(400, f"That image is too large. Use a screenshot under {MAX_IMAGE_PIXELS // 1_000_000} megapixels.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)  # the pixel count is checked below, so the warning adds nothing
+            probe = Image.open(io.BytesIO(data))
+        if probe.format not in ALLOWED_IMAGE_FORMATS:
+            raise HTTPException(400, NOT_AN_IMAGE)
+        if probe.size[0] * probe.size[1] > MAX_IMAGE_PIXELS:
+            raise too_large
+        probe.verify()
+        img = Image.open(io.BytesIO(data))
+        img.load()
+        return img
+    except Image.DecompressionBombError:  # Pillow's own hard stop, far beyond our limit
+        raise too_large
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise HTTPException(400, NOT_AN_IMAGE)
 
 
 def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
     """Validate it is a real image, resize to max 1600 px, return (JPEG bytes, [width, height])."""
     if not data or len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(400, "Send an image under 10 MB as the request body.")
-    try:
-        img = Image.open(io.BytesIO(data))
-        img.load()
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(400, "That file is not a valid image (use PNG or JPEG).")
+    img = _open_checked(data)
     if min(img.size) < MIN_SIDE_PX:
         raise HTTPException(400, f"That image is too small ({img.size[0]} x {img.size[1]} px). Use a full screenshot, at least {MIN_SIDE_PX} px on each side.")
     img = img.convert("RGB")
@@ -62,7 +87,7 @@ async def create_scout(request: Request, town_hall: int):
 
 
 @router.get("/scout/{scout_id}/image")
-async def get_scout_image(scout_id: str):
+async def get_scout_image(scout_id: ResourceId):
     """The screenshot as it was scanned (resized JPEG)."""
     image = db.get_image(scout_id)
     if image is None:
@@ -70,20 +95,23 @@ async def get_scout_image(scout_id: str):
     return Response(image, media_type="image/jpeg")
 
 
+MAX_SCOUT_ITEMS = 500  # far more than any base has; stops a request from carrying thousands of boxes
+
+
 class CorrectedItem(BaseModel):
-    id: str
-    label: str
-    box_2d: list[float]
+    id: str = Field(max_length=32)
+    label: str = Field(max_length=64)
+    box_2d: list[float] = Field(max_length=4)  # [ymin, xmin, ymax, xmax]; shorter lists are dropped by clean_items
     confidence: float = 1.0
-    level: int | None = None  # typed by the player; None = Unknown
+    level: int | None = Field(None, ge=0, le=1000)  # typed by the player; None = Unknown
 
 
 class ScoutUpdate(BaseModel):
-    items: list[CorrectedItem]
+    items: list[CorrectedItem] = Field(max_length=MAX_SCOUT_ITEMS)
 
 
 @router.put("/scout/{scout_id}")
-async def confirm_scout(scout_id: str, body: ScoutUpdate, confirm: bool = True):
+async def confirm_scout(scout_id: ResourceId, body: ScoutUpdate, confirm: bool = True):
     """Save the player's corrections and recompute side counts and entry zones.
     confirm=false keeps the map a draft (used while the player is still editing)."""
     scout_map = db.get_scout(scout_id)
@@ -107,7 +135,7 @@ async def get_labels():
 
 
 @router.get("/scout/{scout_id}/overlays")
-async def get_overlays(scout_id: str):
+async def get_overlays(scout_id: ResourceId):
     """Approximate range rings and the top spell spots for the saved items. Pure code, no model call."""
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
@@ -116,7 +144,7 @@ async def get_overlays(scout_id: str):
 
 
 @router.get("/scout/{scout_id}/vulnerability")
-async def get_vulnerability(scout_id: str):
+async def get_vulnerability(scout_id: ResourceId):
     """Base Vulnerability Score for the saved items (Roast My Base). Pure code, so it can be recomputed after every edit."""
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
@@ -125,7 +153,7 @@ async def get_vulnerability(scout_id: str):
 
 
 @router.post("/scout/{scout_id}/roast-moves")
-async def roast_moves(scout_id: str):
+async def roast_moves(scout_id: ResourceId):
     """The Critic suggests up to 5 defense moves, each citing box ids. One model call."""
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
@@ -140,7 +168,7 @@ async def roast_moves(scout_id: str):
 
 
 @router.get("/scout/{scout_id}")
-async def get_scout(scout_id: str):
+async def get_scout(scout_id: ResourceId):
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")

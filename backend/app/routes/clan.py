@@ -1,8 +1,12 @@
+from typing import Annotated
+
 import coc
 from fastapi import APIRouter, HTTPException
+from fastapi import Path as PathParam
 from starlette.concurrency import run_in_threadpool
 
 from app import war_targets
+from app.security import TAG_MAX_LENGTH
 from app.village import VillageError, _login, normalize_tag
 
 router = APIRouter()
@@ -16,7 +20,7 @@ def _war_data(war) -> dict:
 
 
 @router.get("/clan/{tag}/war/targets")
-async def war_target_suggestions(tag: str):
+async def war_target_suggestions(tag: Annotated[str, PathParam(max_length=TAG_MAX_LENGTH)]):
     """For the clan's current war: suggested attack targets, each with a transparent score. Encode the # as %23 in the URL."""
     try:
         clan_tag = normalize_tag(tag)

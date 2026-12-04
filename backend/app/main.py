@@ -1,7 +1,8 @@
 import logging
+from typing import Annotated
 
 import coc
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from app import db, llm, rules
 from app.config import settings
@@ -15,12 +16,13 @@ from app.routes.scout import router as scout_router
 from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
 
-from app.security import install_log_redaction  # noqa: E402
+from app.security import TAG_MAX_LENGTH, BodyLimitMiddleware, install_log_redaction  # noqa: E402
 
 install_log_redaction()  # no secret may reach a log line, even inside a traceback
 logger = logging.getLogger("war_council")
 
 app = FastAPI(title="War Council")
+app.add_middleware(BodyLimitMiddleware)
 app.include_router(scout_router)
 app.include_router(runs_router)
 app.include_router(memory_router)
@@ -54,7 +56,7 @@ async def usage():
 
 
 @app.get("/health/coc")
-async def health_coc(tag: str):
+async def health_coc(tag: Annotated[str, Query(max_length=TAG_MAX_LENGTH)]):
     try:
         tag = normalize_tag(tag)
     except VillageError as e:
