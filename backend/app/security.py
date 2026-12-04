@@ -3,6 +3,7 @@ request body limits, security headers and the per-IP rate limit. Kept in one sma
 import json
 import logging
 import re
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import HTTPException
@@ -43,6 +44,23 @@ def redact(text: str) -> str:
         text = text.replace(secret, REDACTED)
     text = _SECRET_PATTERNS[0].sub(REDACTED, text)
     return _SECRET_PATTERNS[1].sub(lambda m: f"{m.group(1)}={REDACTED}", text)
+
+
+class UnsafePathError(ValueError):
+    """A file name that would leave its folder (or is not a valid name at all)."""
+
+
+def safe_join(base: Path, name: str) -> Path:
+    """base / name, but only if the result is really inside base once symlinks and ".." are resolved.
+    Every file path built from a request value (a tag, an id, a hash) goes through this."""
+    try:
+        root = base.resolve()
+        candidate = (root / name).resolve()
+    except (OSError, ValueError) as e:  # for example an embedded NUL character
+        raise UnsafePathError("Not a valid file name.") from e
+    if candidate == root or not candidate.is_relative_to(root):
+        raise UnsafePathError("That file name is outside its folder.")
+    return candidate
 
 
 def _too_large(limit: int) -> HTTPException:

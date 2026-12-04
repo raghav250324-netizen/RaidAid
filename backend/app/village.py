@@ -3,12 +3,14 @@ Built from the official API. Fields the API cannot tell us stay None (= Unknown)
 hero upgrading status and army/spell capacity (these come from the village export, not built yet)."""
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import coc
 from coc.utils import correct_tag, is_valid_tag
 
 from app import db
 from app.config import BACKEND_DIR, settings
+from app.security import UnsafePathError, safe_join
 
 RULES_FILE = BACKEND_DIR.parent / "knowledge" / "village_rules.json"
 DEMO_PACK = BACKEND_DIR.parent / "demo_pack"
@@ -18,6 +20,14 @@ REPLAY_WARS = DEMO_PACK / "wars"  # the war windows we derived, saved the same w
 
 def _saved_name(tag: str) -> str:
     return tag.lstrip("#").upper() + ".json"
+
+
+def _replay_path(folder: Path, tag: str) -> Path:
+    """The saved-data file for a tag, guaranteed to be inside `folder` (tags are normalized earlier, this is the second lock)."""
+    try:
+        return safe_join(folder, _saved_name(tag))
+    except UnsafePathError:
+        raise VillageError("That player tag does not look right. Example: #2PP")
 
 # Facts only the village export can give. They stay None (= Unknown) until the export exists.
 EXPORT_KEYS = ("army_capacity", "spell_capacity", "builders", "lab", "lab_level", "resources", "storages", "buildings")
@@ -92,7 +102,7 @@ async def _login() -> coc.Client:
 
 async def fetch_village_state(tag: str) -> dict:
     if settings.replay:  # Replay: no network, only data saved from an earlier live read
-        path = REPLAY_PLAYERS / _saved_name(tag)
+        path = _replay_path(REPLAY_PLAYERS, tag)
         if not path.exists():
             raise VillageError("Replay mode is on and no saved data exists for this player. Set REPLAY=0 in backend/.env and read the player once to save it.")
         offline = coc.Client()
@@ -106,7 +116,7 @@ async def fetch_village_state(tag: str) -> dict:
         state = village_state_from_player(player)
         try:  # keep the raw response so the demo still works without the API
             REPLAY_PLAYERS.mkdir(parents=True, exist_ok=True)
-            (REPLAY_PLAYERS / _saved_name(tag)).write_text(json.dumps(player._raw_data), encoding="utf8")
+            _replay_path(REPLAY_PLAYERS, tag).write_text(json.dumps(player._raw_data), encoding="utf8")
         except (OSError, AttributeError, TypeError):
             pass
     except coc.NotFound:
@@ -130,7 +140,7 @@ async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
     """The clan's current war as [{start, end, state, source}] plus a note. Later wars are not known to the API, so they are Unknown.
     A live read is saved for Replay; with REPLAY=1 the saved result is served and the API is not called."""
     if settings.replay:
-        path = REPLAY_WARS / _saved_name(clan_tag)
+        path = _replay_path(REPLAY_WARS, clan_tag)
         if not path.exists():
             raise VillageError("Replay mode is on and no saved war data exists for this clan. Set REPLAY=0 in backend/.env and read the war once to save it.")
         saved = json.loads(path.read_text(encoding="utf8"))
@@ -138,7 +148,7 @@ async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
     result = await _fetch_war_windows_live(clan_tag)
     try:
         REPLAY_WARS.mkdir(parents=True, exist_ok=True)
-        (REPLAY_WARS / _saved_name(clan_tag)).write_text(json.dumps({"windows": result[0], "note": result[1]}), encoding="utf8")
+        _replay_path(REPLAY_WARS, clan_tag).write_text(json.dumps({"windows": result[0], "note": result[1]}), encoding="utf8")
     except OSError:
         pass
     return result

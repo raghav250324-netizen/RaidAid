@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app import db, rules
 from app.config import BACKEND_DIR, settings
+from app.security import safe_join
 
 REPLAY_DIR = BACKEND_DIR / "replay"
 MAX_CALLS = 50  # live calls per server run
@@ -65,7 +66,7 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     key = hashlib.sha256(
         b"|".join([model.encode(), prompt.encode(), json.dumps(schema.model_json_schema(), sort_keys=True).encode(), image or b""])
     ).hexdigest()
-    path: Path = REPLAY_DIR / f"{key}.json"
+    path: Path = safe_join(REPLAY_DIR, f"{key}.json")  # the key is a hash, so this is a second lock
 
     run_id = current_run.get()
     if path.exists():
