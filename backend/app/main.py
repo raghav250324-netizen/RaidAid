@@ -15,6 +15,9 @@ from app.routes.scout import router as scout_router
 from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
 
+from app.security import install_log_redaction  # noqa: E402
+
+install_log_redaction()  # no secret may reach a log line, even inside a traceback
 logger = logging.getLogger("war_council")
 
 app = FastAPI(title="War Council")
