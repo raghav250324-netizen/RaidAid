@@ -83,7 +83,7 @@ export function RiskCard({ run }: { run: Run | null }) {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{f.detail}</p>
-                    <p className="text-[11px] text-muted-foreground/80">Rule: {f.rule}</p>
+                    <p className="text-[11px] text-muted-foreground">Rule: {f.rule}</p>
                   </li>
                 );
               })}

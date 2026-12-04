@@ -30,7 +30,7 @@ export function AgentRoster({
         return (
           <Card
             key={agent.key}
-            className={status.state === "na" ? "opacity-60" : ""}
+            className={status.state === "na" ? "border-dashed" : ""}
             style={{ borderTop: `3px solid ${agent.color}` }}
           >
             <CardContent className="space-y-2 p-4">

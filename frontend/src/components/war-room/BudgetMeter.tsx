@@ -24,7 +24,7 @@ export function BudgetMeter({ usage }: { usage: Usage | null }) {
             {usage.live_calls}/{usage.max_live_calls}
           </span>
         </div>
-        <Progress value={pct} className="h-1.5" />
+        <Progress value={pct} className="h-1.5" aria-label="Live model calls used" />
       </TooltipTrigger>
       <TooltipContent>
         <p className="font-mono text-xs">

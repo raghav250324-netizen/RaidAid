@@ -72,7 +72,7 @@ export function VulnerabilityCard({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{f.detail}</p>
-                  <p className="text-[11px] text-muted-foreground/80">Formula: {f.formula}</p>
+                  <p className="text-[11px] text-muted-foreground">Formula: {f.formula}</p>
                 </li>
               ))}
             </ul>

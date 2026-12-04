@@ -1,0 +1,94 @@
+// Smoke test in a real browser, Replay mode, no network and no model key.
+//  1. The server says it is in Replay mode.
+//  2. The War Room's WebSocket delivers messages and the debate feed shows them.
+//  3. axe-core finds no serious or critical accessibility problem on each page.
+// Needs the API on :8000 started with REPLAY=1 on the QA fixture database, and the UI on :5173
+// (npm run dev, or `npx vite preview --port 5173 --strictPort` after a build). CI does this; see .github/workflows/tests.yml.
+// Locally:  cd backend; uv run python ../scripts/seed_qa.py   then start both, then   cd frontend; npm run smoke
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(path.join(root, "frontend", "package.json"));
+const { chromium } = require("playwright");
+const axeModule = require("@axe-core/playwright");
+const AxeBuilder = axeModule.AxeBuilder ?? axeModule.default;
+
+const BASE = process.env.BASE_URL ?? "http://localhost:5173";
+const API = process.env.API_URL ?? "http://localhost:8000";
+const RUN = process.env.RUN_ID ?? "qafixture01";
+const PAGES = [
+  "/scout",
+  `/war-room/${RUN}`,
+  `/blueprint/${RUN}`,
+  "/village",
+  "/targets",
+  "/rules",
+];
+
+let failed = false;
+const check = (ok: boolean, what: string) => {
+  if (!ok) failed = true;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}`);
+};
+
+const browser = await chromium.launch();
+const page = await (
+  await browser.newContext({ viewport: { width: 1366, height: 768 } })
+).newPage();
+const pageErrors: string[] = [];
+page.on("pageerror", (e: Error) => pageErrors.push(e.message));
+
+// 1. Replay mode
+const usage = await (await fetch(`${API}/usage`)).json();
+check(usage.replay_mode === true, "server is in Replay mode (REPLAY=1)");
+
+// 2. WebSocket frames reach the debate feed
+let frames = 0;
+page.on(
+  "websocket",
+  (ws: { url(): string; on(e: string, f: () => void): void }) => {
+    if (ws.url().includes(`/ws/runs/${RUN}`))
+      ws.on("framereceived", () => (frames += 1));
+  },
+);
+await page.goto(`${BASE}/war-room/${RUN}`, { waitUntil: "domcontentloaded" });
+const feed = page.getByRole("list", { name: "Agent events" });
+await feed.waitFor({ timeout: 15000 }).catch(() => {});
+for (let i = 0; i < 30 && frames === 0; i++) await page.waitForTimeout(200);
+const shown = await feed.locator("> li").count();
+check(frames > 0, `WebSocket delivered ${frames} message(s)`);
+check(shown > 0, `debate feed shows ${shown} event(s)`);
+check(shown <= frames, "feed shows no more events than the socket delivered");
+
+// 3. axe on each page: fail on serious or critical
+for (const url of PAGES) {
+  await page.goto(BASE + url, { waitUntil: "networkidle" });
+  await page.waitForTimeout(500);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  const bad = violations.filter(
+    (v: { impact: string }) =>
+      v.impact === "serious" || v.impact === "critical",
+  );
+  check(
+    bad.length === 0,
+    `axe ${url}: ${bad.length} serious/critical, ${violations.length - bad.length} minor`,
+  );
+  for (const v of bad) {
+    console.log(
+      `      ${v.impact} ${v.id}: ${v.help} (${v.nodes.length} element(s))`,
+    );
+    for (const n of v.nodes.slice(0, 3))
+      console.log(`        ${String(n.target)}`);
+  }
+}
+
+check(
+  pageErrors.length === 0,
+  `no uncaught page errors${pageErrors.length ? ": " + pageErrors[0] : ""}`,
+);
+await browser.close();
+process.exit(failed ? 1 : 0);
