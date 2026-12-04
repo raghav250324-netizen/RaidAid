@@ -238,3 +238,28 @@ export interface ReplanCard {
   verdict: string;
   replayed: boolean;
 }
+
+// ---- Roast My Base ----
+export interface VulnerabilityFactor {
+  id: string;
+  label: string;
+  formula: string;
+  vulnerability: number | null;
+  value: string;
+  detail: string;
+  unknown: boolean;
+}
+export interface Vulnerability {
+  score: number | null;
+  level: "Low" | "Medium" | "High" | null;
+  factors: VulnerabilityFactor[];
+  measured_factors: number;
+  key_defenses: number;
+  disclaimer: string;
+  bands: Record<string, string>;
+}
+export interface DefenseMove {
+  text: string;
+  box_ids: string[];
+  reason: string;
+}

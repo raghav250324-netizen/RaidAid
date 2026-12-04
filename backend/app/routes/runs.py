@@ -25,6 +25,7 @@ FINISHED = ("approved", "accepted_with_issues")
 class BattleRequest(BaseModel):
     scout_id: str
     player_tag: str
+    roast: bool = False  # Roast My Base: the map is the player's own base, the plan is the strongest attack against it
 
 
 class VillageRequest(BaseModel):
@@ -71,7 +72,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
 
     run = db.create_run(
         {"id": uuid.uuid4().hex[:12], "scout_id": body.scout_id, "player_tag": village["player_tag"], "player_name": village["name"], "town_hall": village["town_hall"],
-         "status": "running", "round": 0, "kind": "battle"}
+         "status": "running", "round": 0, "kind": "battle", "roast": body.roast}
     )
     state = {
         "run_id": run["id"],

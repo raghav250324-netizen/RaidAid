@@ -34,7 +34,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-import type { AgentEvent, Benchmark, Overlays, Plan, ReplanCard, Run, ScoutItem, ScoutMap, Usage } from "./types";
+import type { AgentEvent, Benchmark, DefenseMove, Overlays, Plan, ReplanCard, Run, ScoutItem, ScoutMap, Usage, Vulnerability } from "./types";
 
 export const api = {
   labels: () => request<{ labels: string[] }>("/scout/labels"),
@@ -47,8 +47,10 @@ export const api = {
   saveDraft: (id: string, items: ScoutItem[]) =>
     request<ScoutMap>(`/scout/${id}?confirm=false`, json("PUT", { items })),
   overlays: (id: string) => request<Overlays>(`/scout/${id}/overlays`),
-  startBattle: (scoutId: string, playerTag: string) =>
-    request<{ run_id: string }>("/runs/battle", json("POST", { scout_id: scoutId, player_tag: playerTag })),
+  vulnerability: (id: string) => request<Vulnerability>(`/scout/${id}/vulnerability`),
+  roastMoves: (id: string) => request<{ moves: DefenseMove[]; dropped: number; replayed: boolean }>(`/scout/${id}/roast-moves`, json("POST")),
+  startBattle: (scoutId: string, playerTag: string, roast = false) =>
+    request<{ run_id: string }>("/runs/battle", json("POST", { scout_id: scoutId, player_tag: playerTag, roast })),
   run: (id: string) => request<Run & { plans: { round: number; plan: Plan }[] }>(`/runs/${id}`),
   events: (id: string) => request<AgentEvent[]>(`/runs/${id}/events`),
   pause: (id: string) => request<unknown>(`/runs/${id}/pause`, json("POST")),

@@ -13,8 +13,9 @@ import { Toggle } from "@/components/ui/toggle";
 import { ScoutCanvas } from "@/components/scout/ScoutCanvas";
 import { DetectionList, OverlayPanel, SelectedEditor, SideCounts, WeakPoints } from "@/components/scout/ScoutPanels";
 import { api, ApiError } from "@/lib/api";
+import { RoastResults, VulnerabilityCard } from "@/components/roast/RoastPanels";
 import { itemsSignature } from "@/lib/geometry";
-import type { Overlays, ScoutItem, ScoutMap } from "@/lib/types";
+import type { DefenseMove, Overlays, ScoutItem, ScoutMap, Vulnerability } from "@/lib/types";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TAG_PATTERN = /^#?[0289PYLQGRJCUV]{3,}$/i; // characters allowed in Clash of Clans tags
@@ -23,7 +24,8 @@ type Step = "upload" | "scanning" | "review" | "starting";
 
 const message = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 
-export default function ScoutReview() {
+export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "roast" }) {
+  const roast = mode === "roast";
   const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -46,6 +48,11 @@ export default function ScoutReview() {
   const [showSpots, setShowSpots] = useState(false);
   const [overlays, setOverlays] = useState<Overlays | null>(null);
   const [overlaysLoading, setOverlaysLoading] = useState(false);
+  const [vuln, setVuln] = useState<Vulnerability | null>(null); // Roast My Base only
+  const [vulnLoading, setVulnLoading] = useState(false);
+  const [roastRunId, setRoastRunId] = useState<string | null>(null);
+  const [moves, setMoves] = useState<DefenseMove[] | null>(null);
+  const [movesLoading, setMovesLoading] = useState(false);
 
   useEffect(() => {
     api.labels().then((r) => setLabels(r.labels)).catch((e) => toast.error(message(e)));
@@ -125,6 +132,29 @@ export default function ScoutReview() {
     return () => { current = false; };
   }, [map?.id, step, pending, syncedSig, showRings, showSpots]);
 
+  // Roast My Base: the score is computed by the server from the saved boxes, so it follows every drag once the save is done.
+  useEffect(() => {
+    if (!roast || !map || step === "upload" || step === "scanning" || pending) return;
+    let current = true;
+    setVulnLoading(true);
+    api.vulnerability(map.id)
+      .then((v) => current && setVuln(v))
+      .catch((e) => current && toast.error(message(e)))
+      .finally(() => current && setVulnLoading(false));
+    return () => { current = false; };
+  }, [roast, map?.id, step, pending, syncedSig]);
+
+  const loadMoves = async (scoutId: string) => {
+    setMovesLoading(true);
+    try {
+      setMoves((await api.roastMoves(scoutId)).moves);
+    } catch (e) {
+      toast.error(message(e));
+    } finally {
+      setMovesLoading(false);
+    }
+  };
+
   const scan = async () => {
     const th = Number(townHall);
     if (!file) return setError("Choose a screenshot first.");
@@ -156,7 +186,14 @@ export default function ScoutReview() {
       setMap(confirmed);
       setItems(confirmed.items);
       setSyncedSig(itemsSignature(confirmed.items));
-      const { run_id } = await api.startBattle(confirmed.id, playerTag.trim());
+      const { run_id } = await api.startBattle(confirmed.id, playerTag.trim(), roast);
+      if (roast) {
+        toast.success("Planning the strongest attack against your base.");
+        setRoastRunId(run_id);
+        setStep("review");
+        loadMoves(confirmed.id);
+        return;
+      }
       toast.success("Map confirmed. The council is starting.");
       navigate(`/war-room/${run_id}`);
     } catch (e) {
@@ -172,6 +209,9 @@ export default function ScoutReview() {
     setOriginal([]);
     setSyncedSig("");
     setOverlays(null);
+    setVuln(null);
+    setRoastRunId(null);
+    setMoves(null);
     setFile(null);
     setImageUrl(null);
     setError(null);
@@ -188,8 +228,12 @@ export default function ScoutReview() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
       <header className="space-y-1">
-        <h1 className="font-title text-3xl">Scout review</h1>
-        <p className="text-sm text-muted-foreground">Check what the Base Scout found, fix any mistakes, then confirm the map to start the battle council.</p>
+        <h1 className="font-title text-3xl">{roast ? "Roast my base" : "Scout review"}</h1>
+        <p className="text-sm text-muted-foreground">
+          {roast
+            ? "Upload a screenshot of your own base. Check the boxes, then get the strongest attack against it, a vulnerability score and defense moves."
+            : "Check what the Base Scout found, fix any mistakes, then confirm the map to start the battle council."}
+        </p>
       </header>
 
       {error && (
@@ -222,7 +266,7 @@ export default function ScoutReview() {
             </div>
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="th">Enemy Town Hall level</Label>
+                <Label htmlFor="th">{roast ? "Your Town Hall level" : "Enemy Town Hall level"}</Label>
                 <Input id="th" inputMode="numeric" placeholder="e.g. 14" value={townHall} onChange={(e) => setTownHall(e.target.value)} disabled={step === "scanning"} />
                 <p className="text-xs text-muted-foreground">Used to flag defense counts above the Town Hall limit.</p>
               </div>
@@ -278,6 +322,8 @@ export default function ScoutReview() {
           </div>
 
           <aside className="space-y-4">
+            {roast && <VulnerabilityCard vuln={vuln} loading={vulnLoading || pending} />}
+            {roast && <RoastResults runId={roastRunId} moves={moves} movesLoading={movesLoading} onMovesRefresh={() => loadMoves(map.id)} onPick={setSelectedId} />}
             <WeakPoints weakPoints={map.weak_points} onHover={setHighlight} />
             <SideCounts map={map} items={items} dirty={pending} />
             <OverlayPanel overlays={overlays} showRings={showRings} showSpots={showSpots} onRings={setShowRings} onSpots={setShowSpots} loading={overlaysLoading || pending} />
@@ -296,7 +342,7 @@ export default function ScoutReview() {
                   <Input id="tag" placeholder="#2PP" value={playerTag} onChange={(e) => setPlayerTag(e.target.value)} disabled={step === "starting"} />
                 </div>
                 <Button className="w-full" onClick={confirm} disabled={step === "starting" || items.length === 0}>
-                  {step === "starting" ? <><Loader2 className="animate-spin" /> Starting…</> : "Confirm map and start"}
+                  {step === "starting" ? <><Loader2 className="animate-spin" /> Starting…</> : roast ? (roastRunId ? "Roast again with these boxes" : "Roast my base") : "Confirm map and start"}
                 </Button>
                 <Button variant="ghost" className="w-full" onClick={reset} disabled={step === "starting"}>Scan a different screenshot</Button>
               </CardContent>

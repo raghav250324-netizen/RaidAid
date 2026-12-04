@@ -7,7 +7,11 @@ from pydantic import BaseModel
 
 from app import db, llm
 from app.agents.scout import ALLOWED_LABELS, run_scout, validate_weak_points
+from starlette.concurrency import run_in_threadpool
+
+from app.agents.roast import run_roast_moves
 from app.checks.overlays import build_overlays
+from app.checks.vulnerability import compute_vulnerability
 from app.checks.scout_counts import build_scout_view
 
 router = APIRouter()
@@ -93,6 +97,30 @@ async def get_overlays(scout_id: str):
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
     return build_overlays(scout_map)
+
+
+@router.get("/scout/{scout_id}/vulnerability")
+async def get_vulnerability(scout_id: str):
+    """Base Vulnerability Score for the saved items (Roast My Base). Pure code, so it can be recomputed after every edit."""
+    scout_map = db.get_scout(scout_id)
+    if scout_map is None:
+        raise HTTPException(404, "Scout map not found.")
+    return compute_vulnerability(scout_map)
+
+
+@router.post("/scout/{scout_id}/roast-moves")
+async def roast_moves(scout_id: str):
+    """The Critic suggests up to 5 defense moves, each citing box ids. One model call."""
+    scout_map = db.get_scout(scout_id)
+    if scout_map is None:
+        raise HTTPException(404, "Scout map not found.")
+    if not scout_map["items"]:
+        raise HTTPException(409, "There are no defenses on the map to move.")
+    try:
+        moves, dropped, replayed = await run_in_threadpool(run_roast_moves, scout_map)
+    except llm.LLMError as e:
+        raise HTTPException(502, str(e))
+    return {"moves": moves, "dropped": dropped, "replayed": replayed}
 
 
 @router.get("/scout/{scout_id}")

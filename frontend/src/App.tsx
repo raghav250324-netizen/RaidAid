@@ -2,6 +2,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JudgeDrawer } from "@/components/judge/JudgeDrawer";
+import RoastMyBase from "@/pages/RoastMyBase";
 import ScoutReview from "@/pages/ScoutReview";
 import WarRoom from "@/pages/WarRoom";
 
@@ -17,6 +18,7 @@ export default function App() {
             <Link to="/" className="mr-4 font-title text-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">War Council</Link>
             <NavLink to="/scout" className={navClass}>Scout review</NavLink>
             <NavLink to="/war-room" className={navClass}>War Room</NavLink>
+            <NavLink to="/roast" className={navClass}>Roast my base</NavLink>
             <JudgeDrawer />
           </nav>
         </header>
@@ -24,6 +26,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/scout" replace />} />
             <Route path="/scout" element={<ScoutReview />} />
+            <Route path="/roast" element={<RoastMyBase />} />
             <Route path="/war-room" element={<WarRoom />} />
             <Route path="/war-room/:runId" element={<WarRoom />} />
             <Route path="*" element={<Navigate to="/scout" replace />} />
