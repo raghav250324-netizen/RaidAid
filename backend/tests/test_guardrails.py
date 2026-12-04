@@ -86,7 +86,7 @@ class FakeGenai:
 def live(env, monkeypatch):
     calls = []
     monkeypatch.setattr(llm, "REPLAY_DIR", env / "replay")
-    monkeypatch.setattr(llm.genai, "Client", lambda api_key: FakeGenai(calls))
+    monkeypatch.setattr(llm.genai, "Client", lambda api_key, http_options=None: FakeGenai(calls))
     monkeypatch.setattr(llm.settings, "gemini_api_key", "key")
     monkeypatch.setattr(llm.settings, "replay", False)
     return calls

@@ -1,6 +1,7 @@
 """VillageState: what the player actually has unlocked, at real levels.
 Built from the official API. Fields the API cannot tell us stay None (= Unknown):
 hero upgrading status and army/spell capacity (these come from the village export, not built yet)."""
+import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -90,9 +91,9 @@ def merge_known(fresh: dict, previous: dict | None) -> dict:
 async def _login() -> coc.Client:
     if not settings.coc_email or not settings.coc_password:
         raise VillageError("COC_EMAIL and COC_PASSWORD are not set in backend/.env")
-    client = coc.Client(raw_attribute=True)  # keeps the raw API response so it can be saved for Replay
+    client = coc.Client(raw_attribute=True, timeout=settings.coc_timeout_seconds)  # raw_attribute keeps the raw API response so it can be saved for Replay
     try:
-        await client.login(settings.coc_email, settings.coc_password)
+        await asyncio.wait_for(client.login(settings.coc_email, settings.coc_password), settings.coc_timeout_seconds)
     except coc.InvalidCredentials:
         raise VillageError("Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD.")
     except Exception:

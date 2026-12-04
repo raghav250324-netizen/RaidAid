@@ -3,6 +3,7 @@ request body limits, security headers and the per-IP rate limit. Kept in one sma
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -101,6 +102,86 @@ class BodyLimitMiddleware:
     async def _reject(send: Send, limit: int) -> None:
         body = json.dumps({"detail": _too_large(limit).detail}).encode()
         await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+
+SECURITY_HEADERS = [
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"x-frame-options", b"DENY"),
+    # The API only serves JSON and images; the interactive docs (/docs) load their assets from a CDN, so they get a looser policy.
+    (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"),
+]
+DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+DOCS_CSP = b"frame-ancestors 'none'; base-uri 'none'"
+
+
+class SecurityHeadersMiddleware:
+    """Adds the basic security headers to every HTTP response."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        docs = scope["path"].startswith(DOCS_PATHS)
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                names = {name for name, _ in message.get("headers", [])}
+                extra = [(n, DOCS_CSP if (docs and n == b"content-security-policy") else v) for n, v in SECURITY_HEADERS if n not in names]
+                message = {**message, "headers": [*message.get("headers", []), *extra]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+# ---- per-IP rate limit on the endpoints that start work or call a model ----
+RATE_WINDOW_SECONDS = 60.0
+RATE_LIMITED_PREFIXES = ("/scout", "/runs", "/village")  # POST only; reads, the WebSocket and /health are never limited
+_hits: dict[str, list[float]] = {}
+
+
+def reset_rate_limits() -> None:
+    _hits.clear()
+
+
+def rate_limit_hit(ip: str, now: float, limit: int) -> int | None:
+    """Record a request. Returns None if allowed, otherwise the seconds until the client may try again."""
+    if limit <= 0:
+        return None
+    recent = [t for t in _hits.get(ip, []) if now - t < RATE_WINDOW_SECONDS]
+    if len(recent) >= limit:
+        _hits[ip] = recent
+        return max(1, int(RATE_WINDOW_SECONDS - (now - recent[0])) + 1)
+    recent.append(now)
+    _hits[ip] = recent
+    if len(_hits) > 10_000:  # a memory guard: forget clients with nothing recent
+        for key in [k for k, v in _hits.items() if not v or now - v[-1] >= RATE_WINDOW_SECONDS]:
+            del _hits[key]
+    return None
+
+
+class RateLimitMiddleware:
+    """At most `settings.rate_limit_per_minute` POSTs per client IP to the endpoints that start runs, scans or imports."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST" or not scope["path"].startswith(RATE_LIMITED_PREFIXES):
+            await self.app(scope, receive, send)
+            return
+        ip = (scope.get("client") or ("unknown", 0))[0]
+        wait = rate_limit_hit(ip, time.monotonic(), settings.rate_limit_per_minute)
+        if wait is None:
+            await self.app(scope, receive, send)
+            return
+        body = json.dumps({"detail": f"Too many requests. Wait {wait} seconds and try again."}).encode()
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()), (b"retry-after", str(wait).encode())]
+        await send({"type": "http.response.start", "status": 429, "headers": headers})
         await send({"type": "http.response.body", "body": body})
 
 

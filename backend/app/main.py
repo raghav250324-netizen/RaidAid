@@ -1,8 +1,11 @@
+import asyncio
 import logging
 from typing import Annotated
 
 import coc
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import db, llm, rules
 from app.config import settings
@@ -16,13 +19,42 @@ from app.routes.scout import router as scout_router
 from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
 
-from app.security import TAG_MAX_LENGTH, BodyLimitMiddleware, install_log_redaction  # noqa: E402
+from app.security import (  # noqa: E402
+    SECURITY_HEADERS,
+    TAG_MAX_LENGTH,
+    BodyLimitMiddleware,
+    RateLimitMiddleware,
+    SecurityHeadersMiddleware,
+    install_log_redaction,
+)
 
 install_log_redaction()  # no secret may reach a log line, even inside a traceback
 logger = logging.getLogger("war_council")
 
 app = FastAPI(title="War Council")
+# The last middleware added is the outermost: headers wrap everything, then CORS, then the rate limit, then the body limit.
 app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins(),  # only the configured frontend (FRONTEND_ORIGIN), never "*"
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Content-Type"],
+)
+app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Any bug we did not foresee: log it (redacted) and answer with a plain message, never a stack trace."""
+    logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+    return JSONResponse(
+        {"detail": "Something went wrong on the server. Try again."},
+        status_code=500,
+        headers={n.decode(): v.decode() for n, v in SECURITY_HEADERS},
+    )
+
+
 app.include_router(scout_router)
 app.include_router(runs_router)
 app.include_router(memory_router)
@@ -63,9 +95,9 @@ async def health_coc(tag: Annotated[str, Query(max_length=TAG_MAX_LENGTH)]):
         raise HTTPException(400, str(e))
     if not settings.coc_email or not settings.coc_password:
         raise HTTPException(503, "COC_EMAIL and COC_PASSWORD are not set in backend/.env")
-    client = coc.Client()
+    client = coc.Client(timeout=settings.coc_timeout_seconds)
     try:
-        await client.login(settings.coc_email, settings.coc_password)
+        await asyncio.wait_for(client.login(settings.coc_email, settings.coc_password), settings.coc_timeout_seconds)
         player = await client.get_player(tag.strip())
         return {"tag": player.tag, "name": player.name}
     except coc.NotFound:
