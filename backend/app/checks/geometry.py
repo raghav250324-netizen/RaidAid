@@ -1,6 +1,7 @@
 """Small 2D helpers (pure code, no LLM): convex hulls, point-in-polygon, circle polygons, distance to a box, polylines and clusters.
 Points are (x, y) tuples. Kept separate so the checks that draw on the map (range rings, trap zones, paths) share one set of geometry."""
 
+import itertools
 import math
 
 Point = tuple[float, float]
@@ -65,7 +66,7 @@ def dist_to_box(p: Point, box: tuple[float, float, float, float]) -> float:
 def sample_polyline(points: list[Point], step: float) -> list[Point]:
     """Points every `step` along the polyline, including its start."""
     out: list[Point] = []
-    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+    for (x1, y1), (x2, y2) in itertools.pairwise(points):
         length = math.hypot(x2 - x1, y2 - y1)
         n = max(1, int(length // step))
         out += [(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n) for i in range(n)]

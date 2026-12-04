@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +20,7 @@ from app.main import app
 from app.routes import runs as runs_route
 from tests.test_council import HIGH
 
-NOW = datetime(2030, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2030, 1, 1, tzinfo=UTC)
 RULES = {
     "horizon_days": 7,
     "heroes_ready_hours_before_war": 12,

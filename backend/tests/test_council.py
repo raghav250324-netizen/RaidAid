@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import db, llm
+from app.agents.scout import ALLOWED_LABELS
 from app.checks.army import validate_plan
 from app.checks.scout_counts import build_scout_view
-from app.agents.scout import ALLOWED_LABELS
 from app.council import graph
 from app.council.state import Briefing, Critique, Plan
 from app.main import app

@@ -61,6 +61,8 @@ def test_env_example_has_no_secret_values():
     secret_names = ("COC_EMAIL", "COC_PASSWORD", "GEMINI_API_KEY")
     lines = (BACKEND_DIR / ".env.example").read_text(encoding="utf8").splitlines()
     values = {
-        l.split("=", 1)[0]: l.split("=", 1)[1] for l in lines if "=" in l and not l.startswith("#")
+        ln.split("=", 1)[0]: ln.split("=", 1)[1]
+        for ln in lines
+        if "=" in ln and not ln.startswith("#")
     }
     assert all(values.get(name, "") == "" for name in secret_names)

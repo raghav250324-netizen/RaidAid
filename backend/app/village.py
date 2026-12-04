@@ -4,7 +4,7 @@ hero upgrading status and army/spell capacity (these come from the village expor
 
 import asyncio
 import json
-from datetime import timezone
+from datetime import UTC
 from pathlib import Path
 
 import coc
@@ -31,7 +31,7 @@ def _replay_path(folder: Path, tag: str) -> Path:
     try:
         return safe_join(folder, _saved_name(tag))
     except UnsafePathError:
-        raise VillageError("That player tag does not look right. Example: #2PP")
+        raise VillageError("That player tag does not look right. Example: #2PP") from None
 
 
 # Facts only the village export can give. They stay None (= Unknown) until the export exists.
@@ -133,9 +133,11 @@ async def _login() -> coc.Client:
             client.login(settings.coc_email, settings.coc_password), settings.coc_timeout_seconds
         )
     except coc.InvalidCredentials:
-        raise VillageError("Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD.")
-    except Exception:
-        raise VillageError("Could not reach the Clash of Clans API. Try again.")
+        raise VillageError(
+            "Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD."
+        ) from None
+    except Exception:  # noqa: BLE001 - any CoC API failure becomes one friendly message
+        raise VillageError("Could not reach the Clash of Clans API. Try again.") from None
     return client
 
 
@@ -165,9 +167,9 @@ async def fetch_village_state(tag: str) -> dict:
         except (OSError, AttributeError, TypeError):
             pass
     except coc.NotFound:
-        raise VillageError("Player not found. Check the tag.")
-    except Exception:
-        raise VillageError("Could not reach the Clash of Clans API. Try again.")
+        raise VillageError("Player not found. Check the tag.") from None
+    except Exception:  # noqa: BLE001 - any CoC API failure becomes one friendly message
+        raise VillageError("Could not reach the Clash of Clans API. Try again.") from None
     finally:
         await client.close()
     state = merge_known(state, db.latest_village_state(state["player_tag"]))
@@ -177,7 +179,7 @@ async def fetch_village_state(tag: str) -> dict:
 
 def _utc(ts) -> str:
     dt = ts.time
-    dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
     return dt.isoformat()
 
 
@@ -208,11 +210,13 @@ async def _fetch_war_windows_live(clan_tag: str) -> tuple[list[dict], str]:
     try:
         war = await client.get_current_war(clan_tag)
     except coc.NotFound:
-        raise VillageError("Clan not found. Check the clan tag.")
+        raise VillageError("Clan not found. Check the clan tag.") from None
     except coc.PrivateWarLog:
         return [], "The clan's war log is private, so the war schedule is Unknown."
-    except Exception:
-        raise VillageError("Could not read the clan's war from the Clash of Clans API. Try again.")
+    except Exception:  # noqa: BLE001 - any CoC API failure becomes one friendly message
+        raise VillageError(
+            "Could not read the clan's war from the Clash of Clans API. Try again."
+        ) from None
     finally:
         await client.close()
     if war is None or war.state not in ("preparation", "inWar"):
@@ -238,11 +242,13 @@ async def fetch_player_attack(clan_tag: str, player_tag: str) -> dict:
     try:
         war = await client.get_current_war(clan_tag)
     except coc.NotFound:
-        raise VillageError("Clan not found. Check the clan tag.")
+        raise VillageError("Clan not found. Check the clan tag.") from None
     except coc.PrivateWarLog:
-        raise VillageError("The clan's war log is private, so the attack cannot be read.")
-    except Exception:
-        raise VillageError("Could not read the clan's war from the Clash of Clans API. Try again.")
+        raise VillageError("The clan's war log is private, so the attack cannot be read.") from None
+    except Exception:  # noqa: BLE001 - any CoC API failure becomes one friendly message
+        raise VillageError(
+            "Could not read the clan's war from the Clash of Clans API. Try again."
+        ) from None
     finally:
         await client.close()
     member = war.get_member(player_tag) if war is not None else None
@@ -261,9 +267,9 @@ def load_rules() -> dict:
             RULES_FILE.read_text(encoding="utf-8-sig")
         )  # utf-8-sig: Windows editors often add a BOM
     except FileNotFoundError:
-        raise VillageError("knowledge/village_rules.json is missing.")
+        raise VillageError("knowledge/village_rules.json is missing.") from None
     except ValueError:
-        raise VillageError("knowledge/village_rules.json is not valid JSON.")
+        raise VillageError("knowledge/village_rules.json is not valid JSON.") from None
     from app import rules as player_rules
 
     rules["heroes_ready_hours_before_war"] = player_rules.load()[

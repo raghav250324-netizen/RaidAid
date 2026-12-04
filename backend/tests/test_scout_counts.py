@@ -1,6 +1,7 @@
-import coc
 import json
 import os
+
+import coc
 
 from app.agents.scout import ALLOWED_LABELS, validate_weak_points
 from app.checks.scout_counts import build_scout_view, count_flags, side_of
@@ -17,7 +18,8 @@ def item(id_, label, cx, cy):
 
 def test_allowed_labels_are_real_building_names():
     path = os.path.join(os.path.dirname(coc.__file__), "static", "static_data.json")
-    names = {b["name"] for b in json.load(open(path, encoding="utf8"))["buildings"]}
+    with open(path, encoding="utf8") as f:
+        names = {b["name"] for b in json.load(f)["buildings"]}
     assert set(ALLOWED_LABELS) <= names
 
 

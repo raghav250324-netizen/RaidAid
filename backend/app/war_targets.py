@@ -66,7 +66,7 @@ async def fetch_profiles(client, tags: list[str]) -> tuple[dict[str, dict | None
             try:
                 profile = profile_from_player(await client.get_player(tag))
             except (
-                Exception
+                Exception  # noqa: BLE001
             ):  # not found, maintenance, rate limited: that member's hero levels stay Unknown
                 stats["unknown"] += 1
                 return tag, None

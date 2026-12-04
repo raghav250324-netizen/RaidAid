@@ -102,7 +102,7 @@ def build_attack_script(run_id: str) -> None:
                     else {}
                 ),
             }
-            new, replayed = llm.generate(
+            new, _replayed = llm.generate(
                 model=settings.text_model,
                 prompt=load_prompt("strategist_script")
                 + "\n\nDATA:\n"

@@ -4,12 +4,13 @@
 Everything saved is measured here (counts, seconds, model calls, tokens); nothing is typed in.
 Run it with:  cd backend; uv run python ../scripts/benchmark.py"""
 
+import itertools
 import json
 import tempfile
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -176,7 +177,7 @@ def _loop_log(run_id: str) -> list[dict]:
             rounds[-1]["objections"] = ev["data"]["objections"]
             rounds[-1]["verdict"] = ev["data"]["verdict"]
     by_round = {p["round"]: p["plan"] for p in plans}
-    for prev, cur in zip(rounds, rounds[1:]):
+    for prev, cur in itertools.pairwise(rounds):
         a, b = by_round.get(prev["round"]), by_round.get(cur["round"])
         if a and b:
             cur["changed_fields"] = [k for k in b if k != "answers" and a.get(k) != b.get(k)]
@@ -312,7 +313,7 @@ def run_benchmark(
             skipped.append(
                 {
                     "name": path.name,
-                    "reason": "no matching demo_pack/ground_truth/%s.json" % path.stem,
+                    "reason": f"no matching demo_pack/ground_truth/{path.stem}.json",
                 }
             )
             continue
@@ -341,11 +342,13 @@ def run_benchmark(
                 entry["approaches"][name] = {"error": str(e)}
         images.append(entry)
 
-    ok = lambda name: [
-        i["approaches"][name] for i in images if "detection" in i["approaches"].get(name, {})
-    ]
+    def ok(name):
+        return [
+            i["approaches"][name] for i in images if "detection" in i["approaches"].get(name, {})
+        ]
+
     result = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "mode": "replay" if settings.replay else "live",
         "note": "Tokens are only counted for live model calls; replayed calls cost no tokens and their latency is not a model latency.",
         "village_source": "provided"

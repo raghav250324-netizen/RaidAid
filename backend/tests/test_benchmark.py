@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import benchmark, db, llm
-from app.agents.scout import Detection, DetectedItem, SideCount, WeakPoint, WeakPoints
+from app.agents.scout import DetectedItem, Detection, SideCount, WeakPoint, WeakPoints
 from app.benchmark import BaselineResult, categorize_errors, detection_metrics
 from app.council.state import Briefing, Critique, Plan
 from app.main import app
@@ -187,7 +187,7 @@ def test_benchmark_end_to_end_with_fake_model(tmp_path, monkeypatch):
     )
     assert (
         pack / "benchmark.json"
-    ).exists() and db.DB_PATH == tmp_path / "app.db"  # app database path restored
+    ).exists() and tmp_path / "app.db" == db.DB_PATH  # app database path restored
 
 
 def test_benchmark_without_village_measures_detection_only(tmp_path, monkeypatch):

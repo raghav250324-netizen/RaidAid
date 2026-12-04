@@ -97,7 +97,7 @@ def unknown_fields(raw, parsed, path: str = "") -> list[str]:
             else:
                 found += unknown_fields(v, parsed[k], f"{path}{k}.")
     elif isinstance(raw, list) and isinstance(parsed, list):
-        for i, (r, p) in enumerate(zip(raw, parsed)):
+        for i, (r, p) in enumerate(zip(raw, parsed, strict=False)):
             found += unknown_fields(r, p, f"{path}{i}.")
     return found
 

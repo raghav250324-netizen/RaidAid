@@ -2,6 +2,7 @@ import threading
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app import db, events, llm, memory
 from app.council import graph
@@ -96,9 +97,8 @@ def test_websocket_sends_past_events_then_new_ones(env, monkeypatch):
 
 
 def test_websocket_unknown_run_is_closed(env):
-    with pytest.raises(Exception):
-        with client.websocket_connect("/ws/runs/nope") as ws:
-            ws.receive_json()
+    with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws/runs/nope") as ws:
+        ws.receive_json()
 
 
 # ---- pause / resume ----
@@ -277,7 +277,7 @@ def test_outcome_writes_a_lesson_and_memory_returns_it(env, monkeypatch):
     }
 
     lessons = client.get("/memory").json()["lessons"]
-    assert [l["text"] for l in lessons] == [
+    assert [x["text"] for x in lessons] == [
         "Entering at 3 o'clock with the funnel on top gave 2 stars."
     ] and lessons[0]["town_hall"] == 10
     assert client.get("/memory?town_hall=11").json()["lessons"] == []

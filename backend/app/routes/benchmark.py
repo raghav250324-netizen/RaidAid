@@ -22,4 +22,4 @@ async def get_benchmark():
     except ValueError:
         raise HTTPException(
             500, f"demo_pack/benchmark.json is not valid JSON. Run it again: {COMMAND}"
-        )
+        ) from None

@@ -35,18 +35,20 @@ async def war_target_suggestions(tag: Annotated[str, PathParam(max_length=TAG_MA
         clan_tag = normalize_tag(tag)
         client = await _login()
     except VillageError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
     try:
         try:
             war = await client.get_current_war(clan_tag)
         except coc.NotFound:
-            raise HTTPException(404, "Clan not found. Check the clan tag.")
+            raise HTTPException(404, "Clan not found. Check the clan tag.") from None
         except coc.PrivateWarLog:
-            raise HTTPException(409, "The clan's war log is private, so the war cannot be read.")
-        except Exception:
+            raise HTTPException(
+                409, "The clan's war log is private, so the war cannot be read."
+            ) from None
+        except Exception:  # noqa: BLE001 - any CoC API failure becomes one friendly message
             raise HTTPException(
                 502, "Could not read the clan's war from the Clash of Clans API. Try again."
-            )
+            ) from None
         if war is None or war.state not in ("preparation", "inWar"):
             raise HTTPException(409, "The clan is not in a war right now.")
         data = _war_data(war)

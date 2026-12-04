@@ -1,7 +1,7 @@
 """Memory across runs: outcomes (what really happened) and lessons (one line the Critic learned).
 The `runs` table lives in app/db.py; outcomes and lessons point at it by run_id."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import db
 
@@ -23,7 +23,7 @@ def _conn():
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def save_outcome(run_id: str, stars: int, destruction: float, source: str) -> int | None:
@@ -34,7 +34,7 @@ def save_outcome(run_id: str, stars: int, destruction: float, source: str) -> in
                 "INSERT INTO outcomes (run_id, stars, destruction, source, created_at) VALUES (?, ?, ?, ?, ?)",
                 (run_id, stars, destruction, source, _now()),
             )
-        except Exception:  # UNIQUE(run_id)
+        except Exception:  # noqa: BLE001 - UNIQUE(run_id) violation: outcome already recorded
             return None
     return cur.lastrowid
 
@@ -45,7 +45,11 @@ def get_outcome(run_id: str) -> dict | None:
             "SELECT id, run_id, stars, destruction, source FROM outcomes WHERE run_id = ?",
             (run_id,),
         ).fetchone()
-    return dict(zip(("id", "run_id", "stars", "destruction", "source"), row)) if row else None
+    return (
+        dict(zip(("id", "run_id", "stars", "destruction", "source"), row, strict=False))
+        if row
+        else None
+    )
 
 
 def add_lesson(run_id: str, town_hall: int, text: str, outcome_id: int) -> None:
@@ -62,8 +66,8 @@ def recent_lessons(town_hall: int | None = None, n: int = 3) -> list[dict]:
     if town_hall is not None:
         sql, args = sql + " WHERE town_hall = ?", [town_hall]
     with _conn() as c:
-        rows = c.execute(sql + " ORDER BY id DESC LIMIT ?", args + [n]).fetchall()
-    return [dict(zip(("run_id", "town_hall", "text", "created_at"), r)) for r in rows]
+        rows = c.execute(sql + " ORDER BY id DESC LIMIT ?", [*args, n]).fetchall()
+    return [dict(zip(("run_id", "town_hall", "text", "created_at"), r, strict=False)) for r in rows]
 
 
 def lessons_for(town_hall: int, n: int = 3) -> list[dict]:
@@ -78,4 +82,4 @@ def lessons_for(town_hall: int, n: int = 3) -> list[dict]:
 
 def lesson_texts(town_hall: int, n: int = 3) -> list[str]:
     """What the Strategist and Village Optimizer get in their prompts."""
-    return [l["text"] for l in recent_lessons(town_hall, n)]
+    return [lesson["text"] for lesson in recent_lessons(town_hall, n)]

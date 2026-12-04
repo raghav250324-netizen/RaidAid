@@ -72,7 +72,10 @@ def trap_zones(
     if not tile_px or not items:
         return []
     boxes = [_px_box(i, width, height) for i in items]
-    px = lambda pts: [(x / 1000 * width, y / 1000 * height) for x, y in pts]
+
+    def px(pts):
+        return [(x / 1000 * width, y / 1000 * height) for x, y in pts]
+
     zones: list[dict] = []
 
     def add(kind: str, polygon: list[Point], hole: list[Point] | None = None, note: str = ""):
@@ -88,7 +91,8 @@ def trap_zones(
             }
         )
 
-    open_ground = lambda p: min(dist_to_box(p, b) for b in boxes) > GAP_TILES * tile_px
+    def open_ground(p):
+        return min(dist_to_box(p, b) for b in boxes) > GAP_TILES * tile_px
 
     # 1. open gaps along the planned paths
     found = 0

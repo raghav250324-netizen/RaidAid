@@ -45,7 +45,8 @@ def scout(counts=(1, 0, 3, 2)):
         "image_size": [1000, 1000],
         "weak_points": [{"entry_zone": "3"}],
         "side_counts": {
-            s: {"total": n, "by_label": {}} for s, n in zip(("12", "3", "6", "9"), counts)
+            s: {"total": n, "by_label": {}}
+            for s, n in zip(("12", "3", "6", "9"), counts, strict=False)
         },
     }
 
@@ -109,10 +110,10 @@ def test_heroes_factor():
     ok = [{"name": "Barbarian King", "upgrading": False}]
     assert heroes_factor({"heroes": ok})["points"] == 0
     assert (
-        heroes_factor({"heroes": ok + [{"name": "Archer Queen", "upgrading": None}]})["points"] == 1
+        heroes_factor({"heroes": [*ok, {"name": "Archer Queen", "upgrading": None}]})["points"] == 1
     )
     assert (
-        heroes_factor({"heroes": ok + [{"name": "Archer Queen", "upgrading": True}]})["points"] == 2
+        heroes_factor({"heroes": [*ok, {"name": "Archer Queen", "upgrading": True}]})["points"] == 2
     )
     assert heroes_factor({"heroes": []})["points"] == 2
 
@@ -150,7 +151,7 @@ def test_what_if_changes_the_entry_side_factor():
     after = compute_risk(plan(entry_side="6"), scout(), village, [], [], [])
     changed = {
         a["id"]: (b["points"], a["points"])
-        for b, a in zip(before["factors"], after["factors"])
+        for b, a in zip(before["factors"], after["factors"], strict=False)
         if b["points"] != a["points"]
     }
     assert changed == {"entry_side": (0, 2)}

@@ -142,7 +142,7 @@ def test_player_replay_serves_saved_data_and_says_what_is_missing(env, monkeypat
     monkeypatch.setattr(settings, "replay", True)
     with pytest.raises(
         VillageError,
-        match="Replay mode is on and no saved data exists for this player. Set REPLAY=0",
+        match=r"Replay mode is on and no saved data exists for this player\. Set REPLAY=0",
     ):
         asyncio.run(fetch_village_state("#2PP"))
     (env / "players").mkdir()

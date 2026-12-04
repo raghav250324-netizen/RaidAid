@@ -16,16 +16,16 @@ from app.checks.callouts import economy_callouts, progression_briefing
 from app.checks.conflicts import find_conflicts
 from app.checks.schedule import build_schedule, validate_ranking
 from app.council.graph import (
+    CODE,
+    CRITIC,
     MAX_ROUNDS,
     _blocking,
     _live,
+    _unresolved,
     ask_human_node,
     escalate_node,
     pausable,
     rejected_node,
-    _unresolved,
-    CODE,
-    CRITIC,
 )
 from app.council.state import VillageRunState
 from app.events import emit

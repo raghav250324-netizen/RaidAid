@@ -37,4 +37,4 @@ async def put_rules(body: RulesBody):
     try:
         return _payload(rules.save(body.model_dump()))
     except rules.RulesError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None

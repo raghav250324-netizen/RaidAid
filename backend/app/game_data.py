@@ -1,7 +1,7 @@
 """Static game facts. Never invent values: unknown stays None and is shown as "Unknown"."""
 
 import json
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import coc
@@ -45,7 +45,7 @@ def _static() -> dict:
     return json.loads(path.read_text(encoding="utf8"))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _definition(kind: str, name: str) -> dict | None:
     for entry in _static()[_SECTION[kind]]:
         if entry["name"] == name and entry.get("village", "home") == "home":

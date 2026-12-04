@@ -3,8 +3,8 @@
 import pytest
 
 from app import db, llm
-from app.agents.script import build_attack_script
 from app.agents.scout import ALLOWED_LABELS
+from app.agents.script import build_attack_script
 from app.checks.scout_counts import build_scout_view
 from app.council import graph
 from app.council.state import Critique, Plan, VillageRanking

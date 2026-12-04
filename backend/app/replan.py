@@ -129,7 +129,7 @@ def build_replan(run: dict, scout_map: dict, request: ReplanRequest, strategies:
     }
     box_ids = {i["id"] for i in scout_map["items"]}
     replayed_all, suggestion, errors = True, None, []
-    for attempt in range(2):  # one retry when code finds a broken rule
+    for _attempt in range(2):  # one retry when code finds a broken rule
         prompt_data = {
             **data,
             **(

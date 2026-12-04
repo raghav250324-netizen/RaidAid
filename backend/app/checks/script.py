@@ -505,7 +505,7 @@ def path_findings(script: dict, scout_map: dict) -> list[dict]:
         centres = [list(_centre(items[b])) for b in w["target_box_ids"] if b in items]
         if w["deploy_points"]:
             routes.append(
-                (w["id"], [[w["deploy_points"][0]["x"], w["deploy_points"][0]["y"]]] + centres)
+                (w["id"], [[w["deploy_points"][0]["x"], w["deploy_points"][0]["y"]], *centres])
             )
     boxes = {
         i: (

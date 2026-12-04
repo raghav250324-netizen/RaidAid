@@ -50,7 +50,7 @@ async def run_events(ws: WebSocket, run_id: str):
     try:
         async for event in stream(run_id, disconnected):
             await ws.send_json(event)
-    except Exception:
-        pass  # client went away mid-send
+    except Exception:  # noqa: BLE001, S110 - client went away mid-send
+        pass
     finally:
         disconnected.cancel()

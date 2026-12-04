@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import db, llm
-from app.agents.scout import Detection, DetectedItem, SideCount, WeakPoint, WeakPoints
+from app.agents.scout import DetectedItem, Detection, SideCount, WeakPoint, WeakPoints
 from app.main import app
 
 client = TestClient(app)

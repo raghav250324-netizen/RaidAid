@@ -18,9 +18,8 @@ def env(tmp_path, monkeypatch):
 
 
 def close_code(path, **kw):
-    with pytest.raises(WebSocketDisconnect) as e:
-        with client.websocket_connect(path, **kw) as ws:
-            ws.receive_json()
+    with pytest.raises(WebSocketDisconnect) as e, client.websocket_connect(path, **kw) as ws:
+        ws.receive_json()
     return e.value.code
 
 
@@ -44,9 +43,11 @@ def test_a_long_id_is_a_bad_request_not_a_lookup(env, monkeypatch):
 
 
 def test_a_foreign_origin_is_refused(env):
-    with pytest.raises(WebSocketDisconnect) as e:
-        with client.websocket_connect("/ws/runs/r1", headers={"origin": "https://evil.example"}):
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as e,
+        client.websocket_connect("/ws/runs/r1", headers={"origin": "https://evil.example"}),
+    ):
+        pass
     assert e.value.code == 4403
 
 

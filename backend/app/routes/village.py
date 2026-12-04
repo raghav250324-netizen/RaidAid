@@ -43,19 +43,19 @@ async def import_village(
     try:
         export = json.loads(raw)
     except RecursionError:  # absurdly deep nesting
-        raise HTTPException(400, "That JSON is nested too deeply to be a village export.")
+        raise HTTPException(400, "That JSON is nested too deeply to be a village export.") from None
     except ValueError:
         raise HTTPException(
             400,
             "That is not valid JSON. Copy the whole export again, from the first { to the last }.",
-        )
+        ) from None
     if isinstance(export, dict) and export.get(
         "buildings"
     ):  # an empty or missing list gets parse_export's own message below
         try:
             ExportShape.model_validate(export)
         except ValidationError:
-            raise HTTPException(400, NOT_AN_EXPORT)
+            raise HTTPException(400, NOT_AN_EXPORT) from None
     if isinstance(export, dict) and player_tag and not export.get("tag"):
         export["tag"] = player_tag
     try:
@@ -66,7 +66,7 @@ async def import_village(
             else None,
         )
     except VillageError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
     db.save_village_state(state)
     return {
         "player_tag": state["player_tag"],

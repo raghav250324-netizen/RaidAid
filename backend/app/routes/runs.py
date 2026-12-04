@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
@@ -8,16 +8,16 @@ from starlette.concurrency import run_in_threadpool
 
 from app import db, llm, memory
 from app import rules as player_rules
-from app.checks.rules_check import check_run
 from app.agents.critic import run_lesson
 from app.agents.script import run_attack_script
+from app.checks.rules_check import check_run
 from app.checks.schedule import build_candidates
 from app.config import BACKEND_DIR
 from app.council.graph import MAX_ROUNDS, run_graph
 from app.council.state import Plan, RankedItem
 from app.events import emit
-from app.security import NOTE_MAX_LENGTH, RESOURCE_ID_PATTERN, ResourceId, TagField
 from app.replan import ReplanError, ReplanRequest, build_replan
+from app.security import NOTE_MAX_LENGTH, RESOURCE_ID_PATTERN, ResourceId, TagField
 from app.village import (
     VillageError,
     fetch_player_attack,
@@ -84,7 +84,7 @@ class OutcomeRequest(BaseModel):
 def _announce_memory(run_id: str, lessons: list[dict]) -> None:
     """Say in the feed which lessons from earlier runs this run is using."""
     if lessons:
-        ids = ", ".join(f"#{l['id']}" for l in lessons)
+        ids = ", ".join(f"#{x['id']}" for x in lessons)
         emit(
             run_id,
             "Memory",
@@ -120,7 +120,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
     try:
         village = await fetch_village_state(normalize_tag(body.player_tag))
     except VillageError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
 
     run = db.create_run(
         {
@@ -144,7 +144,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         "strategies": STRATEGIES_FILE.read_text(encoding="utf8")
         if STRATEGIES_FILE.exists()
         else "",
-        "lessons": [l["text"] for l in lessons],
+        "lessons": [x["text"] for x in lessons],
         "round": 0,
         "live_calls": 0,
         "validator_errors": [],
@@ -163,7 +163,7 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
         village = await fetch_village_state(normalize_tag(body.player_tag))
         war_windows, war_note = await fetch_war_windows(normalize_tag(body.clan_tag))
     except VillageError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
 
     if body.loot:  # export amounts win; typed amounts fill the rest
         typed = {
@@ -214,8 +214,8 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
         "war_windows": war_windows,
         "candidates": candidates,
         "battle_plan": battle["plan"] if battle else None,
-        "now": datetime.now(timezone.utc).isoformat(),
-        "lessons": [l["text"] for l in lessons],
+        "now": datetime.now(UTC).isoformat(),
+        "lessons": [x["text"] for x in lessons],
         "round": 0,
         "live_calls": 0,
         "validator_errors": [],
@@ -340,7 +340,9 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
         try:
             ranking = [RankedItem.model_validate(item).model_dump() for item in body.value]
         except (ValidationError, TypeError):
-            raise HTTPException(400, 'ranking must be a list of {"key": ..., "reason": ...}.')
+            raise HTTPException(
+                400, 'ranking must be a list of {"key": ..., "reason": ...}.'
+            ) from None
         values, as_node, changes = (
             {**reset, "ranking": ranking, "answers": []},
             "optimizer",
@@ -356,7 +358,9 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
                 {**run["plan"], body.field: body.value, "answers": []}
             ).model_dump()
         except ValidationError:
-            raise HTTPException(400, f'"{body.value!r}" is not a valid value for {body.field}.')
+            raise HTTPException(
+                400, f'"{body.value!r}" is not a valid value for {body.field}.'
+            ) from None
         db.save_plan(run_id, MAX_ROUNDS, plan)
         values, as_node, changes = {**reset, "plan": plan}, "strategist", {"plan": plan}
 
@@ -423,9 +427,9 @@ async def replan_run(run_id: ResourceId, body: ReplanRequest):
         with llm.run_context(run_id):
             card = await run_in_threadpool(build_replan, run, scout_map, body, strategies)
     except ReplanError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
     except llm.LLMError as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(502, str(e)) from None
     emit(run_id, "Battle Strategist", "replan", card["summary"], card)
     n = len(card["objections"])
     emit(
@@ -455,7 +459,7 @@ async def record_outcome(run_id: ResourceId, body: OutcomeRequest):
         try:
             attack = await fetch_player_attack(normalize_tag(body.clan_tag), run["player_tag"])
         except VillageError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(400, str(e)) from None
         stars, destruction, source = attack["stars"], attack["destruction"], "api"
     elif body.stars is not None and body.destruction is not None:
         stars, destruction, source = body.stars, body.destruction, "manual"
@@ -468,7 +472,7 @@ async def record_outcome(run_id: ResourceId, body: OutcomeRequest):
             run_lesson, run, db.get_scout(run["scout_id"]), outcome
         )
     except llm.LLMError as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(502, str(e)) from None
     outcome_id = memory.save_outcome(run_id, stars, destruction, source)
     memory.add_lesson(run_id, run["town_hall"], text, outcome_id)
     emit(run_id, "Critic", "lesson", text, {**outcome, "town_hall": run["town_hall"]})

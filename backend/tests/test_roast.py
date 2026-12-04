@@ -107,7 +107,10 @@ def test_dragging_a_box_recomputes_the_score(tmp_path, monkeypatch):
     ]  # the player drags the Mortar away from the Cannon
     put(sid, moved)
     after = client.get(f"/scout/{sid}/vulnerability").json()
-    cov = lambda v: next(f for f in v["factors"] if f["id"] == "spell_coverage")
+
+    def cov(v):
+        return next(f for f in v["factors"] if f["id"] == "spell_coverage")
+
     assert cov(before)["value"] == "2 of 3" and cov(after)["value"] == "1 of 3"
     assert cov(after)["vulnerability"] < cov(before)["vulnerability"]
     assert client.get("/scout/nope/vulnerability").status_code == 404

@@ -5,16 +5,15 @@ import warnings
 from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
-
-from app import db, llm
-from app.security import ResourceId
-from app.agents.scout import ALLOWED_LABELS, run_scout, validate_weak_points
 from starlette.concurrency import run_in_threadpool
 
+from app import db, llm
 from app.agents.roast import run_roast_moves
+from app.agents.scout import ALLOWED_LABELS, run_scout, validate_weak_points
 from app.checks.overlays import build_overlays
-from app.checks.vulnerability import compute_vulnerability
 from app.checks.scout_counts import build_scout_view
+from app.checks.vulnerability import compute_vulnerability
+from app.security import ResourceId
 
 router = APIRouter()
 
@@ -56,9 +55,9 @@ def _open_checked(data: bytes) -> Image.Image:
         img.load()
         return img
     except Image.DecompressionBombError:  # Pillow's own hard stop, far beyond our limit
-        raise too_large
+        raise too_large from None
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
-        raise HTTPException(400, NOT_AN_IMAGE)
+        raise HTTPException(400, NOT_AN_IMAGE) from None
 
 
 def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
@@ -93,7 +92,7 @@ async def create_scout(request: Request, town_hall: int):
     try:
         scout_map = run_scout(image, town_hall)
     except llm.LLMError as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(502, str(e)) from None
     scout_map["image_size"] = size
     saved = db.save_scout(scout_map, cache_key)
     db.save_image(saved["id"], image)
@@ -187,7 +186,7 @@ async def roast_moves(scout_id: ResourceId):
     try:
         moves, dropped, replayed = await run_in_threadpool(run_roast_moves, scout_map)
     except llm.LLMError as e:
-        raise HTTPException(502, str(e))
+        raise HTTPException(502, str(e)) from None
     return {"moves": moves, "dropped": dropped, "replayed": replayed}
 
 

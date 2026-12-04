@@ -362,6 +362,7 @@ export function WeakPoints({
             {weakPoints.map((w, i) => (
               <li
                 key={i}
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose so keyboard users can reach this tooltip or detail
                 tabIndex={0}
                 className="rounded-lg border border-border bg-muted/20 p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onMouseEnter={() => onHover(w.box_ids)}

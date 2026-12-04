@@ -5,6 +5,7 @@ Honesty: costs and times come from game_data. Anything the API cannot tell us (b
 resources, storages) comes from the village export; when missing it is reported as Unknown or as an assumption."""
 
 import heapq
+import itertools
 from datetime import datetime, timedelta
 
 from app.game_data import next_level_info
@@ -319,7 +320,7 @@ def check_rules(schedule: dict, rules: dict, resources_known: bool) -> list[dict
         jobs = sorted(ln["jobs"], key=lambda j: j["start"])
         overlap_bad += [
             f"{ln['name']}: {a['item']} / {b['item']}"
-            for a, b in zip(jobs, jobs[1:])
+            for a, b in itertools.pairwise(jobs)
             if _dt(a["end"]) > _dt(b["start"])
         ]
     return [

@@ -155,6 +155,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
       }
     }, 400);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id or status on purpose; depending on the whole object would re-run on every edit
   }, [items, map?.id, step, sig, syncedSig]);
 
   // Layers are computed by the server from the saved items, so wait until the save is done.
@@ -170,6 +171,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
     return () => {
       current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id or status on purpose; depending on the whole object would re-run on every edit
   }, [map?.id, step, pending, syncedSig, showRings, showSpots]);
 
   // Roast My Base: the score is computed by the server from the saved boxes, so it follows every drag once the save is done.
@@ -185,6 +187,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
     return () => {
       current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id or status on purpose; depending on the whole object would re-run on every edit
   }, [roast, map?.id, step, pending, syncedSig]);
 
   const loadMoves = async (scoutId: string) => {

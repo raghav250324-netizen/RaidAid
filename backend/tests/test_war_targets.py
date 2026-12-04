@@ -191,9 +191,13 @@ def test_cache_expires(tmp_path, monkeypatch):
 
 
 def war_object(state="inWar"):
-    side = lambda ms: SimpleNamespace(
-        members=[SimpleNamespace(tag=t, name=t, town_hall=th, map_position=p) for t, th, p in ms]
-    )
+    def side(ms):
+        return SimpleNamespace(
+            members=[
+                SimpleNamespace(tag=t, name=t, town_hall=th, map_position=p) for t, th, p in ms
+            ]
+        )
+
     return SimpleNamespace(
         state=state,
         is_cwl=False,

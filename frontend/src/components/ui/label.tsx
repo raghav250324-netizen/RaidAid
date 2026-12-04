@@ -5,6 +5,7 @@ import { cn } from "cn";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
+    // eslint-disable-next-line jsx-a11y/label-has-associated-control -- shadcn Label primitive; the caller passes htmlFor
     <label
       data-slot="label"
       className={cn(

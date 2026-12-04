@@ -9,16 +9,14 @@ from fastapi.responses import JSONResponse
 
 from app import db, llm, rules
 from app.config import settings
-from app.village import VillageError, normalize_tag
 from app.routes.benchmark import router as benchmark_router
 from app.routes.clan import router as clan_router
 from app.routes.memory import router as memory_router
-from app.routes.runs import router as runs_router
 from app.routes.rules import router as rules_router
+from app.routes.runs import router as runs_router
 from app.routes.scout import router as scout_router
 from app.routes.village import router as village_router
 from app.routes.ws import router as ws_router
-
 from app.security import (
     SECURITY_HEADERS,
     TAG_MAX_LENGTH,
@@ -27,6 +25,7 @@ from app.security import (
     SecurityHeadersMiddleware,
     install_log_redaction,
 )
+from app.village import VillageError, normalize_tag
 
 install_log_redaction()  # no secret may reach a log line, even inside a traceback
 logger = logging.getLogger("war_council")
@@ -107,7 +106,7 @@ async def health_coc(tag: Annotated[str, Query(max_length=TAG_MAX_LENGTH)]):
     try:
         tag = normalize_tag(tag)
     except VillageError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
     if not settings.coc_email or not settings.coc_password:
         raise HTTPException(503, "COC_EMAIL and COC_PASSWORD are not set in backend/.env")
     client = coc.Client(timeout=settings.coc_timeout_seconds)
@@ -118,13 +117,13 @@ async def health_coc(tag: Annotated[str, Query(max_length=TAG_MAX_LENGTH)]):
         player = await client.get_player(tag.strip())
         return {"tag": player.tag, "name": player.name}
     except coc.NotFound:
-        raise HTTPException(404, "Player not found. Check the tag.")
+        raise HTTPException(404, "Player not found. Check the tag.") from None
     except coc.InvalidCredentials:
         raise HTTPException(
             401, "Clash of Clans API login failed. Check COC_EMAIL and COC_PASSWORD."
-        )
+        ) from None
     except Exception:
         logger.exception("coc health check failed")
-        raise HTTPException(502, "Could not reach the Clash of Clans API. Try again.")
+        raise HTTPException(502, "Could not reach the Clash of Clans API. Try again.") from None
     finally:
         await client.close()

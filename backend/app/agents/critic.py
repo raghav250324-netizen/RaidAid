@@ -3,12 +3,11 @@ field they target, and a verdict (approve, revise or needs_human). Once a plan i
 It only reads and judges; code decides what is possible (app/checks) and the Strategist or Optimizer does the revising."""
 
 import json
+import re
 
 from app import llm
 from app.agents.strategist import load_prompt, scout_view
 from app.config import settings
-import re
-
 from app.council.state import Briefing, ConflictNotes, Critique, Lesson, RunState, VillageRunState
 
 

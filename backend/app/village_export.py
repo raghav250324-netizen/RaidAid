@@ -3,8 +3,8 @@
 Names come from the ids in coc.py's bundled game data. Timers are seconds remaining when the export was made.
 Anything the export does not contain stays None (= Unknown): army and spell capacity, storages, resources (unless the export lists them by name)."""
 
-from datetime import datetime, timedelta, timezone
-from functools import lru_cache
+from datetime import UTC, datetime, timedelta
+from functools import cache
 
 from app import game_data
 from app.village import VillageError, normalize_tag
@@ -14,7 +14,7 @@ BUILDER_HUT = "Builder's Hut"
 SKIP_TYPES = {"Wall", "Helper", "Worker", "Worker2"}  # not upgrade candidates
 
 
-@lru_cache(maxsize=None)
+@cache
 def _by_id(section: str) -> dict[int, dict]:
     return {e["_id"]: e for e in game_data._static()[section] if e.get("village", "home") == "home"}
 
@@ -34,7 +34,7 @@ def _busy(timer, base: datetime, now: datetime) -> str | None:
 
 def parse_export(export, previous: dict | None = None, now: datetime | None = None) -> dict:
     """Returns a VillageState. Raises VillageError with a message the player can act on."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     if (
         not isinstance(export, dict)
         or not isinstance(export.get("buildings"), list)
@@ -56,7 +56,7 @@ def parse_export(export, previous: dict | None = None, now: datetime | None = No
     tag = normalize_tag(str(tag))
     stamp = export.get("timestamp")
     base = (
-        datetime.fromtimestamp(stamp, timezone.utc)
+        datetime.fromtimestamp(stamp, UTC)
         if isinstance(stamp, (int, float)) and stamp > 1e9
         else now
     )
@@ -86,7 +86,7 @@ def parse_export(export, previous: dict | None = None, now: datetime | None = No
         if isinstance(e.get("timer"), (int, float)) and e["timer"] > 0:
             upgrading.append((e["timer"], meta["name"]))
             continue  # it is being upgraded now: not a candidate
-        for i in range(max(1, int(e.get("cnt", 1)))):
+        for _i in range(max(1, int(e.get("cnt", 1)))):
             rows.append({"id": f"{e['data']}-{len(rows)}", "name": meta["name"], "level": e["lvl"]})
     upgrading.sort()
     builders = (

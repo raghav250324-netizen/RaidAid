@@ -118,6 +118,7 @@ export function RoastResults({
       alive = false;
       window.clearInterval(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id or status on purpose; depending on the whole object would re-run on every edit
   }, [runId, run?.status]);
 
   if (!runId) return null;

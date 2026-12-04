@@ -1,9 +1,9 @@
 import json
 import os
 import sqlite3
-import uuid
 import threading
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.config import BACKEND_DIR
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS player_profiles (tag TEXT PRIMARY KEY, data TEXT NOT 
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def connect() -> sqlite3.Connection:
@@ -57,7 +57,7 @@ def save_scout(scout_map: dict, cache_key: str | None = None) -> dict:
                 scout_map["id"],
                 cache_key,
                 json.dumps(scout_map),
-                datetime.now(timezone.utc).isoformat(),
+                datetime.now(UTC).isoformat(),
             ),
         )
     return scout_map
@@ -222,7 +222,7 @@ def get_profile(tag: str, max_age_seconds: float) -> dict | None:
         ).fetchone()
     if row is None:
         return None
-    age = (datetime.now(timezone.utc) - datetime.fromisoformat(row[1])).total_seconds()
+    age = (datetime.now(UTC) - datetime.fromisoformat(row[1])).total_seconds()
     return json.loads(row[0]) if age <= max_age_seconds else None
 
 

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "eslint .",
     "preview": "vite preview",
     "snap": "node ../scripts/snap.ts"
   },
@@ -42,7 +42,6 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^29.1.1",
-    "oxlint": "^1.94.0",
     "playwright": "^1.65.2",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",

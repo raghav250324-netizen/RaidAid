@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -17,7 +17,7 @@ from tests.test_council import HIGH
 from tests.test_village import RANK, RULES, VILLAGE, FakeLLM, critique, village_state
 
 client = TestClient(app)
-NOW = datetime(2030, 1, 1, 12, tzinfo=timezone.utc)
+NOW = datetime(2030, 1, 1, 12, tzinfo=UTC)
 STAMP = NOW.timestamp()
 
 
@@ -332,7 +332,9 @@ def test_war_window_says_where_it_came_from(monkeypatch, tmp_path):
     from app import village
 
     def war(is_cwl):
-        t = lambda h: SimpleNamespace(time=datetime(2030, 1, 1, h))
+        def t(h):
+            return SimpleNamespace(time=datetime(2030, 1, 1, h))
+
         return SimpleNamespace(state="inWar", is_cwl=is_cwl, start_time=t(1), end_time=t(2))
 
     def login_with(w):

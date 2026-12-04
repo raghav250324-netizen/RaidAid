@@ -50,6 +50,7 @@ export function BlueprintHeader({ run, scout, onExport, exporting }: Props) {
                 <TooltipTrigger
                   render={
                     <span
+                      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose so keyboard users can reach this tooltip or detail
                       tabIndex={0}
                       className={`flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${s.side === entry ? "border-foreground bg-raised" : "border-border"}`}
                     />
@@ -75,6 +76,7 @@ export function BlueprintHeader({ run, scout, onExport, exporting }: Props) {
             <TooltipTrigger
               render={
                 <span
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose so keyboard users can reach this tooltip or detail
                   tabIndex={0}
                   className={`rounded-lg border px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${RISK_COLOUR[run.risk.level]}`}
                 />

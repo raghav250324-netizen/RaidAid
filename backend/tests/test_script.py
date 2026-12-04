@@ -6,12 +6,12 @@ from app import db, llm
 from app.agents.script import build_attack_script
 from app.checks.geometry import convex_hull, point_in_polygon
 from app.checks.script import (
+    HeroScript,
     Pt,
     Release,
     ScriptDraft,
     SpellCast,
     Trigger,
-    HeroScript,
     Wave,
     derive_script,
     side_scores,
@@ -20,7 +20,8 @@ from app.checks.script import (
 from app.checks.traps import LABEL, trap_zones
 from app.council.state import Critique, UnitCount
 from app.main import app
-from tests.test_scout_api import fake_generate as scout_fake, png_bytes
+from tests.test_scout_api import fake_generate as scout_fake
+from tests.test_scout_api import png_bytes
 
 client = TestClient(app)
 
@@ -249,12 +250,15 @@ def test_units_and_spells_must_fit_the_plan_and_the_capacity():
         ]
     )
     assert "use 11 Giant but the plan has 10" in texts(errors_of(many)[0]).replace("The waves ", "")
-    cast = lambda: SpellCast(
-        spell="Lightning Spell",
-        target_point=Pt(x=400, y=420),
-        trigger=Trigger(at_second=10),
-        reason="x",
-    )
+
+    def cast():
+        return SpellCast(
+            spell="Lightning Spell",
+            target_point=Pt(x=400, y=420),
+            trigger=Trigger(at_second=10),
+            reason="x",
+        )
+
     three = draft(spells=[cast(), cast(), cast()])
     assert "3 Lightning Spell cast but the plan has 2" in texts(errors_of(three)[0])
     two = draft(spells=[cast(), cast()])
