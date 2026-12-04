@@ -1,0 +1,168 @@
+﻿"""The battle-planning council as a LangGraph graph:
+
+strategist -> validate (code) -> critic -> [revise | briefing | ask human] -> end
+
+Code decides what is possible (validate, routing); agents decide what is best (strategist, critic)."""
+import logging
+import sqlite3
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from app import db, llm
+from app.agents.critic import run_briefing, run_critic
+from app.agents.strategist import run_strategist
+from app.checks.army import validate_plan
+from app.council.state import RunState
+from app.events import emit
+
+logger = logging.getLogger("war_council")
+
+MAX_ROUNDS = 2  # the Strategist may revise at most twice
+STRATEGIST, CRITIC, CODE = "Battle Strategist", "Critic", "Validator"
+
+
+def _blocking(state: RunState) -> bool:
+    return bool(state["validator_errors"]) or any(o["severity"] in ("high", "medium") for o in state["objections"])
+
+
+def _unresolved(state: RunState) -> list[str]:
+    items = [f'{e["field"]}: {e["text"]}' for e in state["validator_errors"]]
+    items += [f'{o["target_field"]} ({o["severity"]}): {o["text"]}' for o in state["objections"] if o["severity"] in ("high", "medium")]
+    return items
+
+
+def _live(state: RunState, replayed: bool) -> int:
+    return state.get("live_calls", 0) + (0 if replayed else 1)
+
+
+def strategist_node(state: RunState):
+    run_id, revising = state["run_id"], bool(state.get("plan"))
+    round_ = state["round"] + 1 if revising else 0
+    emit(run_id, STRATEGIST, "revise" if revising else "draft", "Revising the plan..." if revising else "Drafting the attack plan...", {"round": round_})
+    plan, replayed = run_strategist(state)
+    db.save_plan(run_id, round_, plan)
+    live = _live(state, replayed)
+    db.update_run(run_id, status="running", round=round_, plan=plan, replayed=live == 0)
+    emit(run_id, STRATEGIST, "plan", f"Plan ready: enter at {plan['entry_side']} o'clock, {len(plan['steps'])} steps.", {"round": round_, "plan": plan})
+    return {"plan": plan, "round": round_, "live_calls": live}
+
+
+def validate_node(state: RunState):
+    run_id, plan = state["run_id"], state["plan"]
+    errors, warnings = validate_plan(plan, state["village"], state["scout_map"])
+    unanswered: list[str] = []
+    if state["round"] > 0:  # a revision must answer every objection by id, including ones skipped earlier
+        required = set(state.get("unanswered", [])) | {o["id"] for o in state["objections"]}
+        answered = {a["objection_id"] for a in plan["answers"]}
+        unanswered = sorted(required - answered)
+        errors += [{"field": "answers", "text": f"Objection {oid} was not answered."} for oid in unanswered]
+    db.update_run(run_id, validator_errors=errors, warnings=warnings)
+    text = "Plan passed all code checks." if not errors else f"{len(errors)} problem(s) found by the code checks."
+    emit(run_id, CODE, "validation", text, {"errors": errors, "warnings": warnings})
+    return {"validator_errors": errors, "warnings": warnings, "unanswered": unanswered}
+
+
+def critic_node(state: RunState):
+    run_id = state["run_id"]
+    emit(run_id, CRITIC, "review", "Reviewing the plan...", {"round": state["round"]})
+    result, replayed = run_critic(state)
+    live = _live(state, replayed)
+    db.update_run(run_id, objections=result["objections"], verdict=result["verdict"], replayed=live == 0)
+    n = len(result["objections"])
+    emit(run_id, CRITIC, "verdict", f'Verdict: {result["verdict"]} ({n} objection{"s" if n != 1 else ""}).', result)
+    return {**result, "live_calls": live}
+
+
+def after_critic(state: RunState) -> str:
+    if state["verdict"] == "needs_human":
+        return "escalate"
+    if _blocking(state):
+        return "strategist" if state["round"] < MAX_ROUNDS else "escalate"
+    return "briefing"
+
+
+def escalate_node(state: RunState):
+    question = {
+        "message": "The council could not settle this plan. Accept it as is, or reject it?",
+        "unresolved": _unresolved(state) or ["The Critic asked for a human decision."],
+        "plan": state["plan"],
+    }
+    db.update_run(state["run_id"], status="awaiting_human", pending_question=question)
+    emit(state["run_id"], CRITIC, "needs_human", "Waiting for you: some problems are unresolved.", question)
+    return {}
+
+
+def ask_human_node(state: RunState):
+    # Nothing with side effects before interrupt(): this node restarts from the top on resume.
+    answer = interrupt({"unresolved": _unresolved(state), "plan": state["plan"]})
+    emit(state["run_id"], "Human", "human", f'Human decision: {answer["decision"]}.', answer)
+    return {"human": answer}
+
+
+def after_human(state: RunState) -> str:
+    return "briefing" if state["human"]["decision"] == "accept" else "rejected"
+
+
+def briefing_node(state: RunState):
+    run_id = state["run_id"]
+    unresolved = _unresolved(state)
+    lines, replayed = run_briefing(state, unresolved)
+    live = _live(state, replayed)
+    status = "accepted_with_issues" if unresolved else "approved"
+    db.update_run(run_id, status=status, briefing=lines, pending_question=None, replayed=live == 0)
+    emit(run_id, CRITIC, "briefing", "Briefing ready.", {"lines": lines, "status": status})
+    return {"briefing": lines, "live_calls": live}
+
+
+def rejected_node(state: RunState):
+    db.update_run(state["run_id"], status="rejected", pending_question=None)
+    emit(state["run_id"], "Human", "rejected", "Plan rejected by the human.", {})
+    return {}
+
+
+def build_graph(checkpointer):
+    g = StateGraph(RunState)
+    g.add_node("strategist", strategist_node)
+    g.add_node("validate", validate_node)
+    g.add_node("critic", critic_node)
+    g.add_node("escalate", escalate_node)
+    g.add_node("ask_human", ask_human_node)
+    g.add_node("briefing", briefing_node)
+    g.add_node("rejected", rejected_node)
+    g.add_edge(START, "strategist")
+    g.add_edge("strategist", "validate")
+    g.add_edge("validate", "critic")
+    g.add_conditional_edges("critic", after_critic, ["strategist", "escalate", "briefing"])
+    g.add_edge("escalate", "ask_human")
+    g.add_conditional_edges("ask_human", after_human, ["briefing", "rejected"])
+    g.add_edge("briefing", END)
+    g.add_edge("rejected", END)
+    return g.compile(checkpointer=checkpointer)
+
+
+_graphs: dict = {}
+
+
+def get_graph():
+    """One compiled graph per database file, using the SQLite checkpointer."""
+    path = str(db.DB_PATH)
+    if path not in _graphs:
+        _graphs[path] = build_graph(SqliteSaver(sqlite3.connect(path, check_same_thread=False)))
+    return _graphs[path]
+
+
+def run_graph(run_id: str, start: dict | None = None, resume: dict | None = None) -> None:
+    """Start a run (start=initial state) or resume an interrupted one (resume=human answer). Runs in a worker thread."""
+    config = {"configurable": {"thread_id": run_id}}
+    try:
+        get_graph().invoke(Command(resume=resume) if resume is not None else start, config=config)
+    except llm.LLMError as e:
+        db.update_run(run_id, status="failed", error=str(e))
+        emit(run_id, "System", "error", str(e), {})
+    except Exception:
+        logger.exception("run %s failed", run_id)
+        db.update_run(run_id, status="failed", error="Something went wrong while planning. Please try again.")
+        emit(run_id, "System", "error", "Something went wrong while planning. Please try again.", {})
+

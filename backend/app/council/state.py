@@ -1,0 +1,85 @@
+﻿"""Shared shapes: the Plan the Strategist writes, the Critic's output, and the graph state."""
+from typing import Literal, TypedDict
+
+from pydantic import BaseModel, Field
+
+
+class UnitCount(BaseModel):
+    unit: str
+    count: int
+
+
+class Target(BaseModel):
+    box_id: str  # id of a defense on the confirmed scout map
+    note: str
+
+
+class SpellPlacement(BaseModel):
+    spell: str
+    box_id: str
+    note: str
+
+
+class HeroTiming(BaseModel):
+    hero: str
+    ability_second: int
+    note: str
+
+
+class Step(BaseModel):
+    second: int
+    text: str
+    box_id: str = ""  # empty = not tied to one defense
+
+
+class ObjectionAnswer(BaseModel):
+    objection_id: str
+    answer: str
+
+
+class Plan(BaseModel):
+    army: list[UnitCount]
+    spells: list[UnitCount]
+    siege_machine: str  # empty string = none
+    clan_castle_request: list[UnitCount]
+    entry_side: Literal["12", "3", "6", "9"]
+    funnel_targets: list[Target]
+    spell_placements: list[SpellPlacement]
+    hero_timing: list[HeroTiming]
+    steps: list[Step]
+    answers: list[ObjectionAnswer]  # on a revision: one answer per objection id; first draft: empty
+
+
+class Objection(BaseModel):
+    id: str  # replaced by code with a unique id
+    severity: Literal["high", "medium", "low"]
+    text: str
+    target_field: str  # a Plan field name, e.g. "entry_side"
+
+
+class Critique(BaseModel):
+    objections: list[Objection]
+    verdict: Literal["approve", "revise", "needs_human"]
+
+
+class Briefing(BaseModel):
+    lines: list[str] = Field(min_length=5, max_length=5)
+
+
+class RunState(TypedDict, total=False):
+    run_id: str
+    scout_map: dict
+    village: dict
+    strategies: str
+    lessons: list[str]
+    plan: dict
+    round: int  # 0 = first draft; each revision adds 1
+    validator_errors: list[dict]
+    warnings: list[str]
+    objections: list[dict]
+    unanswered: list[str]  # objection ids the Strategist has not answered yet
+    verdict: str
+    human: dict  # the human's answer: {"decision": "accept" | "reject", "note": str}
+    briefing: list[str]
+    live_calls: int  # model calls that were not replayed
+

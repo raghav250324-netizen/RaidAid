@@ -4,12 +4,14 @@ import coc
 from fastapi import FastAPI, HTTPException
 
 from app.config import settings
+from app.routes.runs import router as runs_router
 from app.routes.scout import router as scout_router
 
 logger = logging.getLogger("war_council")
 
 app = FastAPI(title="War Council")
 app.include_router(scout_router)
+app.include_router(runs_router)
 
 
 @app.get("/health")
@@ -37,4 +39,5 @@ async def health_coc(tag: str):
         raise HTTPException(502, "Could not reach the Clash of Clans API. Try again.")
     finally:
         await client.close()
+
 

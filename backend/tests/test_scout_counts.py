@@ -63,8 +63,8 @@ def test_two_town_halls_flagged_above_limit():
 def test_weak_points_must_cite_real_data():
     items = [item("th", "Town Hall", 500, 500), item("a", "Cannon", 500, 200)]
     view = build_scout_view(items, ALLOWED_LABELS, 10)
-    good = {"title": "Quiet right side", "entry_zone": "3", "reason": "No defenses on this side.", "box_ids": ["a"], "side_counts": {"12": 1, "3": 0}}
-    wrong_count = {**good, "side_counts": {"3": 4}}
+    good = {"title": "Quiet right side", "entry_zone": "3", "reason": "No defenses on this side.", "box_ids": ["a"], "cited_counts": [{"side": "12", "total": 1}, {"side": "3", "total": 0}]}
+    wrong_count = {**good, "cited_counts": [{"side": "3", "total": 4}]}
     bad_id = {**good, "box_ids": ["zzz"]}
     trap = {**good, "reason": "Probably a trap here."}
     kept = validate_weak_points([good, wrong_count, bad_id, trap], view["items"], view["side_counts"])
@@ -78,3 +78,4 @@ def test_eval_compare():
         "Cannon": {"found": 1, "missed": 1, "extra": 1},
         "Mortar": {"found": 0, "missed": 1, "extra": 0},
     }
+

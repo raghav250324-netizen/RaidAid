@@ -41,12 +41,17 @@ class Detection(BaseModel):
     items: list[DetectedItem]
 
 
+class SideCount(BaseModel):
+    side: str  # 12, 3, 6 or 9
+    total: int
+
+
 class WeakPoint(BaseModel):
     title: str
     entry_zone: str  # one of 12, 3, 6, 9
     reason: str
     box_ids: list[str]
-    side_counts: dict[str, int]  # side -> total key defenses, as given to you
+    cited_counts: list[SideCount]  # per-side totals you rely on, as given to you
 
 
 class WeakPoints(BaseModel):
@@ -74,7 +79,7 @@ def _text_prompt(items: list[dict], side_counts: dict) -> str:
         + f"\nKey-defense totals per side: {counts}\n\n"
         "Name up to 3 weak points or possible entry zones, usually sides with few defenses or gaps between them. "
         "Each must have: title, entry_zone (12, 3, 6 or 9), a one or two sentence reason, box_ids (ids from the list above that "
-        "support it), and side_counts (copy the totals per side that you rely on, exactly as given).\n"
+        "support it), and cited_counts (a list of {side, total}: copy the totals per side that you rely on, exactly as given).\n"
         "Rules: use only the information above. Never claim to see traps, Clan Castle troops, or defense levels; "
         "do not mention them at all. Never invent defenses."
     )
@@ -85,8 +90,8 @@ def validate_weak_points(weak_points: list[dict], items: list[dict], side_counts
     ids = {i["id"] for i in items}
     kept = []
     for wp in weak_points:
-        counts_ok = bool(wp["side_counts"]) and all(
-            s in SIDES and side_counts[s]["total"] == n for s, n in wp["side_counts"].items()
+        counts_ok = bool(wp["cited_counts"]) and all(
+            c["side"] in SIDES and side_counts[c["side"]]["total"] == c["total"] for c in wp["cited_counts"]
         )
         ids_ok = bool(wp["box_ids"]) and all(b in ids for b in wp["box_ids"])
         text_ok = not FORBIDDEN.search(wp["title"] + " " + wp["reason"])
@@ -116,3 +121,4 @@ def run_scout(image_jpeg: bytes, town_hall: int) -> dict:
         "replayed": replayed1 and replayed2,
         **view,
     }
+
