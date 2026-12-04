@@ -1,0 +1,94 @@
+﻿"""Pure code, no LLM: clean scout items, flag counts, group by side of the Town Hall."""
+import math
+from collections import Counter
+
+from app.game_data import max_count
+
+SIDES = ("12", "3", "6", "9")
+
+
+def clean_items(raw_items: list[dict], allowed_labels: tuple[str, ...]) -> list[dict]:
+    """Drop unknown labels and bad boxes, clamp boxes to 0-1000, make ids unique."""
+    by_lower = {label.lower(): label for label in allowed_labels}
+    items, used_ids = [], set()
+    for raw in raw_items:
+        label = by_lower.get(str(raw.get("label", "")).strip().lower())
+        try:
+            y1, x1, y2, x2 = (min(1000.0, max(0.0, float(v))) for v in raw["box_2d"])
+            confidence = min(1.0, max(0.0, float(raw.get("confidence", 0))))
+        except (KeyError, TypeError, ValueError):
+            continue
+        y1, y2, x1, x2 = min(y1, y2), max(y1, y2), min(x1, x2), max(x1, x2)
+        if label is None or y2 - y1 < 1 or x2 - x1 < 1:
+            continue
+        item_id = str(raw.get("id") or "").strip()
+        if not item_id or item_id in used_ids:
+            n = len(items) + 1
+            while f"d{n}" in used_ids:
+                n += 1
+            item_id = f"d{n}"
+        used_ids.add(item_id)
+        items.append({"id": item_id, "label": label, "box_2d": [round(v) for v in (y1, x1, y2, x2)], "confidence": round(confidence, 2)})
+    return items
+
+
+def count_flags(items: list[dict], town_hall: int) -> list[dict]:
+    """Flag labels whose count is above the Town Hall limit. Unknown limit = no flag."""
+    flags = []
+    for label, count in Counter(i["label"] for i in items).items():
+        limit = max_count(label, town_hall)
+        if limit is not None and count > limit:
+            flags.append({"type": "count_above_limit", "label": label, "count": count, "limit": limit})
+    return flags
+
+
+def find_town_hall(items: list[dict]) -> dict | None:
+    halls = [i for i in items if i["label"] == "Town Hall"]
+    return max(halls, key=lambda i: i["confidence"]) if halls else None
+
+
+def _center(item: dict) -> tuple[float, float]:
+    y1, x1, y2, x2 = item["box_2d"]
+    return (x1 + x2) / 2, (y1 + y2) / 2
+
+
+def side_of(item: dict, town_hall: dict) -> str:
+    """Clock side of the item as seen from the Town Hall (12 = top of the screenshot)."""
+    tx, ty = _center(town_hall)
+    x, y = _center(item)
+    angle = math.degrees(math.atan2(x - tx, ty - y)) % 360  # 0 = up, clockwise
+    if angle >= 315 or angle < 45:
+        return "12"
+    if angle < 135:
+        return "3"
+    if angle < 225:
+        return "6"
+    return "9"
+
+
+def group_by_side(items: list[dict]) -> tuple[dict[str, str], dict[str, dict], list[dict]]:
+    """Returns (item id -> side, per-side counts, flags). Town Hall itself is not a key defense."""
+    hall = find_town_hall(items)
+    if hall is None:
+        return {}, {}, [{"type": "no_town_hall", "message": "Town Hall not found, so sides cannot be computed."}]
+    sides, counts = {}, {s: {"total": 0, "by_label": {}} for s in SIDES}
+    for item in items:
+        if item["label"] == "Town Hall":
+            continue
+        side = side_of(item, hall)
+        sides[item["id"]] = side
+        counts[side]["total"] += 1
+        counts[side]["by_label"][item["label"]] = counts[side]["by_label"].get(item["label"], 0) + 1
+    flags = []
+    if sum(1 for i in items if i["label"] == "Town Hall") > 1:
+        flags.append({"type": "multiple_town_halls", "message": "More than one Town Hall found; using the most confident one."})
+    return sides, counts, flags
+
+
+def build_scout_view(items: list[dict], allowed_labels: tuple[str, ...], town_hall_level: int) -> dict:
+    """Everything derived from the item list, in one place (used by POST and PUT)."""
+    items = clean_items(items, allowed_labels)
+    sides, side_counts, side_flags = group_by_side(items)
+    for item in items:
+        item["side"] = sides.get(item["id"])
+    return {"items": items, "side_counts": side_counts, "flags": count_flags(items, town_hall_level) + side_flags}
