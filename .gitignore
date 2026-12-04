@@ -189,8 +189,15 @@ npm-debug.log*
 *.db-journal
 *.db-wal
 *.db-shm
-.env.*
+.env*
 !.env.example
+
+# Secrets and credentials: never commit these
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
 
 # Frontend source folder (the Python template rule above would otherwise ignore it)
 !frontend/src/lib/
