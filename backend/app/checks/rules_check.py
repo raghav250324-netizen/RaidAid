@@ -1,21 +1,23 @@
 """Pure code, no LLM: does this plan obey the player's rules (priority mode, heroes ready before war, call and token budgets)?
 Each rule is reported as passed, blocked or unknown (or n/a when it does not apply). Computed on every read, so editing the rules updates it."""
 
+from typing import Any
+
 from app import rules as player_rules
 
 
-def _rule(rule: str, label: str, status: str, detail: str) -> dict:
+def _rule(rule: str, label: str, status: str, detail: str) -> dict[str, Any]:
     return {"rule": rule, "label": label, "status": status, "detail": detail}
 
 
 def check_run(
-    run: dict,
-    village: dict | None,
-    candidates: list[dict],
-    rules: dict,
-    usage: dict,
+    run: dict[str, Any],
+    village: dict[str, Any] | None,
+    candidates: list[dict[str, Any]],
+    rules: dict[str, Any],
+    usage: dict[str, Any],
     calls_today: int,
-) -> dict:
+) -> dict[str, Any]:
     out = []
     kind = run.get("kind", "battle")
 
@@ -114,7 +116,7 @@ def check_run(
 
     # 3. budgets
     calls, tokens = usage["live_calls"], usage["input_tokens"] + usage["output_tokens"]
-    for rule, label, used, cap, unit in (
+    for rule, label, spent, limit, unit in (
         ("calls_run", "Model calls per run", calls, rules["max_calls_per_run"], "calls"),
         ("tokens_run", "Tokens per run", tokens, rules["max_tokens_per_run"], "tokens"),
         ("calls_day", "Model calls today", calls_today, rules["max_calls_per_day"], "calls"),
@@ -123,8 +125,8 @@ def check_run(
             _rule(
                 rule,
                 label,
-                "blocked" if used >= cap else "passed",
-                f"{used:,} of {cap:,} {unit} used.",
+                "blocked" if spent >= limit else "passed",
+                f"{spent:,} of {limit:,} {unit} used.",
             )
         )
 

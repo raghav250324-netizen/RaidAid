@@ -8,6 +8,8 @@ Max two revision rounds, then a human accepts or rejects. A run can be paused be
 import functools
 import logging
 import sqlite3
+from collections.abc import Mapping
+from typing import Any
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
@@ -55,13 +57,13 @@ def pausable(node):
     return wrapper
 
 
-def _blocking(state: RunState) -> bool:
+def _blocking(state: Mapping[str, Any]) -> bool:
     return bool(state["validator_errors"]) or any(
         o["severity"] in ("high", "medium") for o in state["objections"]
     )
 
 
-def _unresolved(state: RunState) -> list[str]:
+def _unresolved(state: Mapping[str, Any]) -> list[str]:
     items = [f"{e['field']}: {e['text']}" for e in state["validator_errors"]]
     items += [
         f"{o['target_field']} ({o['severity']}): {o['text']}"
@@ -71,7 +73,7 @@ def _unresolved(state: RunState) -> list[str]:
     return items
 
 
-def _live(state: RunState, replayed: bool) -> int:
+def _live(state: Mapping[str, Any], replayed: bool) -> int:
     return state.get("live_calls", 0) + (0 if replayed else 1)
 
 

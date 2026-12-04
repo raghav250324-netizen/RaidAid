@@ -7,6 +7,9 @@ Four kinds of zone (polygons on the 0-1000 scale):
   funnel    - open tiles inside the funnel (between the funnel deploy points and the funnel targets)
 The trap kind in each zone is a guess made from the zone type alone."""
 
+from collections.abc import Iterable, Sequence
+from typing import Any
+
 from app.checks.geometry import (
     Point,
     circle_polygon,
@@ -37,7 +40,7 @@ BASIS = {
 }
 
 
-def _px_box(item: dict, w: float, h: float) -> tuple[float, float, float, float]:
+def _px_box(item: dict[str, Any], w: float, h: float) -> tuple[float, float, float, float]:
     y1, x1, y2, x2 = item["box_2d"]
     return x1 / 1000 * w, y1 / 1000 * h, x2 / 1000 * w, y2 / 1000 * h
 
@@ -60,25 +63,27 @@ def _blob(points: list[Point], pad: float) -> list[Point]:
 
 
 def trap_zones(
-    items: list[dict],
+    items: list[dict[str, Any]],
     width: float,
     height: float,
     tile_px: float | None,
     paths: list[list[list[float]]],
     funnel_points: list[list[float]],
     air_army: bool,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """paths: polylines on the 0-1000 scale (hero paths and wave routes). funnel_points: deploy points and target centres of funnel waves."""
     if not tile_px or not items:
         return []
     boxes = [_px_box(i, width, height) for i in items]
 
-    def px(pts):
+    def px(pts: Iterable[Sequence[float]]) -> list[Point]:
         return [(x / 1000 * width, y / 1000 * height) for x, y in pts]
 
-    zones: list[dict] = []
+    zones: list[dict[str, Any]] = []
 
-    def add(kind: str, polygon: list[Point], hole: list[Point] | None = None, note: str = ""):
+    def add(
+        kind: str, polygon: list[Point], hole: list[Point] | None = None, note: str = ""
+    ) -> None:
         zones.append(
             {
                 "id": f"t{len(zones) + 1}",
@@ -91,7 +96,7 @@ def trap_zones(
             }
         )
 
-    def open_ground(p):
+    def open_ground(p: Point) -> bool:
         return min(dist_to_box(p, b) for b in boxes) > GAP_TILES * tile_px
 
     # 1. open gaps along the planned paths

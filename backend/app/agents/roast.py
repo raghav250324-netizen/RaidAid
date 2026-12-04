@@ -2,6 +2,7 @@
 Code drops any move that cites a box that is not on the map, so every suggestion points at something that exists."""
 
 import json
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -42,7 +43,7 @@ def run_roast_moves(scout_map: dict) -> tuple[list[dict], int, bool]:
     prompt = load_prompt("roast_moves") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     result, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=DefenseMoves)
     ids = {i["id"] for i in scout_map["items"]}
-    moves = []
+    moves: list[dict[str, Any]] = []
     for m in result.moves:
         ok = (
             bool(m.box_ids)

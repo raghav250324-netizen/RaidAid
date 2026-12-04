@@ -33,3 +33,29 @@ ignore = ["E501"]
 
 
 
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+
+[[tool.mypy.overrides]]
+module = ["coc", "coc.*"]
+ignore_missing_imports = true
+
+# mypy's --strict cannot be set per module, so these are its component flags.
+[[tool.mypy.overrides]]
+module = ["app.checks.*", "app.game_data"]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+no_implicit_optional = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true

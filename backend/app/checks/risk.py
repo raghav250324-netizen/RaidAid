@@ -4,6 +4,7 @@ Five factors, each worth 0 (good), 1 (some risk) or 2 (risky) points, so the max
 Low: 0-3 points, Medium: 4-6, High: 7-10. Anything the data cannot tell is marked Unknown and counted as 1 point."""
 
 import math
+from typing import Any
 
 from app import game_data
 from app.checks.overlays import tile_size_px
@@ -16,7 +17,7 @@ LOW_MAX, MEDIUM_MAX = 3, 6
 
 def _factor(
     fid: str, label: str, rule: str, points: int, value: str, detail: str, unknown: bool = False
-) -> dict:
+) -> dict[str, Any]:
     return {
         "id": fid,
         "label": label,
@@ -29,7 +30,7 @@ def _factor(
     }
 
 
-def entry_side_factor(plan: dict, scout_map: dict) -> dict:
+def entry_side_factor(plan: dict[str, Any], scout_map: dict[str, Any]) -> dict[str, Any]:
     rule = "0 if the entry side has the fewest key defenses of the four sides (ties count as fewest), 2 if it has the most, otherwise 1."
     side, counts = plan["entry_side"], scout_map.get("side_counts") or {}
     if side not in counts:
@@ -57,12 +58,12 @@ def entry_side_factor(plan: dict, scout_map: dict) -> dict:
     )
 
 
-def _center_px(item: dict, width: float, height: float) -> tuple[float, float]:
+def _center_px(item: dict[str, Any], width: float, height: float) -> tuple[float, float]:
     y1, x1, y2, x2 = item["box_2d"]
     return (x1 + x2) / 2000 * width, (y1 + y2) / 2000 * height
 
 
-def spell_coverage_factor(plan: dict, scout_map: dict) -> dict:
+def spell_coverage_factor(plan: dict[str, Any], scout_map: dict[str, Any]) -> dict[str, Any]:
     rule = "Share of the planned target defenses within a placed spell's radius: all covered = 0, at least half = 1, less = 2."
     targets = [t["box_id"] for t in plan["funnel_targets"]]
     items = {i["id"]: i for i in scout_map["items"]}
@@ -111,7 +112,7 @@ def spell_coverage_factor(plan: dict, scout_map: dict) -> dict:
     )
 
 
-def heroes_factor(village: dict) -> dict:
+def heroes_factor(village: dict[str, Any]) -> dict[str, Any]:
     rule = "0 if every unlocked hero is known to be available, 1 if any hero's status is Unknown, 2 if a hero is upgrading or no hero is unlocked."
     heroes = village.get("heroes") or []
     upgrading = [h["name"] for h in heroes if h.get("upgrading") is True]
@@ -156,7 +157,7 @@ def heroes_factor(village: dict) -> dict:
     )
 
 
-def validator_factor(errors: list[dict], warnings: list[str]) -> dict:
+def validator_factor(errors: list[dict[str, Any]], warnings: list[str]) -> dict[str, Any]:
     rule = "0 if the army validator reports nothing, 1 if it has warnings (things it could not check), 2 if it has errors."
     points = 2 if errors else 1 if warnings else 0
     return _factor(
@@ -169,7 +170,7 @@ def validator_factor(errors: list[dict], warnings: list[str]) -> dict:
     )
 
 
-def objections_factor(objections: list[dict]) -> dict:
+def objections_factor(objections: list[dict[str, Any]]) -> dict[str, Any]:
     rule = "0 if the Critic has no open high-severity objection, 2 if it has one or more."
     high = [o for o in objections if o["severity"] == "high"]
     medium = sum(1 for o in objections if o["severity"] == "medium")
@@ -186,13 +187,13 @@ def objections_factor(objections: list[dict]) -> dict:
 
 
 def compute_risk(
-    plan: dict,
-    scout_map: dict,
-    village: dict,
-    validator_errors: list[dict],
+    plan: dict[str, Any],
+    scout_map: dict[str, Any],
+    village: dict[str, Any],
+    validator_errors: list[dict[str, Any]],
     warnings: list[str],
-    objections: list[dict],
-) -> dict:
+    objections: list[dict[str, Any]],
+) -> dict[str, Any]:
     factors = [
         entry_side_factor(plan, scout_map),
         spell_coverage_factor(plan, scout_map),

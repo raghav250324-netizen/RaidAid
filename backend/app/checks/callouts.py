@@ -2,6 +2,7 @@
 Every number comes from the village state, the schedule or the war windows; anything unknown is said to be Unknown."""
 
 from datetime import datetime, timedelta
+from typing import Any
 
 SOON_HOURS = 3  # "finishing soon"
 STORAGE_RESOURCE = {
@@ -20,12 +21,14 @@ def _left(delta: timedelta) -> str:
     return f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
 
 
-def _item(kind: str, severity: str, text: str) -> dict:
+def _item(kind: str, severity: str, text: str) -> dict[str, Any]:
     return {"kind": kind, "severity": severity, "text": text}
 
 
-def economy_callouts(village: dict, schedule: dict, rules: dict, now: datetime) -> list[dict]:
-    out: list[dict] = []
+def economy_callouts(
+    village: dict[str, Any], schedule: dict[str, Any], rules: dict[str, Any], now: datetime
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
 
     builders = village.get("builders")
     if builders is None:
@@ -121,7 +124,10 @@ def economy_callouts(village: dict, schedule: dict, rules: dict, now: datetime) 
 
 
 def progression_briefing(
-    village: dict, schedule: dict, callouts: list[dict], war_source: str | None
+    village: dict[str, Any],
+    schedule: dict[str, Any],
+    callouts: list[dict[str, Any]],
+    war_source: str | None,
 ) -> list[str]:
     """A short plain-English summary written by code from the schedule (no model call)."""
     lines = []

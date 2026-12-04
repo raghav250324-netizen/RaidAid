@@ -52,7 +52,7 @@ def get_outcome(run_id: str) -> dict | None:
     )
 
 
-def add_lesson(run_id: str, town_hall: int, text: str, outcome_id: int) -> None:
+def add_lesson(run_id: str, town_hall: int, text: str, outcome_id: int | None) -> None:
     with _conn() as c:
         c.execute(
             "INSERT INTO lessons (run_id, town_hall, text, outcome_id, created_at) VALUES (?, ?, ?, ?, ?)",

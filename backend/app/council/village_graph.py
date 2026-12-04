@@ -6,6 +6,7 @@ Same shape and same max-2-round revise loop as the battle graph; escalate / ask_
 The Village Optimizer (Upgrade & Economy Agent) ranks, code schedules, and the Critic / Chief Reviewer checks before anything is shown."""
 
 from datetime import datetime
+from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
@@ -141,9 +142,13 @@ def after_human(state: VillageRunState) -> str:
 
 def finalize_node(state: VillageRunState):
     run_id = state["run_id"]
-    conflicts, notes_missing, notes, live = [], [], [], state.get("live_calls", 0)
-    if state.get("battle_plan"):
-        conflicts, notes_missing = find_conflicts(state["battle_plan"], state["schedule"])
+    conflicts: list[dict[str, Any]] = []
+    notes_missing: list[str] = []
+    notes: list[dict[str, Any]] = []
+    live = state.get("live_calls", 0)
+    battle_plan = state.get("battle_plan")
+    if battle_plan:
+        conflicts, notes_missing = find_conflicts(battle_plan, state["schedule"])
     else:
         notes_missing = [
             "No finished battle plan exists for this player, so no conflicts were checked."

@@ -28,7 +28,9 @@ def iou(a: list[float], b: list[float]) -> float:
 
 def compare(detected: list[dict], truth: list[dict]) -> dict[str, dict[str, int]]:
     """Greedy best-overlap matching per label. Returns {label: {found, missed, extra}}."""
-    result = defaultdict(lambda: {"found": 0, "missed": 0, "extra": 0})
+    result: defaultdict[str, dict[str, int]] = defaultdict(
+        lambda: {"found": 0, "missed": 0, "extra": 0}
+    )
     labels = {i["label"] for i in detected} | {i["label"] for i in truth}
     for label in sorted(labels):
         det = [i["box_2d"] for i in detected if i["label"] == label]

@@ -1,7 +1,7 @@
 """Mid-raid re-planner. Code works out what is left, the Strategist suggests, code validates, the Critic checks."""
 
 import json
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -72,7 +72,8 @@ def remaining(plan: dict, used: UsedSoFar) -> tuple[dict[str, int], list[str]]:
 def validate_replan(
     replan: Replan, spells_left: dict[str, int], heroes_left: list[str], box_ids: set[str]
 ) -> list[dict]:
-    errors, cast = [], {}
+    errors: list[dict[str, Any]] = []
+    cast: dict[str, Any] = {}
     if not replan.actions:
         errors.append({"field": "actions", "text": "There are no actions."})
     if len(replan.actions) > 5:
@@ -128,7 +129,9 @@ def build_replan(run: dict, scout_map: dict, request: ReplanRequest, strategies:
         "remaining_heroes": heroes_left,
     }
     box_ids = {i["id"] for i in scout_map["items"]}
-    replayed_all, suggestion, errors = True, None, []
+    replayed_all = True
+    suggestion: Any = None
+    errors: list[dict[str, Any]] = []
     for _attempt in range(2):  # one retry when code finds a broken rule
         prompt_data = {
             **data,

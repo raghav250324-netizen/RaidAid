@@ -2,15 +2,21 @@
 It checks that every unit, spell, hero and siege machine is owned and unlocked, that the army fits, and that every box id
 and the entry side exist on the map. Its errors go to the Battle Strategist to fix and to the Critic as hard facts."""
 
+from typing import Any
+
 from app.checks.scout_counts import SIDES
 
 
-def _err(field: str, text: str) -> dict:
+def _err(field: str, text: str) -> dict[str, Any]:
     return {"field": field, "text": text}
 
 
 def _check_units(
-    entries: list[dict], kind: str, field: str, village: dict, errors: list[dict]
+    entries: list[dict[str, Any]],
+    kind: str,
+    field: str,
+    village: dict[str, Any],
+    errors: list[dict[str, Any]],
 ) -> int:
     """Check each unit is unlocked (in the village) and the right kind. Returns total housing space."""
     owned = {u["name"]: u for u in village["units"] if u["kind"] == kind}
@@ -31,9 +37,12 @@ def _check_units(
     return total
 
 
-def validate_plan(plan: dict, village: dict, scout_map: dict) -> tuple[list[dict], list[str]]:
+def validate_plan(
+    plan: dict[str, Any], village: dict[str, Any], scout_map: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
     """Returns (errors, warnings). Errors force a revision; warnings mean something could not be checked."""
-    errors, warnings = [], []
+    errors: list[dict[str, Any]] = []
+    warnings: list[str] = []
 
     army_space = _check_units(plan["army"], "troop", "army", village, errors)
     spell_space = _check_units(plan["spells"], "spell", "spells", village, errors)

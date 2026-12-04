@@ -162,7 +162,7 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
                 response_mime_type="application/json", response_schema=schema, temperature=0
             ),
         )
-        parsed = parse_model_output(schema, resp.text)
+        parsed = parse_model_output(schema, resp.text or "")
     except Exception as e:
         raise LLMError("The AI model call failed. Try again.") from e
     meta = resp.usage_metadata

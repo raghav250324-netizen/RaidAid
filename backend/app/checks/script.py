@@ -2,7 +2,7 @@
 (unit levels, spell radii, hero equipment, side scores, hero paths, trap zones) and builds the timeline the UI plays.
 All coordinates are on the scout's 0-1000 scale."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -73,16 +73,16 @@ class ScriptDraft(BaseModel):
     rationale: str = ""  # one or two plain-English sentences saying why; shown to the player (reasons, not hidden thinking)
 
 
-def _err(field: str, text: str) -> dict:
+def _err(field: str, text: str) -> dict[str, Any]:
     return {"field": field, "text": text}
 
 
-def _centre(item: dict) -> tuple[float, float]:
+def _centre(item: dict[str, Any]) -> tuple[float, float]:
     y1, x1, y2, x2 = item["box_2d"]
     return (x1 + x2) / 2, (y1 + y2) / 2
 
 
-def base_hull(scout_map: dict) -> list[tuple[float, float]]:
+def base_hull(scout_map: dict[str, Any]) -> list[tuple[float, float]]:
     return convex_hull(
         [
             (x, y)
@@ -98,14 +98,18 @@ def base_hull(scout_map: dict) -> list[tuple[float, float]]:
 
 
 def validate_script(
-    draft: ScriptDraft, plan: dict, village: dict, scout_map: dict, previous_objection_ids: set[str]
-) -> tuple[list[dict], list[str]]:
+    draft: ScriptDraft,
+    plan: dict[str, Any],
+    village: dict[str, Any],
+    scout_map: dict[str, Any],
+    previous_objection_ids: set[str],
+) -> tuple[list[dict[str, Any]], list[str]]:
     """Returns (errors, warnings). Errors force a revision."""
     errors, warnings = [], []
     ids = {i["id"] for i in scout_map["items"]}
     hull = base_hull(scout_map)
 
-    def point_ok(field: str, p: Pt, deploy: bool):
+    def point_ok(field: str, p: Pt, deploy: bool) -> None:
         if not (0 <= p.x <= 1000 and 0 <= p.y <= 1000):
             errors.append(
                 _err(field, f"Point ({p.x:g}, {p.y:g}) is outside the screenshot (0-1000).")
@@ -118,7 +122,7 @@ def validate_script(
                 )
             )
 
-    def boxes_ok(field: str, box_ids: list[str]):
+    def boxes_ok(field: str, box_ids: list[str]) -> None:
         errors.extend(
             _err(field, f'Target "{b}" does not exist on the confirmed scout map.')
             for b in box_ids
@@ -270,7 +274,7 @@ def validate_script(
     return errors, warnings
 
 
-def side_scores(scout_map: dict) -> list[dict]:
+def side_scores(scout_map: dict[str, Any]) -> list[dict[str, Any]]:
     counts = {
         s: scout_map["side_counts"][s]["total"]
         for s in SIDES
@@ -290,12 +294,14 @@ def _label(unit_count: UnitCount, levels: dict[str, int | None]) -> str:
     )
 
 
-def _pt(p: Pt | dict) -> str:
+def _pt(p: Pt | dict[str, Any]) -> str:
     x, y = (p.x, p.y) if isinstance(p, Pt) else (p["x"], p["y"])
     return f"({x:g}, {y:g})"
 
 
-def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict) -> dict:
+def derive_script(
+    draft: ScriptDraft, plan: dict[str, Any], village: dict[str, Any], scout_map: dict[str, Any]
+) -> dict[str, Any]:
     """Everything the UI needs, computed from the validated draft plus facts. Nothing here comes from the model except its choices."""
     items = {i["id"]: i for i in scout_map["items"]}
     width, height = scout_map.get("image_size") or (1000, 1000)
@@ -329,7 +335,7 @@ def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict
 
     heroes = []
     for h in draft.heroes:
-        info = next((x for x in village["heroes"] if x["name"] == h.hero), {})
+        info: dict[str, Any] = next((x for x in village["heroes"] if x["name"] == h.hero), {})
         path = [[h.deploy_point.x, h.deploy_point.y]] + [
             list(_centre(items[b])) for b in h.target_box_ids if b in items
         ]
@@ -379,7 +385,7 @@ def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict
     ]
     zones = trap_zones(scout_map["items"], width, height, tile, paths, funnel, bool(air))
 
-    timeline = []
+    timeline: list[dict[str, Any]] = []
 
     def add(
         second: int,
@@ -389,7 +395,7 @@ def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict
         ref: str,
         box_ids: list[str],
         estimated: bool = False,
-    ):
+    ) -> None:
         timeline.append(
             {
                 "second": second,
@@ -402,51 +408,53 @@ def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict
             }
         )
 
-    for w in waves:
+    for wv in waves:
         add(
-            w["second"],
+            wv["second"],
             "troop",
             "Deploy "
-            + ", ".join(_label(UnitCount(**u), levels) for u in w["units"])
+            + ", ".join(_label(UnitCount(**u), levels) for u in wv["units"])
             + " at "
-            + " and ".join(_pt(p) for p in w["deploy_points"])
+            + " and ".join(_pt(p) for p in wv["deploy_points"])
             + ".",
-            f"{w['purpose'].replace('_', ' ').capitalize()}: {w['reason']}",
-            w["id"],
-            w["target_box_ids"],
+            f"{wv['purpose'].replace('_', ' ').capitalize()}: {wv['reason']}",
+            wv["id"],
+            wv["target_box_ids"],
         )
-    for s in spells:
+    for sp in spells:
         where = (
-            _pt(s["target_point"]) if s["target_point"] else "box " + ", ".join(s["target_box_ids"])
+            _pt(sp["target_point"])
+            if sp["target_point"]
+            else "box " + ", ".join(sp["target_box_ids"])
         )
-        cond = f" {s['trigger']['when']}" if s["trigger"]["when"] else ""
+        cond = f" {sp['trigger']['when']}" if sp["trigger"]["when"] else ""
         add(
-            s["trigger"]["at_second"],
+            sp["trigger"]["at_second"],
             "spell",
-            f"Cast {s['spell']} at {where}." + (f" Trigger:{cond}" if cond else ""),
-            s["reason"],
-            s["id"],
-            s["target_box_ids"],
+            f"Cast {sp['spell']} at {where}." + (f" Trigger:{cond}" if cond else ""),
+            sp["reason"],
+            sp["id"],
+            sp["target_box_ids"],
             bool(cond),
         )
-    for h in heroes:
-        lvl = f"level {h['level']}" if h["level"] else "level Unknown"
+    for hr in heroes:
+        lvl = f"level {hr['level']}" if hr["level"] else "level Unknown"
         add(
-            h["deploy_second"],
+            hr["deploy_second"],
             "hero",
-            f"Deploy {h['hero']} ({lvl}) at {_pt(h['deploy_point'])}.",
-            "Path: " + (" > ".join(h["target_box_ids"]) or "no target boxes"),
-            h["id"],
-            h["target_box_ids"],
+            f"Deploy {hr['hero']} ({lvl}) at {_pt(hr['deploy_point'])}.",
+            "Path: " + (" > ".join(hr["target_box_ids"]) or "no target boxes"),
+            hr["id"],
+            hr["target_box_ids"],
         )
-        cond = f" {h['ability']['when']}" if h["ability"]["when"] else ""
+        cond = f" {hr['ability']['when']}" if hr["ability"]["when"] else ""
         add(
-            h["ability"]["at_second"],
+            hr["ability"]["at_second"],
             "ability",
-            f"Use the {h['hero']} ability." + (f" Trigger:{cond}" if cond else ""),
-            h["ability_reason"],
-            h["id"],
-            [h["ability"]["when_box_id"]] if h["ability"]["when_box_id"] else [],
+            f"Use the {hr['hero']} ability." + (f" Trigger:{cond}" if cond else ""),
+            hr["ability_reason"],
+            hr["id"],
+            [hr["ability"]["when_box_id"]] if hr["ability"]["when_box_id"] else [],
             bool(cond),
         )
     if siege:
@@ -494,7 +502,7 @@ def derive_script(draft: ScriptDraft, plan: dict, village: dict, scout_map: dict
     }
 
 
-def path_findings(script: dict, scout_map: dict) -> list[dict]:
+def path_findings(script: dict[str, Any], scout_map: dict[str, Any]) -> list[dict[str, Any]]:
     """Pathing check in code, for the Critic: for every hero path and wave route, which estimated trap zones it crosses
     and which defenses sit within 3 tiles of it. Pure geometry on the derived script."""
     width, height = script["image_size"]

@@ -5,6 +5,7 @@ Anything the export does not contain stays None (= Unknown): army and spell capa
 
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from typing import Any
 
 from app import game_data
 from app.village import VillageError, normalize_tag
@@ -73,7 +74,7 @@ def parse_export(export, previous: dict | None = None, now: datetime | None = No
         e.get("cnt", 1) for e in buildings if names.get(e["data"], {}).get("name") == BUILDER_HUT
     )
     upgrading = []  # (seconds left, building name) for every building that is being upgraded
-    rows = []
+    rows: list[dict[str, Any]] = []
     for e in buildings:
         meta = names.get(e["data"])
         if (

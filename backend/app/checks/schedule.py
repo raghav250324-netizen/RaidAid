@@ -7,6 +7,7 @@ resources, storages) comes from the village export; when missing it is reported 
 import heapq
 import itertools
 from datetime import datetime, timedelta
+from typing import Any
 
 from app.game_data import next_level_info
 
@@ -22,12 +23,12 @@ def _dt(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
-def build_candidates(village: dict) -> list[dict]:
+def build_candidates(village: dict[str, Any]) -> list[dict[str, Any]]:
     """Every item that has a next level in the game data.
     key = hero:<name> | lab:<name> | building:<id> | equipment:<name>. Buildings need the village export."""
     out = []
 
-    def add(key, lane, kind, name, level):
+    def add(key: str, lane: str, kind: str, name: str, level: int) -> None:
         info = next_level_info(kind, name, level)
         if info is None or (info["required_townhall"] or 0) > village["town_hall"]:
             return
@@ -65,7 +66,7 @@ def build_candidates(village: dict) -> list[dict]:
     return out
 
 
-def match_priority(names: list[str], candidates: list[dict]) -> list[str]:
+def match_priority(names: list[str], candidates: list[dict[str, Any]]) -> list[str]:
     """The player's priority names -> candidate keys, in the player's order (a building name matches every building with it)."""
     keys = []
     for name in names:
@@ -75,7 +76,9 @@ def match_priority(names: list[str], candidates: list[dict]) -> list[str]:
     return keys
 
 
-def _lock_violation(start: datetime, end: datetime, wars: list[dict], hours: float) -> dict | None:
+def _lock_violation(
+    start: datetime, end: datetime, wars: list[dict[str, Any]], hours: float
+) -> dict[str, Any] | None:
     """A hero upgrade is not allowed if it would still be running within `hours` before a war start."""
     for w in wars:
         w_start = _dt(w["start"])
@@ -85,13 +88,13 @@ def _lock_violation(start: datetime, end: datetime, wars: list[dict], hours: flo
 
 
 def build_schedule(
-    village: dict,
-    wars: list[dict],
-    rules: dict,
+    village: dict[str, Any],
+    wars: list[dict[str, Any]],
+    rules: dict[str, Any],
     ranked_keys: list[str],
-    candidates: list[dict],
+    candidates: list[dict[str, Any]],
     now: datetime,
-) -> dict:
+) -> dict[str, Any]:
     horizon_end = now + timedelta(days=rules["horizon_days"])
     lock_h = rules["heroes_ready_hours_before_war"]
     by_key = {c["key"]: c for c in candidates}
@@ -103,7 +106,7 @@ def build_schedule(
     # ---- lanes ----
     lanes = []
 
-    def add_lane(id_, kind, name, free_at, keys):
+    def add_lane(id_: str, kind: str, name: str, free_at: Any, keys: list[str]) -> None:
         lanes.append(
             {
                 "id": id_,
@@ -291,7 +294,7 @@ def build_schedule(
     return result
 
 
-def storage_flags(village: dict, rules: dict) -> list[dict]:
+def storage_flags(village: dict[str, Any], rules: dict[str, Any]) -> list[dict[str, Any]]:
     """Storages near full. Empty when the export has no storages (build_schedule reports that as Unknown)."""
     limit = rules["storage_near_full_pct"]
     return [
@@ -305,7 +308,9 @@ def storage_flags(village: dict, rules: dict) -> list[dict]:
     ]
 
 
-def check_rules(schedule: dict, rules: dict, resources_known: bool) -> list[dict]:
+def check_rules(
+    schedule: dict[str, Any], rules: dict[str, Any], resources_known: bool
+) -> list[dict[str, Any]]:
     """Independent re-check of the finished schedule (it does not trust the scheduler's own decisions)."""
     wars, lock_h = schedule["war_windows"], rules["heroes_ready_hours_before_war"]
     lock_bad = [
@@ -356,8 +361,8 @@ def check_rules(schedule: dict, rules: dict, resources_known: bool) -> list[dict
 
 
 def validate_ranking(
-    ranking: list[dict], candidates: list[dict], pinned: list[str] | None = None
-) -> list[dict]:
+    ranking: list[dict[str, Any]], candidates: list[dict[str, Any]], pinned: list[str] | None = None
+) -> list[dict[str, Any]]:
     """Code check of the Optimizer's output. Returns errors [{field, text}]."""
     by_key = {c["key"]: c for c in candidates}
     errors, seen = [], set()

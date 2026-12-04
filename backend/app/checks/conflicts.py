@@ -3,13 +3,16 @@ For example, a hero or unit that the Village Optimizer schedules to upgrade duri
 The results are shown as conflict cards so the player can decide which plan gives way."""
 
 from datetime import datetime
+from typing import Any
 
 
 def _dt(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
-def find_conflicts(battle_plan: dict, schedule: dict) -> tuple[list[dict], list[str]]:
+def find_conflicts(
+    battle_plan: dict[str, Any], schedule: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
     """A hero or unit the battle plan uses must not be busy upgrading during the war the attack happens in.
     Returns (conflicts, notes). With no known war the attack time is Unknown, so nothing can be compared."""
     wars = schedule["war_windows"]
@@ -24,7 +27,7 @@ def find_conflicts(battle_plan: dict, schedule: dict) -> tuple[list[dict], list[
     if battle_plan["siege_machine"]:
         used[battle_plan["siege_machine"]] = "siege_machine"
 
-    conflicts = []
+    conflicts: list[dict[str, Any]] = []
     for lane in schedule["lanes"]:
         for job in lane["jobs"]:
             field = used.get(job["item"])

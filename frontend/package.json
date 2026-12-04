@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "format:check": "prettier --check src",
     "preview": "vite preview",
     "snap": "node ../scripts/snap.ts"
   },

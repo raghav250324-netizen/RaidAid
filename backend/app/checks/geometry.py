@@ -3,6 +3,7 @@ Points are (x, y) tuples. Kept separate so the checks that draw on the map (rang
 
 import itertools
 import math
+from collections.abc import Iterable
 
 Point = tuple[float, float]
 
@@ -13,7 +14,7 @@ def convex_hull(points: list[Point]) -> list[Point]:
     if len(pts) < 3:
         return pts
 
-    def half(seq):
+    def half(seq: Iterable[Point]) -> list[Point]:
         out: list[Point] = []
         for p in seq:
             while (

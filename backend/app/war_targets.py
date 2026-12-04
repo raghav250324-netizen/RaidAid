@@ -7,6 +7,7 @@ A hero we do not own counts as level 0. If a profile could not be read, the scor
 
 import asyncio
 import json
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -213,7 +214,7 @@ def build_targets(
         {**m, "heroes": (profiles.get(m["tag"]) or {}).get("heroes")} for m in war["members"]
     ]
     assignments, unassigned = assign(members, war["enemies"], profiles)
-    critic = (
+    critic: dict[str, Any] = (
         critic_flags(assignments)
         if with_critic
         else {"status": "skipped", "reason": "", "flags": []}

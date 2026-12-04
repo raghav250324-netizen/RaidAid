@@ -3,6 +3,7 @@
 import json
 from functools import cache, lru_cache
 from pathlib import Path
+from typing import Any
 
 import coc
 
@@ -40,16 +41,18 @@ _SECTION = {
 
 
 @lru_cache(maxsize=1)
-def _static() -> dict:
+def _static() -> dict[str, Any]:
     path = Path(coc.__file__).parent / "static" / "static_data.json"
-    return json.loads(path.read_text(encoding="utf8"))
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf8"))
+    return data
 
 
 @cache
-def _definition(kind: str, name: str) -> dict | None:
+def _definition(kind: str, name: str) -> dict[str, Any] | None:
     for entry in _static()[_SECTION[kind]]:
         if entry["name"] == name and entry.get("village", "home") == "home":
-            return entry
+            found: dict[str, Any] = entry
+            return found
     return None
 
 
@@ -94,7 +97,7 @@ def home_hero_names() -> list[str]:
     return [e["name"] for e in _static()["heroes"] if e.get("village", "home") == "home"]
 
 
-def next_level_info(kind: str, name: str, level: int) -> dict | None:
+def next_level_info(kind: str, name: str, level: int) -> dict[str, Any] | None:
     """The upgrade from `level` to `level + 1`, or None if the item is unknown or already max.
     kind: troop (includes siege) | spell | hero | equipment | building.
     Returns {to_level, hours, cost, resource, required_townhall, required_lab_level}; hours is None when the game data has no timer."""

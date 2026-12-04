@@ -6,6 +6,7 @@ All distances are measured in pixels (the 0-1000 box scale is stretched to the i
 import math
 import re
 from pathlib import Path
+from typing import Any
 
 from app import game_data
 from app.checks.scout_counts import find_town_hall
@@ -34,13 +35,13 @@ def load_spell_priority(path: Path = STRATEGIES_FILE) -> list[str]:
     return [p.strip() for p in match.group(1).split(",") if p.strip()] if match else []
 
 
-def _px_box(item: dict, width: float, height: float) -> tuple[float, float, float]:
+def _px_box(item: dict[str, Any], width: float, height: float) -> tuple[float, float, float]:
     """(center x, center y, box width) in pixels."""
     y1, x1, y2, x2 = item["box_2d"]
     return (x1 + x2) / 2000 * width, (y1 + y2) / 2000 * height, (x2 - x1) / 1000 * width
 
 
-def tile_size_px(items: list[dict], width: float, height: float) -> float | None:
+def tile_size_px(items: list[dict[str, Any]], width: float, height: float) -> float | None:
     """Pixels per tile from the Town Hall box, or None if there is no Town Hall or its footprint is unknown."""
     hall, tiles = find_town_hall(items), game_data.footprint_tiles("Town Hall")
     if hall is None or not tiles:
@@ -49,8 +50,8 @@ def tile_size_px(items: list[dict], width: float, height: float) -> float | None
 
 
 def build_rings(
-    items: list[dict], tile_px: float | None, width: float, height: float
-) -> list[dict]:
+    items: list[dict[str, Any]], tile_px: float | None, width: float, height: float
+) -> list[dict[str, Any]]:
     """One entry per defense and target kind. status is "ok" or "range unknown" (then there is no radius to draw)."""
     rings = []
     for item in items:
@@ -93,14 +94,14 @@ def _priority_score(labels: list[str], priority: list[str]) -> int:
 
 
 def best_spots(
-    items: list[dict],
+    items: list[dict[str, Any]],
     radius_px: float,
     tile_px: float,
     width: float,
     height: float,
     priority: list[str],
     top: int = TOP_SPOTS,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Candidate centres on a grid; a defense is covered when its box centre is within the radius.
     Returns the top spots by (covered count, priority score). Each spot covers a different set of defenses,
     and a spot whose set is part of a better spot's set is dropped."""
@@ -110,7 +111,7 @@ def best_spots(
     step = max(tile_px * GRID_STEP_TILES, 1.0)
     xs, ys = [t[1] for t in targets], [t[2] for t in targets]
     best: dict[
-        frozenset, tuple[float, float, float]
+        frozenset[str], tuple[float, float, float]
     ] = {}  # covered ids -> (centre x, centre y, distance to the group's middle)
     y = max(0.0, min(ys) - radius_px)
     while y <= min(height, max(ys) + radius_px):
@@ -141,7 +142,7 @@ def best_spots(
             round(kv[1][0]),
         ),
     )
-    spots: list[dict] = []
+    spots: list[dict[str, Any]] = []
     for ids, (x, y, _) in ranked:
         if any(ids <= s for s in (frozenset(p["covered_ids"]) for p in spots)):
             continue
@@ -159,7 +160,7 @@ def best_spots(
     return spots
 
 
-def build_overlays(scout_map: dict, priority: list[str] | None = None) -> dict:
+def build_overlays(scout_map: dict[str, Any], priority: list[str] | None = None) -> dict[str, Any]:
     items = scout_map["items"]
     size = scout_map.get("image_size")
     width, height = size if size else (1000, 1000)
@@ -180,7 +181,7 @@ def build_overlays(scout_map: dict, priority: list[str] | None = None) -> dict:
             "No spell priority in knowledge/strategies.md, so ties are broken by position only."
         )
 
-    spots = {}
+    spots: dict[str, Any] = {}
     for spell in SPELLS:
         radius_tiles = game_data.spell_radius(spell)
         if tile_px is None or radius_tiles is None:

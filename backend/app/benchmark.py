@@ -12,6 +12,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -216,6 +217,7 @@ def run_council(scout_map: dict, village: dict) -> dict:
         run_graph(run["id"], state)
         final = db.get_run(run["id"])
         rounds = _loop_log(run["id"])
+    assert final is not None  # the run was just created above
     first = {(e["field"], e["text"]) for e in (rounds[0]["errors"] if rounds else [])}
     last = {(e["field"], e["text"]) for e in final.get("validator_errors", [])}
     return {
@@ -240,7 +242,7 @@ def run_pipeline(
     scout_map = run_scout(image, town_hall)
     scout_s = time.perf_counter() - t0
     scout_map = {**scout_map, "id": uuid.uuid4().hex[:12], "status": "confirmed"}
-    out = {
+    out: dict[str, Any] = {
         "detection": detection_metrics(scout_map["items"], truth_items),
         "scout_latency_s": round(scout_s, 3),
         "plan": None,
@@ -328,7 +330,7 @@ def run_benchmark(
             )
             continue
         image, size = _prepare_image(path.read_bytes())
-        entry = {
+        entry: dict[str, Any] = {
             "name": path.stem,
             "town_hall": town_hall,
             "truth_items": len(truth["items"]),

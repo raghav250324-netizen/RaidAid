@@ -332,7 +332,12 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
     run = _get_run_or_404(run_id)
     if run["status"] == "running":
         raise HTTPException(409, "Pause the run or wait for it to stop before overriding.")
-    reset = {"round": MAX_ROUNDS, "objections": [], "unanswered": [], "validator_errors": []}
+    reset: dict[str, Any] = {
+        "round": MAX_ROUNDS,
+        "objections": [],
+        "unanswered": [],
+        "validator_errors": [],
+    }
 
     if run.get("kind", "battle") == "village":
         if body.field != "ranking":
@@ -343,6 +348,8 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
             raise HTTPException(
                 400, 'ranking must be a list of {"key": ..., "reason": ...}.'
             ) from None
+        values: dict[str, Any]
+        changes: dict[str, Any]
         values, as_node, changes = (
             {**reset, "ranking": ranking, "answers": []},
             "optimizer",
