@@ -155,3 +155,51 @@ export interface Usage {
   replay_mode: boolean;
 }
 
+
+// ---- Judge view (demo_pack/benchmark.json, written by scripts/benchmark.py) ----
+export interface LabelMetrics {
+  found: number;
+  missed: number;
+  extra: number;
+  precision: number | null;
+  recall: number | null;
+}
+export interface UsageCounts {
+  live_calls: number;
+  replayed_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+export interface LoopRound {
+  round: number;
+  errors: ValidatorError[];
+  objections: Objection[];
+  verdict: string | null;
+  changed_fields: string[];
+}
+export interface BenchmarkRun {
+  error?: string;
+  detection: { per_label: Record<string, LabelMetrics>; total: LabelMetrics };
+  latency_s: number;
+  usage: UsageCounts;
+  plan: null | {
+    validator_errors: number;
+    by_category?: Record<string, number>;
+    first_draft_errors?: Record<string, number> | null;
+    validator_repairs?: number;
+    status?: string;
+    rounds?: LoopRound[];
+  };
+}
+export interface Benchmark {
+  generated_at: string;
+  mode: "live" | "replay";
+  note: string;
+  village_source: string;
+  skipped: { name: string; reason: string }[];
+  images: { name: string; town_hall: number; truth_items: number; approaches: Record<string, BenchmarkRun> }[];
+  summary: Record<
+    string,
+    { images: number; detection: { total: LabelMetrics }; latency_s: number; usage: UsageCounts; plans: number; validator_errors: number }
+  >;
+}

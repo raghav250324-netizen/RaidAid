@@ -34,7 +34,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-import type { AgentEvent, Overlays, Plan, Run, ScoutItem, ScoutMap, Usage } from "./types";
+import type { AgentEvent, Benchmark, Overlays, Plan, Run, ScoutItem, ScoutMap, Usage } from "./types";
 
 export const api = {
   labels: () => request<{ labels: string[] }>("/scout/labels"),
@@ -58,5 +58,6 @@ export const api = {
   override: (id: string, field: string, value: unknown, note: string) =>
     request<unknown>(`/runs/${id}/override`, json("POST", { field, value, note })),
   usage: () => request<Usage>("/usage"),
+  benchmark: () => request<Benchmark>("/benchmark"),
 };
 
