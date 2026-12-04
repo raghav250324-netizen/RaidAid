@@ -1,0 +1,31 @@
+name: coverage
+
+# Backend coverage gate: at least 85% for checks, game data, memory, the model gateway and council routing, 75% overall.
+# The badge in the README is this workflow's pass or fail. The measured numbers are printed in the log
+# and recorded in docs/SUBMISSION_CHECK.md.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  REPLAY: "1"
+  GEMINI_API_KEY: ""
+  COC_EMAIL: ""
+  COC_PASSWORD: ""
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync
+      - run: uv run pytest -q --cov=app --cov-report=term
+      - run: uv run python ../scripts/check_coverage.py

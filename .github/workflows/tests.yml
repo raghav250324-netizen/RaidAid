@@ -4,22 +4,102 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+# No secrets anywhere: Replay mode, every key left empty. Tests stub the model and the CoC API.
+env:
+  REPLAY: "1"
+  GEMINI_API_KEY: ""
+  COC_EMAIL: ""
+  COC_PASSWORD: ""
+
 jobs:
   backend:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
-    env:
-      # No secrets: Replay mode, and every key left empty. Tests stub the model and the CoC API.
-      REPLAY: "1"
-      GEMINI_API_KEY: ""
-      COC_EMAIL: ""
-      COC_PASSWORD: ""
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: Set up Python 3.12
         run: uv python install 3.12
       - run: uv sync
-      - run: uv run pytest -q
+      - run: uv run ruff check app tests
+      - run: uv run ruff format --check app tests
+      - run: uv run mypy app
+      - run: uv run pytest -q --cov=app --cov-report=term
+      - name: Coverage targets (85% core areas, 75% overall)
+        run: uv run python ../scripts/check_coverage.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+
+  smoke:
+    # Real browser, Replay mode: the debate feed receives WebSocket messages, axe finds nothing serious or critical.
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - name: Seed the QA fixture (synthetic data, stubbed model)
+        run: uv run python ../scripts/seed_qa.py
+        working-directory: backend
+      - name: Start the API and the UI
+        run: |
+          (cd backend && WAR_COUNCIL_DB="$GITHUB_WORKSPACE/qa/qa.db" uv run uvicorn app.main:app --port 8000 &)
+          (cd frontend && npx vite preview --port 5173 --strictPort &)
+          for i in $(seq 1 60); do
+            curl -fs http://localhost:8000/usage >/dev/null && curl -fs http://localhost:5173/ >/dev/null && exit 0
+            sleep 1
+          done
+          echo "The servers did not start" && exit 1
+      - run: npm run smoke
+        working-directory: frontend
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync
+        working-directory: backend
+      - run: uv run pip-audit
+        working-directory: backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm audit --omit=dev
+        working-directory: frontend

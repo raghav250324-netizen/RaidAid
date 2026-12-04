@@ -1,10 +1,10 @@
-﻿# RaidAid
+# RaidAid
 
 **Four AI agents argue. You decide.**
 
 RaidAid checks your real Clash of Clans account, scouts the enemy base, and lets four agents argue until the war plan survives - while you watch and overrule them.
 
-[![tests](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/tests.yml/badge.svg)](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/tests.yml)
+[![CI](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/tests.yml/badge.svg)](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/tests.yml) [![Lint](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/lint.yml/badge.svg)](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/lint.yml) [![Coverage gate](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/coverage.yml/badge.svg)](https://github.com/raghav250324-netizen/RaidAid/actions/workflows/coverage.yml)
 
 ![Attack Blueprint](docs/screenshots/attack-blueprint.png)
 
