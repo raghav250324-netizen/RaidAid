@@ -144,7 +144,9 @@ interface Props {
 
 export function DebateFeed({ events, changes, run, replay, onDecide, deciding }: Props) {
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [events.length]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [events.length]);
   const lastHuman = [...events].reverse().find((e) => e.type === "needs_human");
 
   return (

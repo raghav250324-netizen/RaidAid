@@ -104,7 +104,7 @@ export function JudgeDrawer() {
           {state.kind === "missing" && (
             <div className="space-y-2 text-sm">
               <p>No benchmark has been run yet. Put screenshots in <span className="font-mono">demo_pack/screenshots</span> with matching files in <span className="font-mono">demo_pack/ground_truth</span>, then run:</p>
-              <pre className="overflow-x-auto rounded-lg border border-border bg-muted/20 p-2 font-mono text-xs">{COMMAND}</pre>
+              <pre className="whitespace-pre-wrap break-all rounded-lg border border-border bg-muted/20 p-2 font-mono text-xs">{COMMAND}</pre>
             </div>
           )}
           {state.kind === "ok" && (

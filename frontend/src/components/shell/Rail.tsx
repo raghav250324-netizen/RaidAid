@@ -25,7 +25,7 @@ export function Rail({ lastRun }: { lastRun: string | null }) {
           key={label}
           to={to}
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[length:var(--text-xs)] outline-none transition-colors duration-[var(--dur)] ease-out focus-visible:ring-2 focus-visible:ring-ring ${
+            `flex flex-col items-center gap-1 whitespace-nowrap rounded-lg px-1 py-2 text-[length:var(--text-xs)] outline-none transition-colors duration-[var(--dur)] ease-out focus-visible:ring-2 focus-visible:ring-ring ${
               isActive ? "bg-raised text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground"
             }`
           }

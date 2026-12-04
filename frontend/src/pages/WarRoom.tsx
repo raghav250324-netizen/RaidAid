@@ -54,7 +54,10 @@ export default function WarRoom() {
   }, [mode, runId]);
 
   useEffect(() => {
-    if (!run?.scout_id) return setScout(null);
+    if (!run?.scout_id) {
+      setScout(null);
+      return;
+    }
     api.scout(run.scout_id).then(setScout).catch(() => setScout(null));
   }, [run?.scout_id]);
 
@@ -108,11 +111,11 @@ export default function WarRoom() {
         onResume={() => act(() => api.resume(runId), "Resuming.")}
       />
       {loading && !run ? (
-        <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
+        <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
           <Skeleton className="h-96" /><Skeleton className="h-96" /><Skeleton className="h-96" />
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
+        <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
           <AgentRoster events={shown} run={run} scout={scout} />
           <DebateFeed
             events={shown}

@@ -1,12 +1,14 @@
-﻿import json
+import json
+import os
 import sqlite3
 import uuid
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 
 from app.config import BACKEND_DIR
 
-DB_PATH = BACKEND_DIR / "war_council.db"
+DB_PATH = Path(os.environ.get("WAR_COUNCIL_DB") or BACKEND_DIR / "war_council.db")  # the env var lets QA use a separate database
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scout_maps (id TEXT PRIMARY KEY, cache_key TEXT UNIQUE, data TEXT NOT NULL, created_at TEXT NOT NULL);
