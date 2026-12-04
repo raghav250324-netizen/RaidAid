@@ -15,3 +15,4 @@ When "previous_ranking" is present you are REVISING it. "validator_errors" and "
 
 Return only the JSON.
 
+Also fill "rationale": one or two plain-English sentences saying why you decided this, based on the data given. The player reads it as-is in the live feed. Give the reasons, not your step-by-step thinking. Never claim to see traps, Clan Castle troops or defense levels.

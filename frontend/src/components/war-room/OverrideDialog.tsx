@@ -22,7 +22,7 @@ export function OverrideDialog({ run }: { run: Run | null }) {
   const isVillage = run?.kind === "village";
   const current: Record<string, unknown> = isVillage ? { ranking: run?.ranking } : (run?.plan ?? {});
   const fields = Object.keys(current).filter((f) => f !== "answers");
-  const blocked = !run || run.status === "running" || (!isVillage && !run.plan);
+  const blocked = !run || (!isVillage && !run.plan);
 
   const choose = (f: string) => {
     setField(f);
@@ -40,6 +40,15 @@ export function OverrideDialog({ run }: { run: Run | null }) {
     }
     setBusy(true);
     try {
+      if (run.status === "running") {  // an override needs a stopped run: pause it, wait for the stop, then send
+        await api.pause(run.id);
+        let state = "running";
+        for (let i = 0; i < 40 && state === "running"; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          state = (await api.run(run.id)).status;
+        }
+        if (state === "running") throw new ApiError("The run is still working on its current step. Try again in a moment.", 409);
+      }
       await api.override(run.id, field, parsed, note);
       toast.success("Override sent. The validators and the Critic are re-checking it.");
       setOpen(false);
@@ -53,7 +62,7 @@ export function OverrideDialog({ run }: { run: Run | null }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        render={<Button variant="secondary" size="sm" disabled={blocked} title={blocked ? "Pause the run or wait for it to stop first" : undefined} />}
+        render={<Button variant="secondary" size="sm" disabled={blocked} title={blocked ? "There is no plan to override yet" : run?.status === "running" ? "Pauses the run, then applies your edit" : undefined} />}
       >
         <Pencil /> Override
       </DialogTrigger>

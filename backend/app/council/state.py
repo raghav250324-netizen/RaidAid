@@ -48,6 +48,7 @@ class Plan(BaseModel):
     hero_timing: list[HeroTiming]
     steps: list[Step]
     answers: list[ObjectionAnswer]  # on a revision: one answer per objection id; first draft: empty
+    rationale: str = ""  # one or two plain-English sentences saying why; shown to the player (reasons, not hidden thinking)
 
 
 class Objection(BaseModel):
@@ -60,6 +61,7 @@ class Objection(BaseModel):
 class Critique(BaseModel):
     objections: list[Objection]
     verdict: Literal["approve", "revise", "needs_human"]
+    rationale: str = ""  # one or two plain-English sentences saying why; shown to the player (reasons, not hidden thinking)
 
 
 class Briefing(BaseModel):
@@ -78,6 +80,7 @@ class RankedItem(BaseModel):
 class VillageRanking(BaseModel):
     ranking: list[RankedItem]  # best first
     answers: list[ObjectionAnswer]  # on a revision: one answer per objection id; first draft: empty
+    rationale: str = ""  # one or two plain-English sentences saying why; shown to the player (reasons, not hidden thinking)
 
 
 class ConflictNote(BaseModel):
@@ -104,6 +107,7 @@ class RunState(TypedDict, total=False):
     objections: list[dict]
     unanswered: list[str]  # objection ids the Strategist has not answered yet
     verdict: str
+    rationale: str  # the last model step's plain-English reason
     human: dict  # the human's answer: {"decision": "accept" | "reject", "note": str}
     briefing: list[str]
     live_calls: int  # model calls that were not replayed
@@ -127,6 +131,7 @@ class VillageRunState(TypedDict, total=False):
     warnings: list[str]
     objections: list[dict]
     verdict: str
+    rationale: str
     unanswered: list[str]
     human: dict
     conflicts: list[dict]

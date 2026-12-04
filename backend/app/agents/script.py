@@ -26,7 +26,7 @@ def _blocking(errors: list[dict], objections: list[dict]) -> bool:
     return bool(errors) or any(o["severity"] in ("high", "medium") for o in objections)
 
 
-def _review(data: dict, previous: list[dict], round_: int, errors: list[dict]) -> tuple[list[dict], str, bool]:
+def _review(data: dict, previous: list[dict], round_: int, errors: list[dict]) -> tuple[list[dict], str, bool, str]:
     if previous:
         data = {**data, "previous_objections": previous}
     critique, replayed = llm.generate(model=settings.text_model, prompt=load_prompt("critic_script") + "\n\nDATA:\n" + json.dumps(data, indent=1), schema=Critique)
@@ -34,7 +34,7 @@ def _review(data: dict, previous: list[dict], round_: int, errors: list[dict]) -
     verdict = critique.verdict
     if verdict == "approve" and _blocking(errors, objections):
         verdict = "revise"  # code decides: a model cannot approve past a validator error or a serious objection
-    return objections, verdict, replayed
+    return objections, verdict, replayed, critique.rationale.strip()
 
 
 def build_attack_script(run_id: str) -> None:
@@ -69,9 +69,9 @@ def build_attack_script(run_id: str) -> None:
             except Exception:
                 logger.exception("pathing facts for the script review could not be computed")
                 warnings.append("Trap zones and pathing could not be computed for this draft, so the Critic reviewed without them.")
-            objections, verdict, _ = _review(review_data, previous, round_, errors)
+            objections, verdict, _, review_rationale = _review(review_data, previous, round_, errors)
             n = len(objections)
-            emit(run_id, CRITIC, "verdict", f'Script verdict: {verdict} ({n} objection{"s" if n != 1 else ""}).', {"objections": objections, "verdict": verdict})
+            emit(run_id, CRITIC, "verdict", f'Script verdict: {verdict} ({n} objection{"s" if n != 1 else ""}).', {"objections": objections, "verdict": verdict, "rationale": review_rationale})
             rounds.append({"round": round_, "errors": errors, "objections": objections, "verdict": verdict, "changed_fields": changed})
             previous = objections
             if not _blocking(errors, objections) or verdict == "needs_human":
@@ -79,7 +79,7 @@ def build_attack_script(run_id: str) -> None:
         status = "accepted_with_issues" if _blocking(errors, previous) else "approved"
         script = derive_script(draft, plan, village, scout_map)
         db.update_run(run_id, script=script, script_status=status, script_rounds=rounds, script_errors=errors, script_warnings=warnings, script_objections=previous, script_error=None)
-        emit(run_id, STRATEGIST, "script", f'Attack script ready: {len(script["waves"])} waves, {len(script["spells"])} spells, {len(script["heroes"])} heroes, {script["duration_s"]} seconds.' + (" Accepted with open issues." if status != "approved" else ""), {"status": status})
+        emit(run_id, STRATEGIST, "script", f'Attack script ready: {len(script["waves"])} waves, {len(script["spells"])} spells, {len(script["heroes"])} heroes, {script["duration_s"]} seconds.' + (" Accepted with open issues." if status != "approved" else ""), {"status": status, "rationale": draft.rationale.strip()})
     except llm.LLMError as e:
         stop = {"budget_stop": {"kind": e.kind, "message": str(e)}} if isinstance(e, llm.BudgetError) else {}
         db.update_run(run_id, script_status="failed", script_error=str(e), **stop)

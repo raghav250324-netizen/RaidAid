@@ -1,4 +1,4 @@
-﻿"""Critic / Verification: finds weaknesses in the plan, then writes the 5-line briefing."""
+"""Critic / Verification: finds weaknesses in the plan, then writes the 5-line briefing."""
 import json
 
 from app import llm
@@ -46,7 +46,7 @@ def _review(prompt_name: str, data: dict, state) -> tuple[dict, bool]:
     blocking = state["validator_errors"] or any(o["severity"] in ("high", "medium") for o in objections)
     if verdict == "approve" and blocking:
         verdict = "revise"  # code decides: a model cannot approve past a validator error or a serious objection
-    return {"objections": objections, "verdict": verdict}, replayed
+    return {"objections": objections, "verdict": verdict, "rationale": critique.rationale.strip()}, replayed
 
 
 def run_briefing(state: RunState, unresolved: list[str]) -> tuple[list[str], bool]:

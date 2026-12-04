@@ -27,7 +27,7 @@ def optimizer_node(state: VillageRunState):
     result, replayed = run_optimizer(state)
     live = _live(state, replayed)
     ranking = [{"key": r["key"], "reason": r["reason"].strip()} for r in result["ranking"]]
-    emit(run_id, OPTIMIZER, "ranking", f"Ranked {len(ranking)} candidates.", {"round": round_, "ranking": ranking})
+    emit(run_id, OPTIMIZER, "ranking", f"Ranked {len(ranking)} candidates.", {"round": round_, "ranking": ranking, "rationale": result.get("rationale", "").strip()})
     return {"ranking": ranking, "answers": result["answers"], "round": round_, "live_calls": live}
 
 

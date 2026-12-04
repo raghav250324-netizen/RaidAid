@@ -20,3 +20,5 @@ What you must NOT do:
 When "previous_script" is present you are REVISING it. "validator_errors" and "objections" list what was wrong. Fix them and fill "answers" with exactly one entry per objection id (objection_id, answer). When there is no previous script, "answers" must be an empty list.
 
 Keep text short and concrete. Return only the ScriptDraft JSON.
+
+Also fill "rationale": one or two plain-English sentences saying why you decided this, based on the data given. The player reads it as-is in the live feed. Give the reasons, not your step-by-step thinking. Never claim to see traps, Clan Castle troops or defense levels.

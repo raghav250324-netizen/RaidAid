@@ -146,6 +146,20 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
   );
 }
 
+/** Steps a model takes: each one gives a short plain-English reason, as a field it fills in (not hidden thinking). */
+const MODEL_STEPS = ["plan", "verdict", "ranking", "script"];
+
+function Rationale({ event }: { event: AgentEvent }) {
+  if (!MODEL_STEPS.includes(event.type)) return null;
+  const d = event.data as { rationale?: string; plan?: { rationale?: string } };
+  const text = (d.rationale ?? d.plan?.rationale ?? "").trim();
+  return (
+    <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
+      <span className="font-medium text-foreground">Why: </span>{text || "the agent gave no reason for this step."}
+    </p>
+  );
+}
+
 interface Props {
   events: AgentEvent[];
   changes: Map<number, Change[]>;
@@ -191,6 +205,7 @@ export function DebateFeed({ events, changes, run, replay, onDecide, deciding }:
                       <span className="ml-auto font-mono text-[11px] text-muted-foreground">{timeOf(event.created_at)}</span>
                     </div>
                     <Body event={event} changes={changes.get(event.id) ?? []} />
+                    <Rationale event={event} />
                     {event.id === lastHuman?.id && run?.status === "awaiting_human" && !replay && (
                       <div className="mt-3 flex gap-2">
                         <Button size="sm" onClick={() => onDecide("accept")} disabled={deciding}><Check /> Accept as is</Button>

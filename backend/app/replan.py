@@ -38,7 +38,7 @@ class ReplanAction(BaseModel):
 
 
 class Replan(BaseModel):
-    summary: str
+    summary: str  # the plain-English rationale shown in the feed
     actions: list[ReplanAction]
 
 

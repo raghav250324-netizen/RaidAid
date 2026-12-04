@@ -67,6 +67,7 @@ class ScriptDraft(BaseModel):
     siege: Release | None = None  # only if the plan has a siege machine
     clan_castle: Release | None = None  # only if the plan requests Clan Castle troops
     answers: list[ObjectionAnswer]  # on a revision: one answer per objection id; first draft: empty
+    rationale: str = ""  # one or two plain-English sentences saying why; shown to the player (reasons, not hidden thinking)
 
 
 def _err(field: str, text: str) -> dict:

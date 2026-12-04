@@ -15,7 +15,7 @@ export const AGENTS: AgentInfo[] = [
   { key: "scout", name: "Base Scout", role: "Reads the screenshot", color: "var(--agent-scout)", icon: Compass },
   { key: "strategist", name: "Battle Strategist", role: "Plans the attack", color: "var(--agent-strategist)", icon: Swords },
   { key: "optimizer", name: "Village Optimizer", role: "Ranks upgrades", color: "var(--agent-optimizer)", icon: Hammer },
-  { key: "critic", name: "Critic / Verification", role: "Challenges and verifies", color: "var(--agent-critic)", icon: Gavel },
+  { key: "critic", name: "Critic / Chief Reviewer", role: "Challenges, verifies and signs off", color: "var(--agent-critic)", icon: Gavel },
 ];
 
 export const AGENT_BY_NAME: Record<string, AgentKey> = {
