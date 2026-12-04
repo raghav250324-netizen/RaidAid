@@ -4,7 +4,7 @@ screenshot) and upgrades (from the in-game village export), using real data from
 This is a 24-hour hackathon build by one developer. Priority order: a working end-to-end demo, then clean UI, then extra features.
 
 # How it works
-- Agents: Scout, Battle Tactician, Critic, Upgrade & Economy, Chief Reviewer, wired with LangGraph.
+- Agents: Base Scout, Battle Strategist, Village Optimizer, Critic / Verification, wired with LangGraph.
 - Code decides what is possible, agents decide what is best: validators and the scheduler never call an LLM.
 - Every model call goes through app/llm.py (budget caps, usage counts, record/replay). Nowhere else.
 - Every agent step emits an event (run_id, agent, type, text, data) for the live War Room.
@@ -48,7 +48,7 @@ This is a 24-hour hackathon build by one developer. Priority order: a working en
 # Design
 - Dark theme. Colors: background #0B0D12, surface #12151C, raised #1A1E28, border #262B38, text #E8EAF0, muted #8B93A7,
   accent #6C7BFF, success #3DD68C, warning #F5B544, danger #FF5C6C.
-- Agent colors: Scout #3CC6C9, Tactician #A99BFF, Critic #FF8A6B, Economy #7BD88F, Chief #F2B84B (always with name or icon).
+- Agent colors: Base Scout #3CC6C9, Battle Strategist #A99BFF, Village Optimizer #7BD88F, Critic #FF8A6B (always with name or icon).
 - Fonts: Inter (UI), JetBrains Mono (numbers, timers), Oxanium (page titles only).
 - 8px grid, 12px card radius, 8px button radius. Responsive, keyboard accessible, visible focus states.
 - Match the screens in design/ when they exist. No Supercell art, logos or fonts. Footer shows the unofficial fan-content notice.
