@@ -22,7 +22,9 @@ from app.checks.scout_counts import build_scout_view  # noqa: E402
 from app.checks.script import Pt, Release, ScriptDraft, SpellCast, Trigger, HeroScript, Wave  # noqa: E402
 from app.agents.scout import ALLOWED_LABELS  # noqa: E402
 from app.council.graph import run_graph  # noqa: E402
-from app.council.state import Briefing, Critique, Objection, Plan, UnitCount  # noqa: E402
+from app.council.state import Briefing, Critique, Objection, Plan, UnitCount, VillageRanking  # noqa: E402
+
+VILLAGE_RANKING: list = []  # filled before the village run
 
 if db.DB_PATH.exists():
     db.DB_PATH.unlink()
@@ -71,6 +73,7 @@ PLAN = Plan(
     spell_placements=[{"spell": "Lightning Spell", "box_id": "c2", "note": "Finish the Cannon"}],
     hero_timing=[{"hero": "Barbarian King", "ability_second": 14, "note": "When he reaches the Cannon"}, {"hero": "Archer Queen", "ability_second": 16, "note": "Behind the Giants"}],
     steps=[{"second": 0, "text": "Giants enter at the bottom", "box_id": "c2"}, {"second": 8, "text": "Wizards follow the Giants", "box_id": "b1"}], answers=[],
+    rationale="Only one key defense guards the bottom, so Giants can tank there while the Wizards clear behind them.",
 )
 
 P = lambda x, y: Pt(x=x, y=y)  # noqa: E731
@@ -90,6 +93,7 @@ DRAFT = ScriptDraft(
         HeroScript(hero="Archer Queen", deploy_second=8, deploy_point=P(520, 895), target_box_ids=["x1", "ad1"], ability=Trigger(at_second=18), ability_reason="Shield the Wizards while they clear."),
     ],
     clan_castle=Release(second=12, point=P(500, 905), reason="Support the Wizards."), answers=[],
+    rationale="Funnel first so the main push meets no side defenses, then the Wizards clear the core.",
 )
 
 
@@ -105,8 +109,12 @@ def fake_generate(*, model, prompt, schema, image=None):
         return PLAN, False
     if schema is ScriptDraft:
         return DRAFT, False
+    if schema is VillageRanking:
+        return VillageRanking(ranking=VILLAGE_RANKING, answers=[], rationale="Heroes first as your priority says; the laboratory item is free now, so it starts at once."), False
+    if schema is Critique and VILLAGE_RANKING:
+        return Critique(objections=[], verdict="approve", rationale="No upgrade runs into the war window, and every unknown value is marked as Unknown."), False
     if schema is Critique:
-        return Critique(objections=[Objection(id="x", severity="low", text="Check the Queen's timing once the Giants are in.", target_field="steps")], verdict="approve"), False
+        return Critique(objections=[Objection(id="x", severity="low", text="Check the Queen's timing once the Giants are in.", target_field="steps")], verdict="approve", rationale="The entry side matches the scout counts and every unit is one the player has."), False
     if schema is Briefing:
         return Briefing(lines=["Enter at the bottom.", "Funnel with four Giants.", "Lightning the Cannon at 0:04.", "Earthquake the X-Bow line.", "Heroes follow the Giants."]), False
     raise AssertionError(schema)
@@ -122,10 +130,64 @@ scout_map = db.save_scout(scout_map)
 db.save_image(scout_map["id"], jpeg)
 db.save_village_state(VILLAGE)
 
+from app import memory  # noqa: E402
+from app.routes.runs import _announce_memory  # noqa: E402
+
+lesson_id = memory.save_outcome("qaold", 2, 78.0, "manual")
+memory.add_lesson("qaold", 14, "QA fixture lesson: send the Wizards after the Giants, not with them.", lesson_id)
+
 run = db.create_run({"id": "qafixture01", "scout_id": scout_map["id"], "player_tag": VILLAGE["player_tag"], "player_name": VILLAGE["name"], "town_hall": 14,
                      "status": "running", "round": 0, "kind": "battle"})
-run_graph(run["id"], {"run_id": run["id"], "scout_map": scout_map, "village": VILLAGE, "strategies": "", "lessons": [], "round": 0, "live_calls": 0,
+_announce_memory(run["id"], memory.lessons_for(14))
+run_graph(run["id"], {"run_id": run["id"], "scout_map": scout_map, "village": VILLAGE, "strategies": "", "lessons": [l["text"] for l in memory.lessons_for(14)], "round": 0, "live_calls": 0,
                       "validator_errors": [], "warnings": [], "objections": []})
 build_attack_script(run["id"])
 final = db.get_run(run["id"])
 print(f'run {run["id"]}: status {final["status"]}, script {final.get("script_status")}, scout {scout_map["id"]}')
+
+
+# ---- a village run: the export is parsed by the real importer, the schedule and callouts are real code ----
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+from app import game_data, rules as player_rules  # noqa: E402
+from app.checks.schedule import build_candidates  # noqa: E402
+from app.council.state import RankedItem  # noqa: E402
+from app.village import load_rules  # noqa: E402
+from app.village_export import parse_export  # noqa: E402
+
+
+def gid(section, name):
+    return next(e["_id"] for e in game_data._static()[section] if e["name"] == name and e.get("village", "home") == "home")
+
+
+now = datetime.now(timezone.utc)
+export = {
+    "tag": "#2PQ", "timestamp": now.timestamp(),
+    "buildings": [
+        {"data": gid("buildings", "Town Hall"), "lvl": 14, "cnt": 1}, {"data": gid("buildings", "Builder's Hut"), "lvl": 1, "cnt": 5},
+        {"data": gid("buildings", "Laboratory"), "lvl": 9, "cnt": 1}, {"data": gid("buildings", "Cannon"), "lvl": 10, "cnt": 1, "timer": 2 * 3600},
+        {"data": gid("buildings", "Archer Tower"), "lvl": 12, "cnt": 2}, {"data": gid("buildings", "Gold Storage"), "lvl": 11, "cnt": 1},
+    ],
+    "units": [{"data": gid("troops", "Barbarian"), "lvl": 8}, {"data": gid("troops", "Giant"), "lvl": 8}],
+    "spells": [{"data": gid("spells", "Lightning Spell"), "lvl": 5}],
+    "heroes": [{"data": gid("heroes", "Barbarian King"), "lvl": 30}, {"data": gid("heroes", "Archer Queen"), "lvl": 30, "timer": 20 * 3600}],
+    "equipment": [],
+}
+vstate = parse_export(export, {"name": "QA fixture village (not real data)"}, now)
+db.save_village_state(vstate)
+vcands = build_candidates(vstate)
+vrules = load_rules()  # the real knowledge/village_rules.json
+vrules["priority"] = player_rules.priority_names(player_rules.load()["priority_mode"], vcands)
+unknown_ok = lambda c: ("Unknown " + " and ".join(c["unknown"]) + " in the game data.") if c["unknown"] else "Next in your priority order."  # noqa: E731
+VILLAGE_RANKING[:] = [RankedItem(key=c["key"], reason=unknown_ok(c)) for c in sorted(vcands, key=lambda c: vrules["priority"].index(c["name"]))[:10]]
+war = [{"start": (now + timedelta(hours=30)).isoformat(), "end": (now + timedelta(hours=54)).isoformat(), "state": "preparation", "source": "Regular clan war (QA fixture)"}]
+vrun = db.create_run({"id": "qavillage01", "scout_id": None, "player_tag": vstate["player_tag"], "player_name": vstate["name"], "town_hall": 14, "clan_tag": "#8PYL",
+                      "status": "running", "round": 0, "kind": "village", "war_note": "QA fixture war window.", "war_source": war[0]["source"], "priority_source": "mode"})
+run_graph("qavillage01", {"run_id": "qavillage01", "village": vstate, "rules": vrules, "war_windows": war, "candidates": vcands, "battle_plan": None,
+                          "now": now.isoformat(), "lessons": [], "round": 0, "live_calls": 0, "validator_errors": [], "warnings": [], "objections": [], "answers": []})
+vfinal = db.get_run("qavillage01")
+print(f'village run qavillage01: status {vfinal["status"]}, {len(vfinal.get("callouts", []))} callouts, lanes {[l["name"] for l in vfinal["schedule"]["lanes"]]}')
+
+import json  # noqa: E402
+
+(ROOT / "qa" / "export.json").write_text(json.dumps(export), encoding="utf8")  # a village export to paste in the Village page

@@ -3,50 +3,61 @@
 `docs/problem_statement.md` does not exist in this repository, so the "your solution should include" list could not be read.
 The rows below are the four judging metrics and the sub-items given in the task brief. If the file is added, extend the table.
 
-**How "verified" is meant.** There are no CoC API credentials, Gemini key, real screenshots or village exports on this machine
-(`backend/.env` is blank), so nothing here has been run against real data. "Verified" means: automated tests (`cd backend; uv run pytest -q`),
-and the QA fixture (`scripts/seed_qa.py`: a drawn base, a stubbed model, the real validators, council, scheduler and UI) opened in a browser by `scripts/snap.ts`.
-Anything that needs the real API, a real screenshot or a real model is marked **needs real data**.
+**What "verified" means here.** There are no CoC API credentials, Gemini key, real screenshots or village exports on this machine
+(`backend/.env` is blank), so **nothing has been run against real data**. Every row has two proofs, and the last column says which kind is missing:
+
+1. **Tests:** `cd backend; uv run pytest -q` (166 tests; the model is stubbed, the validators, scheduler, budgets and rules are the real code).
+2. **Fixture in a real browser:** `scripts/seed_qa.py` builds a synthetic base and a village (clearly named "QA fixture", never real data) through the real code,
+   and `scripts/flows.ts` drives Chromium through each flow (31 checks, all passing), `scripts/snap.ts` saves screenshots at 1366x768 and 1920x1080.
+
+"Real data: not run" means the path was proven with the stub and the fixture, and still needs one run with a real key, a real screenshot or a real export.
 
 Status: **done** / **partial** / **missing**.
 
 ## Battle & Scouting (30%)
 
-| # | Requirement | Status | How verified | Where to see it |
-|---|---|---|---|---|
-| B1 | Reads real enemy layouts from a screenshot | partial | Scout pipeline tested with a stubbed model; **needs real data** | Scout: upload, then scan |
-| B2 | Maps key threats: Scattershots, Infernos, Air Defenses, Clan Castle range | missing | Labels exist for three; no Clan Castle label, no threats card, no Clan Castle ring | |
-| B3 | Viable plan: army, funnel entry, spell timings | done | Council tests; fixture run in the War Room | War Room, Attack Blueprint |
-| B4 | Critic checks trap zones and pathing before the plan is shown | partial | Trap zones are computed in code; the Critic is not given them or the path findings | |
-| B5 | Annotated blueprint | done | Fixture opened in a browser at 1366x768 and 1920x1080 | Blueprint |
-| B6 | Live raid callouts | partial | Raid Call reads steps during replay; no live callout banner | Blueprint, Voice toggle |
-| B7 | Accepts a screenshot or a live stream | partial | Screenshot upload, paste and drop work; no live stream | Scout |
+| # | Requirement | Status | How verified | Real data | Where to see it |
+|---|---|---|---|---|---|
+| B1 | Reads real enemy layouts from a screenshot | partial | Scout pipeline, validators and side counts tested with a stubbed model; upload, paste, drop and the friendly "no model key" error checked in the browser | not run (needs a Gemini key and a real screenshot) | Scout |
+| B2 | Maps key threats: Scattershots, Infernos, Air Defenses, Clan Castle range | done | Key threats card lists them with box ids (test + browser). The Clan Castle is a scout label (building only). Its range ring says "range unknown" because the bundled game data has no Clan Castle range | not run | Scout sidebar, Blueprint |
+| B3 | Viable plan: army, funnel entry, spell timings | done | Council tests (validate, Critic loop, human escalation); timed Attack Script with waves, spells, heroes, siege, Clan Castle | not run | War Room, Attack Blueprint |
+| B4 | Critic checks trap zones and pathing before the plan is shown | done | Trap zones and per-route path findings are computed in code and given to the Critic (test asserts they are in its prompt). The script is stored only after the loop ends | not run | War Room feed, Blueprint "How the council decided" |
+| B5 | Annotated blueprint | done | Browser: entry arrows, funnel zone, spell circles at true radius, hero paths, hatched trap zones, PNG export downloads | not run | Attack Blueprint; War Room Battle tab |
+| B6 | Live raid callouts | done | Raid Call reads each step aloud and shows it large as the replay reaches it (browser check on the banner). Start it when you deploy; it is timed, not synced to the game | n/a | Blueprint: Play, Voice |
+| B7 | Accepts a screenshot or a live stream | done | Screenshot upload, paste, drop; Live scout via screen share with "Scan this frame" and optional auto-scan that stops at the budget cap (browser check with a fake capture source) | not run (a real emulator window, a real scan) | Scout |
 
 ## Upgrade & Economy (25%)
 
-| # | Requirement | Status | How verified | Where to see it |
-|---|---|---|---|---|
-| U1 | Pulls village state | done | Unit tests on the player-to-state mapping; **needs real data** | Village |
-| U2 | Spots an idle lab and builders finishing soon | missing | No village export import, no callouts | |
-| U3 | Reads the clan war / CWL schedule so heroes are not down on war day | partial | Hero lock tested; the schedule source (war or CWL round) is not shown | War Room, Village tab |
-| U4 | Optimises builders, lab, heroes and loot within real constraints | partial | Scheduler tested; no export import, no way to enter loot | Village |
-| U5 | Verified before it is shown | partial | Critic loop tested; the UI shows the plan before the Critic finishes | War Room, Village tab |
+| # | Requirement | Status | How verified | Real data | Where to see it |
+|---|---|---|---|---|---|
+| U1 | Pulls village state | done | Player-to-state mapping tested; raw API responses are saved and served in Replay (tested offline) | not run (needs CoC credentials) | Village |
+| U2 | Spots an idle lab and builders finishing soon | done | Village export importer (tested) gives builders, lab and hero timers; callouts for "builder finishes within 3 h" and "laboratory is idle" (tests + browser). Without an export these say Unknown | not run (the importer has never seen a real export) | War Room Village tab, briefing |
+| U3 | Reads the clan war / CWL schedule so heroes are not down on war day | done | The war or CWL window is read, its source and times are shown, the hero lock is applied and re-checked, a hero still upgrading at war start is called out. CWL round number is Unknown | not run | War Room Village tab |
+| U4 | Optimises builders, lab, heroes and loot within real game constraints | partial | Scheduler uses game-data costs and times, tested. Loot: typed gold, elixir and dark elixir (export amounts win). **Gap:** storage capacity is not read from the export, so "storage near full" and "spend before overflow" fire only if storages are supplied, which nothing supplies yet | not run | Village |
+| U5 | Verified before it is shown | done | The Village tab shows nothing but "the Critic is checking" until the run is approved or accepted with issues (browser check on a finished run; test on the states) | n/a | War Room Village tab |
 
 ## Agent Teamwork & Guardrails (25%)
 
-| # | Requirement | Status | How verified | Where to see it |
-|---|---|---|---|---|
-| T1 | Agents verify and critique each other | done | Council tests: validator, Critic, revise loop, conflict notes | War Room feed |
-| T2 | Remember past runs | partial | Lessons are stored and fed to the agents; the player cannot see when one is used | War Room feed |
-| T3 | Obey user rules (for example "prefer offense over defenses") | partial | `knowledge/village_rules.json` is read; no editor, no check badge | |
-| T4 | Obey API and token budgets | partial | A global live-call cap exists; no per-run, per-day or token caps | Budget meter |
+| # | Requirement | Status | How verified | Real data | Where to see it |
+|---|---|---|---|---|---|
+| T1 | Agents verify and critique each other | done | Validator, Critic, revise loop (max two rounds), human escalation, conflict cards between battle and village plans (tests) | not run | War Room feed |
+| T2 | Remember past runs | done | Lessons are used in prompts and the feed shows "Memory: lesson #id" (test + browser). Lessons exist only after you record an attack outcome | not run | War Room feed |
+| T3 | Obey user rules (for example "prefer offense over defenses") | done | Rules editor saves `knowledge/rules.json`; code orders upgrades by offense / defense / balanced; a "Rules check" badge lists each rule as passed, blocked or Unknown (tests + browser) | n/a | Rules; War Room and Blueprint headers |
+| T4 | Obey API and token budgets | done | One model gateway enforces per-run calls, per-run tokens and per-day calls and stops the run with a banner; cost only with a price table (tests with a stubbed Gemini client). Live scan stops when the cap is hit | not run (counts are from a stub) | Rules; War Room banner and budget meter |
 
 ## Dashboard & Polish (20%)
 
-| # | Requirement | Status | How verified | Where to see it |
-|---|---|---|---|---|
-| D1 | Live view of each agent's reasoning and debate | partial | Event feed over WebSocket; no short rationale per step | War Room |
-| D2 | Annotated map: entry arrows, funnel zones, spell drops | partial | On the Blueprint page only; not in the War Room Battle tab | Blueprint |
-| D3 | Interactive upgrade timeline | missing | | |
-| D4 | Pause and override | done | Pause, resume and override tested | War Room top bar |
-| D5 | Plain-English battle and progression briefings | partial | Battle briefing only | War Room |
+| # | Requirement | Status | How verified | Real data | Where to see it |
+|---|---|---|---|---|---|
+| D1 | Live view of each agent's reasoning and debate | done | Event feed over WebSocket; every model step shows a "Why:" rationale the agent fills in (tests + browser). If the model leaves it empty the feed says so | not run | War Room |
+| D2 | Annotated map: entry arrows, funnel zones, spell drops | done | Browser: War Room Battle tab and Blueprint | not run | War Room Battle tab, Blueprint |
+| D3 | Interactive upgrade timeline | done | Lanes on a time axis with war windows and idle gaps; pin and veto, then re-plan; the Optimizer re-plans and the Critic re-checks (test of the fork; browser check on the controls). The re-plan itself needs a model | not run (re-plan needs a model) | War Room Village tab |
+| D4 | Pause and override | done | Visible on every run; Override pauses a running run first (tests for pause, resume, override; browser check they are visible) | n/a | War Room top bar |
+| D5 | Plain-English battle and progression briefings | done | Battle: Critic's five lines. Progression: written by code from the schedule (tests + browser) | not run | War Room, Village tab |
+
+## Known limits
+
+- Defense and Clan Castle ranges are not in the bundled game data: rings say "range unknown" and the Roast vulnerability factor that needs them is Unknown. Fill `DEFENSE_RANGES` in `backend/app/game_data.py` from a source you trust.
+- `knowledge/strategies.md` has no `Spell priority:` line, so spell-spot ties are broken by position only.
+- Trap zones are estimates ("Estimated - traps are invisible in scout view").
+- The village export is read using coc.py's ids and a `timer` field. It has not been checked against a real export.

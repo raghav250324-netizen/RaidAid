@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Run } from "@/lib/types";
 
 export function BriefingCard({ run }: { run: Run | null }) {
+  if (run?.kind === "village") return null; // a village run has its own progression briefing, in the Village tab
   const lines = run?.briefing;
   return (
     <Card style={{ borderTop: "3px solid var(--agent-critic)" }}>
