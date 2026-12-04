@@ -19,6 +19,7 @@ const BASE = process.env.BASE_URL ?? "http://localhost:5173";
 const API = process.env.API_URL ?? "http://localhost:8000";
 const RUN = process.env.RUN_ID ?? "qafixture01";
 const PAGES = [
+  "/",
   "/scout",
   `/war-room/${RUN}`,
   `/blueprint/${RUN}`,

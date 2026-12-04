@@ -16,6 +16,7 @@ const Rules = lazy(() => import("@/pages/Rules"));
 const Village = lazy(() => import("@/pages/Village"));
 const WarRoom = lazy(() => import("@/pages/WarRoom"));
 const WarTargets = lazy(() => import("@/pages/WarTargets"));
+const Welcome = lazy(() => import("@/pages/Welcome"));
 
 const TITLES: [string, string][] = [
   ["/scout", "Scout"],
@@ -32,7 +33,7 @@ export default function App() {
   const lastRun = useLastRun();
   useEffect(() => {
     const page = TITLES.find(([p]) => pathname.startsWith(p))?.[1];
-    document.title = page ? `${page} · War Council` : "War Council";
+    document.title = page ? `${page} - RaidAid` : "RaidAid - Four AI agents argue. You decide.";
   }, [pathname]);
 
   return (
@@ -50,7 +51,7 @@ export default function App() {
             <Link
               to="/"
               className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="War Council home"
+              aria-label="RaidAid home"
             >
               <Wordmark />
             </Link>
@@ -61,7 +62,7 @@ export default function App() {
           <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
             <RouteBoundary>
               <Routes>
-                <Route path="/" element={<Navigate to="/scout" replace />} />
+                <Route path="/" element={<Welcome />} />
                 <Route path="/scout" element={<ScoutReview />} />
                 <Route path="/blueprint" element={<AttackBlueprint />} />
                 <Route path="/blueprint/:runId" element={<AttackBlueprint />} />
