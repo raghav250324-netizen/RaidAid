@@ -12,13 +12,18 @@ function StepBadge(props: { f: MapFrame; at: Pt; n: number; colour: string; step
   const [x, y] = at;
   return (
     <g opacity={f.dim(stepRef)}>
-      <circle cx={x} cy={y} r={(f.lit(stepRef) ? 14 : 11) * f.u} style={{ fill: colour }} />
+      <circle
+        cx={x}
+        cy={y}
+        r={Math.max((f.lit(stepRef) ? 14 : 11) * f.u, f.font(12))}
+        style={{ fill: colour }}
+      />
       <text
         x={x}
         y={y}
         textAnchor="middle"
         dominantBaseline="central"
-        fontSize={12 * f.u}
+        fontSize={f.font(12)}
         fontFamily="JetBrains Mono, monospace"
         fontWeight={600}
         style={{ fill: "var(--action-ink)" }}
@@ -67,7 +72,7 @@ function HeroPath({ f, hero, duration }: { f: MapFrame; hero: ScriptHero; durati
         x={dx}
         y={dy + 22 * u}
         textAnchor="middle"
-        fontSize={10 * u}
+        fontSize={f.font(10)}
         fontFamily="Inter, sans-serif"
         style={{ fill: "var(--map-hero)" }}
       >
@@ -152,7 +157,7 @@ function FunnelZone({ f, script }: { f: MapFrame; script: AttackScript }) {
         x={fx}
         y={fy}
         textAnchor="middle"
-        fontSize={11 * f.u}
+        fontSize={f.font(11)}
         fontFamily="Inter, sans-serif"
         style={{ fill: "var(--map-entry)" }}
       >

@@ -31,7 +31,7 @@ export function ThreatsCard({
                         key={id}
                         type="button"
                         onClick={() => onPick?.(id)}
-                        className="rounded-full border border-border px-2 font-mono text-[11px] outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+                        className="rounded-full border border-border px-2 font-mono text-xs outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {id}
                       </button>

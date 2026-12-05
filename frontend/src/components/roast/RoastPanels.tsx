@@ -72,7 +72,7 @@ export function VulnerabilityCard({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{f.detail}</p>
-                  <p className="text-[11px] text-muted-foreground">Formula: {f.formula}</p>
+                  <p className="text-xs text-muted-foreground">Formula: {f.formula}</p>
                 </li>
               ))}
             </ul>
@@ -202,7 +202,7 @@ export function RoastResults({
                         key={b}
                         type="button"
                         onClick={() => onPick(b)}
-                        className="rounded-full border border-border px-2 font-mono text-[11px] outline-none hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring"
+                        className="rounded-full border border-border px-2 font-mono text-xs outline-none hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {b}
                       </button>

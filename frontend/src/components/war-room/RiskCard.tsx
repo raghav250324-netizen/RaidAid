@@ -83,12 +83,12 @@ export function RiskCard({ run }: { run: Run | null }) {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{f.detail}</p>
-                    <p className="text-[11px] text-muted-foreground">Rule: {f.rule}</p>
+                    <p className="text-xs text-muted-foreground">Rule: {f.rule}</p>
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Bands:{" "}
               {Object.entries(risk.bands)
                 .map(([k, v]) => `${k} ${v}`)

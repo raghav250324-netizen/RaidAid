@@ -45,7 +45,7 @@ export function WeakPoints({
                     <Badge className="font-mono">{w.entry_zone} o'clock</Badge>
                   </span>
                   <span className="mt-1 block text-muted-foreground">{w.reason}</span>
-                  <span className="mt-1 block font-mono text-[11px] text-muted-foreground">
+                  <span className="mt-1 block font-mono text-xs text-muted-foreground">
                     cites {w.box_ids.join(", ")} · counts{" "}
                     {w.cited_counts.map((c) => `${c.side}:${c.total}`).join(" ")}
                   </span>

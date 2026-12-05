@@ -59,7 +59,7 @@ export function ReplayBar({
           size="sm"
           pressed={speed === 1}
           onPressedChange={() => onSpeed(1)}
-          aria-label="Normal speed"
+          aria-label="1x, normal speed"
         >
           1x
         </Toggle>
@@ -67,7 +67,7 @@ export function ReplayBar({
           size="sm"
           pressed={speed === 2}
           onPressedChange={() => onSpeed(2)}
-          aria-label="Double speed"
+          aria-label="2x, double speed"
         >
           2x
         </Toggle>

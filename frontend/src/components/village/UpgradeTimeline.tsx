@@ -90,7 +90,7 @@ export function UpgradeTimeline({ run }: { run: Run }) {
                   tabIndex={0}
                   role="img"
                   aria-label={`${j.item} ${j.from_level} to ${j.to_level}: ${when(j.start)} to ${when(j.end)}${j.cost ? `, ${j.cost.amount.toLocaleString()} ${j.cost.resource}` : ""}${j.existing ? ", already running" : ""}`}
-                  className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] leading-5 ${veto.includes(j.key) ? "bg-danger/30 line-through" : pin.includes(j.key) ? "bg-primary text-primary-foreground" : "bg-raised"} border border-border`}
+                  className={`absolute inset-y-1 overflow-hidden whitespace-nowrap rounded px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs leading-5 ${veto.includes(j.key) ? "bg-danger/30 line-through" : pin.includes(j.key) ? "bg-primary text-primary-foreground" : "bg-raised"} border border-border`}
                   style={{
                     left: `${pct(j.start)}%`,
                     width: `${Math.max(2, pct(j.end) - pct(j.start))}%`,
@@ -103,7 +103,7 @@ export function UpgradeTimeline({ run }: { run: Run }) {
             </div>
           </div>
         ))}
-        <p className="flex justify-between pl-[104px] font-mono text-[11px] text-muted-foreground">
+        <p className="flex justify-between pl-[104px] font-mono text-xs text-muted-foreground">
           <span>{when(schedule.now)}</span>
           <span>{when(schedule.horizon_end)}</span>
         </p>
@@ -125,7 +125,7 @@ export function UpgradeTimeline({ run }: { run: Run }) {
             >
               <span className="w-5 font-mono text-muted-foreground">{i + 1}</span>
               <span
-                className={`min-w-0 flex-1 ${veto.includes(r.key) ? "line-through opacity-60" : ""}`}
+                className={`min-w-0 flex-1 ${veto.includes(r.key) ? "text-muted-foreground line-through" : ""}`}
               >
                 {r.key.split(":").slice(1).join(":")}
                 <span className="block text-xs text-muted-foreground">{r.reason}</span>

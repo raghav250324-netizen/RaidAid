@@ -7,7 +7,7 @@ import { BoxesLayer, MapDefs, RangesLayer, SpotsLayer, TrapsLayer } from "./Base
 import { MapText } from "./MapText";
 import { makeFrame } from "./mapFrame";
 import { EntryLayer, HeroesLayer, SpellsLayer } from "./ScriptLayers";
-import { useMapView } from "./useMapView";
+import { useMapView, useRenderedScale } from "./useMapView";
 
 export interface Layers {
   entry: boolean;
@@ -52,7 +52,8 @@ export function BlueprintMap({
   const textId = useId();
   const [w, h] = script.image_size;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const f = makeFrame(script.image_size, byId, time, highlight.ref);
+  const screenScale = useRenderedScale(svgRef, w, h);
+  const f = makeFrame(script.image_size, byId, time, highlight.ref, screenScale);
   const { view, zoomIn, zoomOut, reset, handlers } = useMapView(svgRef, w, h);
 
   return (

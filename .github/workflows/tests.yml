@@ -53,7 +53,8 @@ jobs:
       - run: npm run build
 
   smoke:
-    # Real browser, Replay mode: the debate feed receives WebSocket messages, axe finds nothing serious or critical.
+    # Real browser, Replay mode, served with the deployed headers (CSP included): the debate feed receives WebSocket
+    # messages, there are no CSP violations, and axe finds no violation on any route at 1366x768 and at 390x844.
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:

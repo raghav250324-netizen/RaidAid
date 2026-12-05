@@ -8,7 +8,7 @@ export default mergeConfig(
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
-      include: ["src/**/*.test.{ts,tsx}", "securityHeaders.test.ts"],
+      include: ["src/**/*.test.{ts,tsx}", "securityHeaders.test.ts", "readability.test.ts"],
       css: false,
       restoreMocks: true,
     },

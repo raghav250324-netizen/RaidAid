@@ -53,12 +53,12 @@ export function RulesBadge({ run }: { run: Run | null }) {
           })}
         </ul>
         {run?.usage && (
-          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+          <p className="mt-2 font-mono text-xs text-muted-foreground">
             This run: {run.usage.live_calls} live + {run.usage.replayed_calls} replayed calls,{" "}
             {run.usage.input_tokens + run.usage.output_tokens} tokens.
           </p>
         )}
-        <p className="mt-1 text-[11px]">
+        <p className="mt-1 text-xs">
           <Link className="underline" to="/rules">
             Edit the rules
           </Link>

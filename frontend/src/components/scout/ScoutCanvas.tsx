@@ -312,7 +312,7 @@ function CanvasLayers({
       {items.map((item) => (
         <span
           key={item.id}
-          className={`pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-[10px] leading-4 ${isLow(item) ? "text-warning" : "text-foreground"}`}
+          className={`pointer-events-none absolute -translate-y-full rounded-sm bg-background/85 px-1 font-mono text-xs leading-4 ${isLow(item) ? "text-warning" : "text-foreground"}`}
           style={{ left: `${item.box_2d[1] / 10}%`, top: `${item.box_2d[0] / 10}%` }}
         >
           {isLow(item) ? "! " : ""}
@@ -326,7 +326,7 @@ function CanvasLayers({
           group.spots.map((s, n) => (
             <span
               key={`${spell}-${n}`}
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-sm bg-background/90 px-1 font-mono text-[10px] leading-4"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-sm bg-background/90 px-1 font-mono text-xs leading-4"
               style={{
                 left: `${(s.center_px[0] / overlays.image_size[0]) * 100}%`,
                 top: `${(s.center_px[1] / overlays.image_size[1]) * 100}%`,

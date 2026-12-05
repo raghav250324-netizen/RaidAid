@@ -10,6 +10,8 @@ import {
   ThreatsCard,
   WeakPoints,
 } from "@/components/scout/ScoutPanels";
+import { MapLegend } from "@/components/MapLegend";
+import { BOX_LEGEND } from "@/components/scout/OverlayPanel";
 import { ConfirmCard, ReviewToolbar, ScoutReviewIntro } from "@/components/scout/ReviewControls";
 import { UploadCard } from "@/components/scout/UploadCard";
 import { RoastResults, VulnerabilityCard } from "@/components/roast/RoastPanels";
@@ -203,6 +205,7 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
               onChange={setItems}
               onSelect={setSelectedId}
             />
+            <MapLegend label="Box colours" entries={BOX_LEGEND} />
             <p className="text-xs text-muted-foreground">
               Drag a box to move it, click to select, or switch on Draw and drag on empty space to
               add one. Amber dashed boxes are below 70% confidence: check those first.

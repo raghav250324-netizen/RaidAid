@@ -32,7 +32,7 @@ export function BoxesLayer({
         <text
           x={x1}
           y={y1 - 3 * f.u}
-          fontSize={10 * f.u}
+          fontSize={f.font(10)}
           fontFamily="JetBrains Mono, monospace"
           style={{ fill: "var(--text)" }}
         >
@@ -103,7 +103,7 @@ export function TrapsLayer({ f, zones }: { f: MapFrame; zones: TrapZone[] }) {
           y={cy}
           textAnchor="middle"
           dominantBaseline="central"
-          fontSize={18 * f.u}
+          fontSize={f.font(18)}
           fontWeight={700}
           fontFamily="JetBrains Mono, monospace"
           style={{ fill: "var(--map-trap)" }}

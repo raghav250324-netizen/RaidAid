@@ -24,7 +24,7 @@ export function SideCounts({
   const total = (s: Side) => (preview ? preview[s] : map.side_counts[s]?.total);
   const cell = (s: Side) => (
     <div className="rounded-lg border border-border bg-muted/20 p-2 text-center">
-      <div className="font-mono text-[11px] text-muted-foreground">{s} o'clock</div>
+      <div className="font-mono text-xs text-muted-foreground">{s} o'clock</div>
       <div className="font-mono text-2xl">{total(s) ?? "?"}</div>
     </div>
   );

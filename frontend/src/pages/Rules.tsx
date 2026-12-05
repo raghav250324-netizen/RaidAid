@@ -150,7 +150,7 @@ export default function Rules() {
                     value={form[k] ?? ""}
                     onChange={(e) => setForm({ ...form, [k]: e.target.value })}
                   />
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="font-mono text-xs text-muted-foreground">
                     {payload.limits[k][0].toLocaleString()} to{" "}
                     {payload.limits[k][1].toLocaleString()}
                   </p>

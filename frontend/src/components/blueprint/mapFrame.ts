@@ -10,6 +10,8 @@ export interface MapFrame {
   h: number;
   /** One unit of the 0-1000 scale in image pixels, for sizing markers. */
   u: number;
+  /** A label's font size in image pixels: `size` units, but never under 12 screen pixels at zoom 1. */
+  font: (size: number) => number;
   /** A 0-1000 point in image pixels. */
   P: (x: number, y: number) => Pt;
   /** The centre of a defense box in image pixels, or null when the id is not on the map. */
@@ -23,19 +25,25 @@ export interface MapFrame {
 }
 
 const FADED = 0.3;
+export const MIN_TEXT_PX = 12; // the smallest text the map draws, in screen pixels
 
+/** `screenScale`: screen pixels per image pixel at zoom 1 (0 = not laid out yet: no minimum is applied). */
 export function makeFrame(
   size: [number, number],
   byId: Map<string, ScoutItem>,
   time: number | null,
   highlightRef: string | null,
+  screenScale = 0,
 ): MapFrame {
   const [w, h] = size;
+  const u = Math.max(w, h) / 1000;
+  const minFont = screenScale > 0 ? MIN_TEXT_PX / screenScale : 0;
   const P = (x: number, y: number): Pt => [(x / 1000) * w, (y / 1000) * h];
   return {
     w,
     h,
-    u: Math.max(w, h) / 1000,
+    u,
+    font: (size) => Math.max(size * u, minFont),
     P,
     centre: (id) => {
       const i = byId.get(id);

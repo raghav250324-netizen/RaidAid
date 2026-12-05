@@ -16,6 +16,24 @@ export interface MapView {
 
 const HOME: MapView = { k: 1, x: 0, y: 0 };
 
+/** Screen pixels per image pixel at zoom 1 (the map is letterboxed into its box), or 0 before it is laid out. */
+export function useRenderedScale(svgRef: RefObject<SVGSVGElement | null>, w: number, h: number) {
+  const [scale, setScale] = useState(0);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setScale(r.width > 0 && r.height > 0 ? Math.min(r.width / w, r.height / h) : 0);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [svgRef, w, h]);
+  return scale;
+}
+
 /** Zoom and pan for the blueprint map: mouse wheel, drag, arrow keys, + and -, and the zoom buttons.
  * The view never shows space outside the image. */
 export function useMapView(svgRef: RefObject<SVGSVGElement | null>, w: number, h: number) {

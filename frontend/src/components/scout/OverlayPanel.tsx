@@ -1,8 +1,29 @@
 import { AlertTriangle } from "lucide-react";
+import { MapLegend } from "@/components/MapLegend";
+import type { LegendEntry } from "@/components/MapLegend";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Toggle } from "@/components/ui/toggle";
 import type { Overlays } from "@/lib/types";
+
+// The same colours and line styles ScoutCanvas draws the layers with.
+const RING_LEGEND: LegendEntry[] = [
+  { label: "Ground range", colour: "var(--danger)", shape: "circle" },
+  { label: "Air range", colour: "var(--action)", shape: "circle", dash: "2 3" },
+];
+const SPOT_LEGEND: LegendEntry[] = [
+  { label: "Lightning spot", colour: "var(--warning)", shape: "circle" },
+  { label: "Earthquake spot", colour: "var(--success)", shape: "circle", dash: "5 3" },
+];
+
+/** What the box colours on the Scout Review canvas mean. */
+export const BOX_LEGEND: LegendEntry[] = [
+  { label: "Defense", colour: "var(--agent-scout)", shape: "box" },
+  { label: "Town Hall", colour: "var(--action)", shape: "box" },
+  { label: "Below 70% confidence: check it", colour: "var(--warning)", shape: "box", dash: "4 3" },
+  { label: "Cited by a weak point", colour: "var(--success)", shape: "box" },
+  { label: "Selected", colour: "var(--text)", shape: "box" },
+];
 
 function SpellSpotList({ overlays }: { overlays: Overlays }) {
   return (
@@ -83,12 +104,14 @@ export function OverlayPanel({
         {(showRings || showSpots) && loading && (
           <p className="text-xs text-muted-foreground">Updating layers…</p>
         )}
+        <MapLegend
+          label="Layer legend"
+          entries={[...(showRings ? RING_LEGEND : []), ...(showSpots ? SPOT_LEGEND : [])]}
+        />
         {showRings && overlays && (
           <div className="space-y-1 text-xs">
             <p className="text-muted-foreground">
-              <span className="text-danger">Solid red</span> = ground range,{" "}
-              <span className="text-primary">dotted blue</span> = air range. {drawn} ring
-              {drawn === 1 ? "" : "s"} drawn.
+              {drawn} ring{drawn === 1 ? "" : "s"} drawn.
             </p>
             {unknown.length > 0 && (
               <p className="flex gap-1 text-warning">

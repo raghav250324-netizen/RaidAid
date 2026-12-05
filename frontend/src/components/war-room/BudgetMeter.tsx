@@ -10,20 +10,21 @@ export function BudgetMeter({ usage }: { usage: Usage | null }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
-            className="block w-36 space-y-1 text-left"
-            aria-label={`Model budget: ${usage.live_calls} of ${usage.max_live_calls} live calls used`}
-          />
+          // Named by what it shows ("Budget 3/10"); the bar inside carries the full sentence.
+          <button type="button" className="block w-36 space-y-1 text-left" />
         }
       >
-        <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+        <div className="flex justify-between font-mono text-xs text-muted-foreground">
           <span>Budget</span>
           <span>
             {usage.live_calls}/{usage.max_live_calls}
           </span>
         </div>
-        <Progress value={pct} className="h-1.5" aria-label="Live model calls used" />
+        <Progress
+          value={pct}
+          className="h-1.5"
+          aria-label={`Model budget: ${usage.live_calls} of ${usage.max_live_calls} live calls used`}
+        />
       </TooltipTrigger>
       <TooltipContent>
         <p className="font-mono text-xs">

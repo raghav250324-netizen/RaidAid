@@ -30,7 +30,7 @@ function ChangeChips({ changes }: { changes: Change[] }) {
       {changes.map((c) => (
         <li
           key={c.field}
-          className="flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]"
+          className="flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-xs"
         >
           <span className="text-muted-foreground">{c.field}</span>
           <span className="text-danger line-through decoration-1">{c.from}</span>
@@ -55,7 +55,7 @@ function ObjectionCard({ o }: { o: Objection }) {
         >
           {o.severity}
         </Badge>
-        <span className="font-mono text-[11px] text-muted-foreground">
+        <span className="font-mono text-xs text-muted-foreground">
           {o.id} · {o.target_field}
         </span>
       </div>
@@ -70,7 +70,7 @@ function ConflictCard({ conflict, note }: { conflict: Conflict; note?: ConflictN
       <div className="flex items-center gap-2">
         <AlertTriangle className="size-4 text-warning" aria-hidden />
         <span className="font-medium">{conflict.item}</span>
-        <span className="font-mono text-[11px] text-muted-foreground">
+        <span className="font-mono text-xs text-muted-foreground">
           {conflict.id} · {conflict.type.replaceAll("_", " ")}
         </span>
       </div>
@@ -116,8 +116,7 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
           <p key={i} className="flex gap-2 rounded-lg border border-danger/60 bg-background p-2">
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
             <span>
-              <span className="font-mono text-[11px] text-muted-foreground">{e.field}</span>{" "}
-              {e.text}
+              <span className="font-mono text-xs text-muted-foreground">{e.field}</span> {e.text}
             </span>
           </p>
         ))}
@@ -146,7 +145,7 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
             <li
               key={l.id}
               title={l.text}
-              className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px]"
+              className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-xs"
             >
               Memory: lesson #{l.id}
             </li>
@@ -171,7 +170,7 @@ function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
           {card.actions.map((a, i) => (
             <li key={i}>
               {a.text}{" "}
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground">
                 {[a.spell, a.hero, a.box_id].filter(Boolean).join(" · ")}
               </span>
             </li>
@@ -284,7 +283,7 @@ export function DebateFeed({ events, changes, run, replay, onDecide, deciding }:
                       <span className="font-medium" style={{ color }}>
                         {name}
                       </span>
-                      <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                      <span className="ml-auto font-mono text-xs text-muted-foreground">
                         {timeOf(event.created_at)}
                       </span>
                     </div>
