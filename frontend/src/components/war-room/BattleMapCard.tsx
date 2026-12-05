@@ -63,7 +63,7 @@ export function BattleMapCard({
               ? `${run.script_error ?? "It could not be written."} Try again.`
               : "Turn the approved plan into a timed script: entry arrows, the funnel, spell drops and likely trap zones. The Critic checks it before it is shown."}
           </p>
-          <Button onClick={write} disabled={busy}>
+          <Button onClick={() => void write()} disabled={busy}>
             {busy ? (
               <>
                 <Loader2 className="animate-spin" /> Writing…

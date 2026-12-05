@@ -5,13 +5,19 @@ const reply = (status: number, body: unknown, raw = false) =>
   vi.fn().mockResolvedValue({
     ok: status >= 200 && status < 300,
     status,
-    json: async () => {
-      if (raw) throw new SyntaxError("not json");
-      return body;
-    },
+    json: () => (raw ? Promise.reject(new SyntaxError("not json")) : Promise.resolve(body)),
   });
 
 afterEach(() => vi.unstubAllGlobals());
+
+/** The ApiError a failing call rejects with. */
+const failure = (call: Promise<unknown>) =>
+  call.then(
+    () => {
+      throw new Error("expected the call to fail");
+    },
+    (e: unknown) => e as ApiError,
+  );
 
 describe("api client", () => {
   it("returns the parsed body on success and calls /api", async () => {
@@ -23,7 +29,7 @@ describe("api client", () => {
 
   it("turns a network failure into a friendly ApiError with status 0", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    const err = await api.usage().catch((e) => e);
+    const err = await failure(api.usage());
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(0);
     expect(err.message).toMatch(/Cannot reach the server/);
@@ -31,21 +37,21 @@ describe("api client", () => {
 
   it("shows the server's detail message for an error response", async () => {
     vi.stubGlobal("fetch", reply(409, { detail: "The clan is not in a war right now." }));
-    const err = await api.warTargets("#2PP").catch((e) => e);
+    const err = await failure(api.warTargets("#2PP"));
     expect(err.status).toBe(409);
     expect(err.message).toBe("The clan is not in a war right now.");
   });
 
   it("hides validation details behind a plain sentence", async () => {
     vi.stubGlobal("fetch", reply(422, { detail: [{ loc: ["body", "x"], msg: "raw detail" }] }));
-    const err = await api.rules().catch((e) => e);
+    const err = await failure(api.rules());
     expect(err.message).toBe("Some of the values sent are not valid.");
     expect(err.message).not.toMatch(/raw detail/);
   });
 
   it("never shows raw server output when the error body is not JSON", async () => {
     vi.stubGlobal("fetch", reply(500, null, true));
-    const err = await api.rules().catch((e) => e);
+    const err = await failure(api.rules());
     expect(err.status).toBe(500);
     expect(err.message).toBe("Something went wrong (500).");
   });

@@ -11,9 +11,9 @@ from app import db, llm, memory
 from app import rules as player_rules
 from app.agents.critic import run_lesson
 from app.agents.script import run_attack_script
+from app.agents.strategist import load_strategies
 from app.checks.rules_check import check_run
 from app.checks.schedule import build_candidates
-from app.config import BACKEND_DIR
 from app.council.graph import MAX_ROUNDS, run_graph
 from app.council.state import Plan, RankedItem
 from app.events import emit
@@ -30,7 +30,6 @@ from app.village import (
 
 router = APIRouter()
 
-STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 FINISHED = ("approved", "accepted_with_issues")
 MAX_CONSTRAINTS = 500  # pins or vetoes in one request; a village has far fewer upgrade candidates
 CONSTRAINT_KEY_MAX_LENGTH = (
@@ -120,7 +119,7 @@ class OutcomeRequest(BaseModel):
     clan_tag: TagField | None = None
 
 
-def _announce_memory(run_id: str, lessons: list[dict]) -> None:
+def _announce_memory(run_id: str, lessons: list[dict[str, Any]]) -> None:
     """Say in the feed which lessons from earlier runs this run is using."""
     if lessons:
         ids = ", ".join(f"#{x['id']}" for x in lessons)
@@ -133,7 +132,7 @@ def _announce_memory(run_id: str, lessons: list[dict]) -> None:
         )
 
 
-def _rules_check(run: dict) -> dict:
+def _rules_check(run: dict[str, Any]) -> dict[str, Any]:
     """Does the plan obey the player rules right now? Computed on every read, so editing the rules updates it."""
     village = db.latest_village_state(run["player_tag"]) if run.get("player_tag") else None
     candidates = build_candidates(village) if village and run.get("kind") == "village" else []
@@ -142,7 +141,7 @@ def _rules_check(run: dict) -> dict:
     )
 
 
-def _get_run_or_404(run_id: str) -> dict:
+def _get_run_or_404(run_id: str) -> dict[str, Any]:
     run = db.get_run(run_id)
     if run is None:
         raise HTTPException(404, "Run not found.")
@@ -150,7 +149,7 @@ def _get_run_or_404(run_id: str) -> dict:
 
 
 @router.post("/runs/battle")
-async def start_battle(body: BattleRequest, background: BackgroundTasks):
+async def start_battle(body: BattleRequest, background: BackgroundTasks) -> dict[str, Any]:
     scout_map = db.get_scout(body.scout_id)
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
@@ -180,9 +179,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
         "run_id": run["id"],
         "scout_map": scout_map,
         "village": village,
-        "strategies": STRATEGIES_FILE.read_text(encoding="utf-8")
-        if STRATEGIES_FILE.exists()
-        else "",
+        "strategies": load_strategies(),
         "lessons": [x["text"] for x in lessons],
         "round": 0,
         "live_calls": 0,
@@ -196,7 +193,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks):
 
 
 @router.post("/runs/village")
-async def start_village(body: VillageRequest, background: BackgroundTasks):
+async def start_village(body: VillageRequest, background: BackgroundTasks) -> dict[str, Any]:
     try:
         rules = load_rules()
         village = await fetch_village_state(normalize_tag(body.player_tag))
@@ -270,7 +267,7 @@ async def start_village(body: VillageRequest, background: BackgroundTasks):
 @router.post("/runs/{run_id}/constraints")
 async def set_constraints(
     run_id: ResourceId, body: ConstraintsRequest, background: BackgroundTasks
-):
+) -> dict[str, Any]:
     """The player pins or vetoes upgrades on the timeline. The Village Optimizer re-plans, the code checks and the Critic re-check."""
     run = _get_run_or_404(run_id)
     if run.get("kind") != "village":
@@ -319,7 +316,7 @@ async def set_constraints(
 
 
 @router.get("/runs/{run_id}")
-async def get_run(run_id: ResourceId):
+async def get_run(run_id: ResourceId) -> dict[str, Any]:
     run = _get_run_or_404(run_id)
     return {
         **run,
@@ -331,13 +328,15 @@ async def get_run(run_id: ResourceId):
 
 
 @router.get("/runs/{run_id}/events")
-async def get_events(run_id: ResourceId, after: int = Query(0, ge=0, le=MAX_EVENT_ID)):
+async def get_events(
+    run_id: ResourceId, after: int = Query(0, ge=0, le=MAX_EVENT_ID)
+) -> list[dict[str, Any]]:
     _get_run_or_404(run_id)
     return db.list_events(run_id, after)
 
 
 @router.post("/runs/{run_id}/pause")
-async def pause_run(run_id: ResourceId):
+async def pause_run(run_id: ResourceId) -> dict[str, Any]:
     """Stops the run before its next step. Resume with POST /runs/{id}/resume."""
     run = _get_run_or_404(run_id)
     if run["status"] != "running":
@@ -349,7 +348,7 @@ async def pause_run(run_id: ResourceId):
 @router.post("/runs/{run_id}/resume")
 async def resume_run(
     run_id: ResourceId, background: BackgroundTasks, body: HumanAnswer | None = None
-):
+) -> dict[str, Any]:
     """Continues a paused run (no body), or answers a run that is waiting for a human decision (body required)."""
     run = _get_run_or_404(run_id)
     if run["status"] == "paused":
@@ -365,7 +364,9 @@ async def resume_run(
 
 
 @router.post("/runs/{run_id}/override")
-async def override_run(run_id: ResourceId, body: OverrideRequest, background: BackgroundTasks):
+async def override_run(
+    run_id: ResourceId, body: OverrideRequest, background: BackgroundTasks
+) -> dict[str, Any]:
     """The human edits one field of the plan. It goes back through the code checks and the Critic.
     The Strategist/Optimizer does not get to rewrite it: anything still blocking goes back to the human."""
     run = _get_run_or_404(run_id)
@@ -434,7 +435,7 @@ async def override_run(run_id: ResourceId, body: OverrideRequest, background: Ba
 
 
 @router.post("/runs/{run_id}/script")
-async def start_script(run_id: ResourceId, background: BackgroundTasks):
+async def start_script(run_id: ResourceId, background: BackgroundTasks) -> dict[str, Any]:
     """Turn the approved battle plan into a timed Attack Script (waves, spells, heroes, trap zones). Poll GET /runs/{id} for `script`."""
     run = _get_run_or_404(run_id)
     if (
@@ -455,7 +456,7 @@ async def start_script(run_id: ResourceId, background: BackgroundTasks):
 
 
 @router.post("/runs/{run_id}/replan")
-async def replan_run(run_id: ResourceId, body: ReplanRequest):
+async def replan_run(run_id: ResourceId, body: ReplanRequest) -> dict[str, Any]:
     """Something went wrong mid-raid. The Strategist suggests what to do with the remaining spells and heroes,
     code checks the suggestion, the Critic reviews it. It is added to the feed as two short cards."""
     run = _get_run_or_404(run_id)
@@ -468,7 +469,7 @@ async def replan_run(run_id: ResourceId, body: ReplanRequest):
     scout_map = db.get_scout(run["scout_id"])
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")
-    strategies = STRATEGIES_FILE.read_text(encoding="utf-8") if STRATEGIES_FILE.exists() else ""
+    strategies = load_strategies()
     try:
         with llm.run_context(run_id):
             card = await run_in_threadpool(build_replan, run, scout_map, body, strategies)
@@ -489,7 +490,7 @@ async def replan_run(run_id: ResourceId, body: ReplanRequest):
 
 
 @router.post("/runs/{run_id}/outcome")
-async def record_outcome(run_id: ResourceId, body: OutcomeRequest):
+async def record_outcome(run_id: ResourceId, body: OutcomeRequest) -> dict[str, Any]:
     """Record how the attack went (typed in, or read from the current war). The Critic writes a one-line lesson."""
     run = _get_run_or_404(run_id)
     if run.get("kind", "battle") != "battle" or run["status"] not in FINISHED:

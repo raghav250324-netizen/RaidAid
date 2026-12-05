@@ -4,6 +4,8 @@ It only reads and judges; code decides what is possible (app/checks) and the Str
 
 import json
 import re
+from collections.abc import Mapping
+from typing import Any
 
 from app import llm
 from app.agents.strategist import load_prompt, scout_view, village_view
@@ -11,7 +13,7 @@ from app.config import settings
 from app.council.state import Briefing, ConflictNotes, Critique, Lesson, RunState, VillageRunState
 
 
-def run_critic(state: RunState) -> tuple[dict, bool]:
+def run_critic(state: RunState) -> tuple[dict[str, Any], bool]:
     """Returns ({"objections": [...], "verdict": str}, replayed). Code gives each objection a unique id."""
     data = {
         "scout": scout_view(state["scout_map"]),
@@ -23,7 +25,7 @@ def run_critic(state: RunState) -> tuple[dict, bool]:
     return _review("critic", data, state)
 
 
-def run_critic_village(state: VillageRunState) -> tuple[dict, bool]:
+def run_critic_village(state: VillageRunState) -> tuple[dict[str, Any], bool]:
     """Same objection format and rules as run_critic, applied to the village schedule."""
     data = {
         "priority": state["rules"]["priority"],
@@ -36,7 +38,9 @@ def run_critic_village(state: VillageRunState) -> tuple[dict, bool]:
     return _review("critic_village", data, state)
 
 
-def _review(prompt_name: str, data: dict, state) -> tuple[dict, bool]:
+def _review(
+    prompt_name: str, data: dict[str, Any], state: Mapping[str, Any]
+) -> tuple[dict[str, Any], bool]:
     if state.get("objections"):
         data["previous_objections"] = state["objections"]
     prompt = load_prompt(prompt_name) + "\n\nDATA:\n" + json.dumps(data, indent=1)
@@ -71,7 +75,7 @@ def run_briefing(state: RunState, unresolved: list[str]) -> tuple[list[str], boo
     return briefing.lines, replayed
 
 
-def run_conflict_notes(state: VillageRunState) -> tuple[list[dict], bool]:
+def run_conflict_notes(state: VillageRunState) -> tuple[list[dict[str, Any]], bool]:
     """The Critic explains each code-found conflict and says which plan should change. Notes for unknown conflict ids are dropped."""
     data = {
         "conflicts": state["conflicts"],
@@ -90,9 +94,12 @@ def run_conflict_notes(state: VillageRunState) -> tuple[list[dict], bool]:
 
 
 FORBIDDEN = re.compile(r"\btraps?\b|\bclan castle\b|\bcc\b|\blevels?\b|\blvl\b", re.IGNORECASE)
+LESSON_MAX_LENGTH = 300  # a lesson is one line; anything longer falls back to the code-written line
 
 
-def run_lesson(run: dict, scout_map: dict | None, outcome: dict) -> tuple[str, bool]:
+def run_lesson(
+    run: dict[str, Any], scout_map: dict[str, Any] | None, outcome: dict[str, Any]
+) -> tuple[str, bool]:
     """The Critic writes ONE line about what this attack teaches. Falls back to a plain code-written line if the model
     returns something multi-line or claims things a screenshot cannot show."""
     data = {
@@ -106,6 +113,6 @@ def run_lesson(run: dict, scout_map: dict | None, outcome: dict) -> tuple[str, b
     prompt = load_prompt("lesson") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     lesson, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Lesson)
     text = " ".join(lesson.text.split())
-    if not text or len(text) > 300 or FORBIDDEN.search(text):
+    if not text or len(text) > LESSON_MAX_LENGTH or FORBIDDEN.search(text):
         text = f"Attack at Town Hall {run['town_hall']} scored {outcome['stars']} star(s), {outcome['destruction']:g}% destruction; the cause is Unknown."
     return text, replayed

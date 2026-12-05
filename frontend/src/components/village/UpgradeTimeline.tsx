@@ -87,7 +87,6 @@ export function UpgradeTimeline({ run }: { run: Run }) {
               {lane.jobs.map((j) => (
                 <span
                   key={`${j.key}-${j.start}`}
-                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can read each bar
                   tabIndex={0}
                   role="img"
                   aria-label={`${j.item} ${j.from_level} to ${j.to_level}: ${when(j.start)} to ${when(j.end)}${j.cost ? `, ${j.cost.amount.toLocaleString()} ${j.cost.resource}` : ""}${j.existing ? ", already running" : ""}`}
@@ -155,7 +154,7 @@ export function UpgradeTimeline({ run }: { run: Run }) {
           ))}
         </ol>
         <div className="mt-2 flex items-center gap-2">
-          <Button onClick={replan} disabled={busy || blocked || !dirty}>
+          <Button onClick={() => void replan()} disabled={busy || blocked || !dirty}>
             {busy ? (
               <>
                 <Loader2 className="animate-spin" /> Sending…

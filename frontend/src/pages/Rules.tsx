@@ -41,7 +41,7 @@ export default function Rules() {
       })
       .catch((e) => setError(message(e)));
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   const save = async () => {
@@ -88,7 +88,7 @@ export default function Rules() {
       )}
       {!payload ? (
         error ? (
-          <Button variant="secondary" onClick={load}>
+          <Button variant="secondary" onClick={() => void load()}>
             Try again
           </Button>
         ) : (
@@ -103,7 +103,7 @@ export default function Rules() {
           className="space-y-6"
           onSubmit={(e) => {
             e.preventDefault();
-            save();
+            void save();
           }}
         >
           <fieldset className="space-y-2">

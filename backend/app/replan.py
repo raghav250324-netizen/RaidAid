@@ -20,6 +20,7 @@ SURPRISES = {
 
 
 CUSTOM_TEXT_MAX_LENGTH = 300  # "what went wrong", typed by the player
+MAX_ACTIONS = 5  # a mid-raid suggestion must be short enough to act on
 MAX_USED_ENTRIES = 20  # spells or heroes in one report; an army has far fewer kinds
 NAME_MAX_LENGTH = 64  # a spell or hero name; each one is checked against the plan anyway
 MAX_RAID_SECONDS = 600  # a raid lasts 3 minutes; this only rejects nonsense
@@ -65,7 +66,7 @@ class ReplanError(Exception):
     """The request does not fit the plan. Message is safe to show."""
 
 
-def remaining(plan: dict, used: UsedSoFar) -> tuple[dict[str, int], list[str]]:
+def remaining(plan: dict[str, Any], used: UsedSoFar) -> tuple[dict[str, int], list[str]]:
     """What is left of the plan's spells and heroes. Raises ReplanError if the player says they used something the plan never had."""
     spells = {s["unit"]: s["count"] for s in plan["spells"]}
     for u in used.spells:
@@ -87,13 +88,13 @@ def remaining(plan: dict, used: UsedSoFar) -> tuple[dict[str, int], list[str]]:
 
 def validate_replan(
     replan: Replan, spells_left: dict[str, int], heroes_left: list[str], box_ids: set[str]
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     errors: list[dict[str, Any]] = []
     cast: dict[str, Any] = {}
     if not replan.actions:
         errors.append({"field": "actions", "text": "There are no actions."})
-    if len(replan.actions) > 5:
-        errors.append({"field": "actions", "text": "More than 5 actions."})
+    if len(replan.actions) > MAX_ACTIONS:
+        errors.append({"field": "actions", "text": f"More than {MAX_ACTIONS} actions."})
     for a in replan.actions:
         if a.spell:
             cast[a.spell] = cast.get(a.spell, 0) + 1
@@ -121,7 +122,9 @@ def validate_replan(
     return errors
 
 
-def build_replan(run: dict, scout_map: dict, request: ReplanRequest, strategies: str = "") -> dict:
+def build_replan(
+    run: dict[str, Any], scout_map: dict[str, Any], request: ReplanRequest, strategies: str = ""
+) -> dict[str, Any]:
     """Returns the card: summary, actions, validator errors, the Critic's review, and what was left. Raises ReplanError / llm.LLMError."""
     plan = run["plan"]
     spells_left, heroes_left = remaining(plan, request.used_so_far)

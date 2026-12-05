@@ -8,6 +8,7 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -26,7 +27,9 @@ def iou(a: list[float], b: list[float]) -> float:
     return inter / union if union else 0.0
 
 
-def compare(detected: list[dict], truth: list[dict]) -> dict[str, dict[str, int]]:
+def compare(
+    detected: list[dict[str, Any]], truth: list[dict[str, Any]]
+) -> dict[str, dict[str, int]]:
     """Greedy best-overlap matching per label. Returns {label: {found, missed, extra}}."""
     result: defaultdict[str, dict[str, int]] = defaultdict(
         lambda: {"found": 0, "missed": 0, "extra": 0}

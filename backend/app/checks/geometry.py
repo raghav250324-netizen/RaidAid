@@ -6,19 +6,22 @@ import math
 from collections.abc import Iterable
 
 Point = tuple[float, float]
+MIN_POLYGON_POINTS = 3  # fewer points cannot enclose an area
+TURN_TEST_POINTS = 2  # the hull's turn test compares a new point with the last two hull points
+EPSILON = 1e-9  # tolerance for "exactly on an edge" with floating-point coordinates
 
 
 def convex_hull(points: list[Point]) -> list[Point]:
     """Monotone chain. Returns the hull in order (no repeated first point); fewer than 3 distinct points are returned as they are."""
     pts = sorted(set(points))
-    if len(pts) < 3:
+    if len(pts) < MIN_POLYGON_POINTS:
         return pts
 
     def half(seq: Iterable[Point]) -> list[Point]:
         out: list[Point] = []
         for p in seq:
             while (
-                len(out) >= 2
+                len(out) >= TURN_TEST_POINTS
                 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
                 - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])
                 <= 0
@@ -33,7 +36,7 @@ def convex_hull(points: list[Point]) -> list[Point]:
 
 def point_in_polygon(p: Point, polygon: list[Point]) -> bool:
     """True if p is inside (points exactly on the edge count as inside). Needs at least 3 vertices."""
-    if len(polygon) < 3:
+    if len(polygon) < MIN_POLYGON_POINTS:
         return False
     x, y = p
     inside = False
@@ -41,9 +44,9 @@ def point_in_polygon(p: Point, polygon: list[Point]) -> bool:
         x2, y2 = polygon[(i + 1) % len(polygon)]
         cross = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)
         if (
-            abs(cross) < 1e-9
-            and min(x1, x2) - 1e-9 <= x <= max(x1, x2) + 1e-9
-            and min(y1, y2) - 1e-9 <= y <= max(y1, y2) + 1e-9
+            abs(cross) < EPSILON
+            and min(x1, x2) - EPSILON <= x <= max(x1, x2) + EPSILON
+            and min(y1, y2) - EPSILON <= y <= max(y1, y2) + EPSILON
         ):
             return True
         if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:

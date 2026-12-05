@@ -10,10 +10,9 @@ export function BudgetMeter({ usage }: { usage: Usage | null }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <div
-            className="w-36 space-y-1"
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose so keyboard users can reach this tooltip or detail
-            tabIndex={0}
+          <button
+            type="button"
+            className="block w-36 space-y-1 text-left"
             aria-label={`Model budget: ${usage.live_calls} of ${usage.max_live_calls} live calls used`}
           />
         }

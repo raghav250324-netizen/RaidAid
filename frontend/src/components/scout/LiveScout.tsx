@@ -129,7 +129,7 @@ export function LiveScout({ townHall, onOpen }: Props) {
   return (
     <div className="space-y-3">
       {!sharing ? (
-        <Button variant="secondary" onClick={start}>
+        <Button variant="secondary" onClick={() => void start()}>
           <MonitorUp /> Live scout
         </Button>
       ) : (
@@ -142,7 +142,7 @@ export function LiveScout({ townHall, onOpen }: Props) {
             aria-label="Shared window preview"
           />
           <div className="flex flex-wrap items-end gap-2">
-            <Button onClick={scanFrame} disabled={scanning}>
+            <Button onClick={() => void scanFrame()} disabled={scanning}>
               <ScanLine /> {scanning ? "Scanning…" : "Scan this frame"}
             </Button>
             <Toggle

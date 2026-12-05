@@ -43,8 +43,9 @@ export function AgentRoster({
               <p className="text-xs text-muted-foreground">{agent.role}</p>
               <Tooltip>
                 <TooltipTrigger
-                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose so keyboard users can reach this tooltip or detail
-                  render={<p className="flex items-center gap-2 text-sm" tabIndex={0} />}
+                  render={
+                    <button type="button" className="flex items-center gap-2 text-left text-sm" />
+                  }
                 >
                   <span
                     aria-hidden

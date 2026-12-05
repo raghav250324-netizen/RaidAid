@@ -3,6 +3,7 @@ Runs in a worker thread (POST /runs/{id}/script) and writes its progress to the 
 
 import json
 import logging
+from typing import Any
 
 from app import db, llm
 from app.agents.strategist import load_prompt, scout_view
@@ -23,20 +24,20 @@ MAX_REVISIONS = 2
 STRATEGIST, CRITIC, CODE = "Battle Strategist", "Critic", "Validator"
 
 
-def _scout_for_script(scout_map: dict) -> dict:
+def _scout_for_script(scout_map: dict[str, Any]) -> dict[str, Any]:
     view = scout_view(scout_map)
     boxes = {i["id"]: i["box_2d"] for i in scout_map["items"]}
     view["items"] = [{**i, "box_2d": boxes[i["id"]]} for i in view["items"]]
     return view
 
 
-def _blocking(errors: list[dict], objections: list[dict]) -> bool:
+def _blocking(errors: list[dict[str, Any]], objections: list[dict[str, Any]]) -> bool:
     return bool(errors) or any(o["severity"] in ("high", "medium") for o in objections)
 
 
 def _review(
-    data: dict, previous: list[dict], round_: int, errors: list[dict]
-) -> tuple[list[dict], str, bool, str]:
+    data: dict[str, Any], previous: list[dict[str, Any]], round_: int, errors: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], str, bool, str]:
     if previous:
         data = {**data, "previous_objections": previous}
     critique, replayed = llm.generate(
@@ -80,10 +81,10 @@ def build_attack_script(run_id: str) -> None:
             "entry_side_scores": side_scores(scout_map),
         }
         draft: ScriptDraft | None = None
-        previous: list[dict] = []
-        errors: list[dict] = []
+        previous: list[dict[str, Any]] = []
+        errors: list[dict[str, Any]] = []
         warnings: list[str] = []
-        rounds: list[dict] = []
+        rounds: list[dict[str, Any]] = []
         for round_ in range(MAX_REVISIONS + 1):
             emit(
                 run_id,

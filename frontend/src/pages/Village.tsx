@@ -65,7 +65,7 @@ export default function Village() {
         elixir: num(loot.elixir),
         dark_elixir: num(loot.dark_elixir),
       });
-      navigate(`/war-room/${run_id}`);
+      void navigate(`/war-room/${run_id}`);
     } catch (e) {
       setError(message(e));
       setBusy(false);
@@ -101,7 +101,7 @@ export default function Village() {
           disabled={busy}
         />
         <div className="flex items-center gap-3">
-          <Button variant="secondary" onClick={doImport} disabled={busy}>
+          <Button variant="secondary" onClick={() => void doImport()} disabled={busy}>
             Load export
           </Button>
           {imported && (
@@ -120,7 +120,7 @@ export default function Village() {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          start();
+          void start();
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">

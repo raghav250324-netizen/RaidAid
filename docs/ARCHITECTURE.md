@@ -1,6 +1,6 @@
 # Architecture
 
-RaidAid ("War Council") is a FastAPI backend with a LangGraph council, SQLite storage, and a React War Room.
+RaidAid is a FastAPI backend with a LangGraph council, SQLite storage, and a React War Room.
 One rule runs through it: **code decides what is possible, agents decide what is best.** Validators, the scheduler, the risk score,
 the rules check and the budget caps never call a model.
 

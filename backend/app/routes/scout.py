@@ -1,7 +1,7 @@
 import hashlib
 import io
 import warnings
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
@@ -19,6 +19,7 @@ from app.security import ResourceId
 router = APIRouter()
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_TOWN_HALL = 50  # sanity bound on the typed level; game data decides what each level allows
 MAX_SIDE_PX = 1600
 MIN_SIDE_PX = 200  # smaller than this cannot be a screenshot of a base
 MAX_IMAGE_PIXELS = 40_000_000  # width x height; a phone screenshot is about 3 to 10 million. Guards against decompression bombs.
@@ -79,9 +80,9 @@ def _prepare_image(data: bytes) -> tuple[bytes, list[int]]:
 
 
 @router.post("/scout")
-async def create_scout(request: Request, town_hall: int):
+async def create_scout(request: Request, town_hall: int) -> dict[str, Any]:
     """Body = raw image bytes. Query: town_hall."""
-    if not 1 <= town_hall <= 50:
+    if not 1 <= town_hall <= MAX_TOWN_HALL:
         raise HTTPException(400, "Enter the Town Hall level as a whole number (for example 14).")
     image, size = _prepare_image(await request.body())
     cache_key = f"{hashlib.sha256(image).hexdigest()}:{town_hall}"
@@ -101,7 +102,7 @@ async def create_scout(request: Request, town_hall: int):
 
 
 @router.get("/scout/{scout_id}/image")
-async def get_scout_image(scout_id: ResourceId):
+async def get_scout_image(scout_id: ResourceId) -> Response:
     """The screenshot as it was scanned (resized JPEG)."""
     image = db.get_image(scout_id)
     if image is None:
@@ -138,7 +139,9 @@ class ScoutUpdate(BaseModel):
 
 
 @router.put("/scout/{scout_id}")
-async def confirm_scout(scout_id: ResourceId, body: ScoutUpdate, confirm: bool = True):
+async def confirm_scout(
+    scout_id: ResourceId, body: ScoutUpdate, confirm: bool = True
+) -> dict[str, Any]:
     """Save the player's corrections and recompute side counts and entry zones.
     confirm=false keeps the map a draft (used while the player is still editing)."""
     scout_map = db.get_scout(scout_id)
@@ -162,13 +165,13 @@ async def confirm_scout(scout_id: ResourceId, body: ScoutUpdate, confirm: bool =
 
 
 @router.get("/scout/labels")
-async def get_labels():
+async def get_labels() -> dict[str, Any]:
     """The labels the Scout may use (ALLOWED_LABELS), so the UI never keeps its own copy."""
     return {"labels": list(ALLOWED_LABELS)}
 
 
 @router.get("/scout/{scout_id}/overlays")
-async def get_overlays(scout_id: ResourceId):
+async def get_overlays(scout_id: ResourceId) -> dict[str, Any]:
     """Approximate range rings and the top spell spots for the saved items. Pure code, no model call."""
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
@@ -177,7 +180,7 @@ async def get_overlays(scout_id: ResourceId):
 
 
 @router.get("/scout/{scout_id}/vulnerability")
-async def get_vulnerability(scout_id: ResourceId):
+async def get_vulnerability(scout_id: ResourceId) -> dict[str, Any]:
     """Base Vulnerability Score for the saved items (Roast My Base). Pure code, so it can be recomputed after every edit."""
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
@@ -186,7 +189,7 @@ async def get_vulnerability(scout_id: ResourceId):
 
 
 @router.post("/scout/{scout_id}/roast-moves")
-async def roast_moves(scout_id: ResourceId):
+async def roast_moves(scout_id: ResourceId) -> dict[str, Any]:
     """The Critic suggests up to 5 defense moves, each citing box ids. One model call."""
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
@@ -201,7 +204,7 @@ async def roast_moves(scout_id: ResourceId):
 
 
 @router.get("/scout/{scout_id}")
-async def get_scout(scout_id: ResourceId):
+async def get_scout(scout_id: ResourceId) -> dict[str, Any]:
     scout_map = db.get_scout(scout_id)
     if scout_map is None:
         raise HTTPException(404, "Scout map not found.")

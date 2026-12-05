@@ -44,7 +44,7 @@ export default function WarTargets() {
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          load();
+          void load();
         }}
       >
         <div className="space-y-2">

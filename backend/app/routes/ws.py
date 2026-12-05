@@ -39,7 +39,7 @@ async def _watch_client(ws: WebSocket) -> None:
 
 
 @router.websocket("/ws/runs/{run_id}")
-async def run_events(ws: WebSocket, run_id: str):
+async def run_events(ws: WebSocket, run_id: str) -> None:
     """Sends all past events of the run, then each new event as JSON, until the client disconnects."""
     if not origin_allowed(ws.headers.get("origin")):
         await ws.close(code=CLOSE_FORBIDDEN)  # before accept: the handshake is refused

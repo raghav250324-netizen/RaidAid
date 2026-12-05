@@ -7,10 +7,13 @@ Max two revision rounds, then a human accepts or rejects. A run can be paused be
 
 import functools
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, interrupt
 
 from app import db, llm
@@ -26,13 +29,23 @@ logger = logging.getLogger("war_council")
 MAX_ROUNDS = 2  # the Strategist may revise at most twice
 STRATEGIST, CRITIC, CODE = "Battle Strategist", "Critic", "Validator"
 
+Update = dict[str, Any]  # what a node returns: the state fields it changed
+Graph = CompiledStateGraph[Any, Any, Any, Any]
+Checkpointer = BaseCheckpointSaver[Any]
 
-def pausable(node):
+
+def as_node(fn: Callable[..., Update]) -> Any:
+    """Hand a node function to StateGraph.add_node. LangGraph's add_node overloads cannot express a total=False
+    TypedDict state (mypy infers Never), so the node is passed untyped here; the functions themselves stay fully typed."""
+    return fn
+
+
+def pausable[S: Mapping[str, Any]](node: Callable[[S], Update]) -> Callable[[S], Update]:
     """Wrap a node so the run stops before it when a pause was requested (POST /runs/{id}/pause).
     The pause is an interrupt(); /resume continues from the same node."""
 
     @functools.wraps(node)
-    def wrapper(state):
+    def wrapper(state: S) -> Update:
         run_id = state["run_id"]
         run = db.get_run(run_id) or {}
         if run.get("pause_requested"):
@@ -72,10 +85,10 @@ def _unresolved(state: Mapping[str, Any]) -> list[str]:
 
 
 def _live(state: Mapping[str, Any], replayed: bool) -> int:
-    return state.get("live_calls", 0) + (0 if replayed else 1)
+    return int(state.get("live_calls", 0)) + (0 if replayed else 1)
 
 
-def strategist_node(state: RunState):
+def strategist_node(state: RunState) -> Update:
     run_id, revising = state["run_id"], bool(state.get("plan"))
     round_ = state["round"] + 1 if revising else 0
     emit(
@@ -99,7 +112,7 @@ def strategist_node(state: RunState):
     return {"plan": plan, "round": round_, "live_calls": live}
 
 
-def validate_node(state: RunState):
+def validate_node(state: RunState) -> Update:
     run_id, plan = state["run_id"], state["plan"]
     errors, warnings = validate_plan(plan, state["village"], state["scout_map"])
     unanswered: list[str] = []
@@ -122,7 +135,7 @@ def validate_node(state: RunState):
     return {"validator_errors": errors, "warnings": warnings, "unanswered": unanswered}
 
 
-def critic_node(state: RunState):
+def critic_node(state: RunState) -> Update:
     run_id = state["run_id"]
     emit(run_id, CRITIC, "review", "Reviewing the plan...", {"round": state["round"]})
     result, replayed = run_critic(state)
@@ -161,7 +174,7 @@ def after_critic(state: RunState) -> str:
     return "briefing"
 
 
-def escalate_node(state: RunState):
+def escalate_node(state: Mapping[str, Any]) -> Update:
     question = {
         "message": "The council could not settle this plan. Accept it as is, or reject it?",
         "unresolved": _unresolved(state) or ["The Critic asked for a human decision."],
@@ -178,7 +191,7 @@ def escalate_node(state: RunState):
     return {}
 
 
-def ask_human_node(state: RunState):
+def ask_human_node(state: Mapping[str, Any]) -> Update:
     # Nothing with side effects before interrupt(): this node restarts from the top on resume.
     answer = interrupt(
         {"unresolved": _unresolved(state), "plan": state.get("plan", state.get("schedule"))}
@@ -191,7 +204,7 @@ def after_human(state: RunState) -> str:
     return "briefing" if state["human"]["decision"] == "accept" else "rejected"
 
 
-def briefing_node(state: RunState):
+def briefing_node(state: RunState) -> Update:
     run_id = state["run_id"]
     unresolved = _unresolved(state)
     lines, replayed = run_briefing(state, unresolved)
@@ -202,21 +215,21 @@ def briefing_node(state: RunState):
     return {"briefing": lines, "live_calls": live}
 
 
-def rejected_node(state: RunState):
+def rejected_node(state: Mapping[str, Any]) -> Update:
     db.update_run(state["run_id"], status="rejected", pending_question=None)
     emit(state["run_id"], "Human", "rejected", "Plan rejected by the human.", {})
     return {}
 
 
-def build_graph(checkpointer):
+def build_graph(checkpointer: Checkpointer) -> Graph:
     g = StateGraph(RunState)
-    g.add_node("strategist", pausable(strategist_node))
-    g.add_node("validate", pausable(validate_node))
-    g.add_node("critic", pausable(critic_node))
-    g.add_node("escalate", escalate_node)
-    g.add_node("ask_human", ask_human_node)
-    g.add_node("briefing", pausable(briefing_node))
-    g.add_node("rejected", rejected_node)
+    g.add_node("strategist", as_node(pausable(strategist_node)))
+    g.add_node("validate", as_node(pausable(validate_node)))
+    g.add_node("critic", as_node(pausable(critic_node)))
+    g.add_node("escalate", as_node(escalate_node))
+    g.add_node("ask_human", as_node(ask_human_node))
+    g.add_node("briefing", as_node(pausable(briefing_node)))
+    g.add_node("rejected", as_node(rejected_node))
     g.add_edge(START, "strategist")
     g.add_edge("strategist", "validate")
     g.add_edge("validate", "critic")
@@ -228,10 +241,10 @@ def build_graph(checkpointer):
     return g.compile(checkpointer=checkpointer)
 
 
-_graphs: dict = {}
+_graphs: dict[tuple[str, str], Graph] = {}  # (database, run kind) -> compiled graph
 
 
-def get_graph(kind: str = "battle"):
+def get_graph(kind: str = "battle") -> Graph:
     """One compiled graph per database and run kind, using the checkpointer of the storage in use."""
     from app.council.village_graph import (
         build_village_graph,
@@ -246,13 +259,13 @@ def get_graph(kind: str = "battle"):
 
 def run_graph(
     run_id: str,
-    start: dict | None = None,
-    resume: dict | None = None,
-    fork: tuple[dict, str] | None = None,
+    start: dict[str, Any] | None = None,
+    resume: dict[str, Any] | None = None,
+    fork: tuple[dict[str, Any], str] | None = None,
 ) -> None:
     """Start a run (start=initial state), resume an interrupted one (resume=answer), or fork it (fork=(new values, as_node)):
     a fork writes the values as if `as_node` had just produced them, then continues with the node after it. Runs in a worker thread."""
-    config = {"configurable": {"thread_id": run_id}}
+    config: RunnableConfig = {"configurable": {"thread_id": run_id}}
     try:
         graph = get_graph((db.get_run(run_id) or {}).get("kind", "battle"))
         with llm.run_context(run_id):

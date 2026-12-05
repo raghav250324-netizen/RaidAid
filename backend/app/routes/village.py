@@ -37,7 +37,7 @@ class ExportShape(BaseModel):
 @router.post("/village/import")
 async def import_village(
     request: Request, player_tag: Annotated[str | None, Query(max_length=TAG_MAX_LENGTH)] = None
-):
+) -> dict[str, Any]:
     """Body = the in-game village export (JSON). Gives builders, lab, hero upgrade timers and building levels that the API cannot.
     The player tag comes from the export's "tag", or from ?player_tag=."""
     raw = await request.body()

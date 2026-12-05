@@ -26,7 +26,7 @@ class DefenseMoves(BaseModel):
     moves: list[Move]
 
 
-def run_roast_moves(scout_map: dict) -> tuple[list[dict], int, bool]:
+def run_roast_moves(scout_map: dict[str, Any]) -> tuple[list[dict[str, Any]], int, bool]:
     """Returns (moves, number dropped by the code checks, replayed)."""
     overlays = build_overlays(scout_map, priority=[])
     data = {

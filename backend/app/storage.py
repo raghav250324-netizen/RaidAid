@@ -11,7 +11,7 @@ import sqlite3
 import threading
 import uuid
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -106,19 +106,19 @@ class Storage(ABC):
 
     # ---- scout maps ----
 
-    def get_scout_by_key(self, cache_key: str) -> dict | None:
+    def get_scout_by_key(self, cache_key: str) -> dict[str, Any] | None:
         with self.session() as s:
             row = s.execute(
                 "SELECT data FROM scout_maps WHERE cache_key = ?", (cache_key,)
             ).fetchone()
         return json.loads(row[0]) if row else None
 
-    def get_scout(self, scout_id: str) -> dict | None:
+    def get_scout(self, scout_id: str) -> dict[str, Any] | None:
         with self.session() as s:
             row = s.execute("SELECT data FROM scout_maps WHERE id = ?", (scout_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def save_scout(self, scout_map: dict, cache_key: str | None = None) -> dict:
+    def save_scout(self, scout_map: dict[str, Any], cache_key: str | None = None) -> dict[str, Any]:
         """Insert (new id) or update (id already set) a ScoutMap."""
         scout_map.setdefault("id", uuid.uuid4().hex[:12])
         with self.session() as s:
@@ -145,7 +145,7 @@ class Storage(ABC):
 
     # ---- runs, plans, events ----
 
-    def create_run(self, run: dict) -> dict:
+    def create_run(self, run: dict[str, Any]) -> dict[str, Any]:
         with self.session() as s:
             s.execute(
                 "INSERT INTO runs (id, data, created_at, updated_at) VALUES (?, ?, ?, ?)",
@@ -153,12 +153,12 @@ class Storage(ABC):
             )
         return run
 
-    def get_run(self, run_id: str) -> dict | None:
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
         with self.session() as s:
             row = s.execute("SELECT data FROM runs WHERE id = ?", (run_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def update_run(self, run_id: str, **fields: Any) -> dict:
+    def update_run(self, run_id: str, **fields: Any) -> dict[str, Any]:
         """Read-modify-write of one run. The lock keeps it atomic inside this process; `row_lock` keeps it atomic across instances."""
         with self._run_lock, self.session() as s:
             row = s.execute(
@@ -174,7 +174,9 @@ class Storage(ABC):
             )
         return run
 
-    def latest_run(self, player_tag: str, kind: str, statuses: tuple[str, ...]) -> dict | None:
+    def latest_run(
+        self, player_tag: str, kind: str, statuses: tuple[str, ...]
+    ) -> dict[str, Any] | None:
         """Newest run of this kind for the player whose status is one of `statuses`."""
         with self.session() as s:
             rows = s.execute(
@@ -182,7 +184,7 @@ class Storage(ABC):
                 f"SELECT data FROM runs ORDER BY created_at DESC, {self.run_order_tiebreak} DESC"  # noqa: S608
             ).fetchall()
         for (data,) in rows:
-            run = json.loads(data)
+            run: dict[str, Any] = json.loads(data)
             if (
                 run.get("player_tag") == player_tag
                 and run.get("kind", "battle") == kind
@@ -191,21 +193,23 @@ class Storage(ABC):
                 return run
         return None
 
-    def save_plan(self, run_id: str, round_: int, plan: dict) -> None:
+    def save_plan(self, run_id: str, round_: int, plan: dict[str, Any]) -> None:
         with self.session() as s:
             s.execute(
                 "INSERT INTO plans (run_id, round, data, created_at) VALUES (?, ?, ?, ?)",
                 (run_id, round_, json.dumps(plan), _now()),
             )
 
-    def list_plans(self, run_id: str) -> list[dict]:
+    def list_plans(self, run_id: str) -> list[dict[str, Any]]:
         with self.session() as s:
             rows = s.execute(
                 "SELECT round, data FROM plans WHERE run_id = ? ORDER BY id", (run_id,)
             ).fetchall()
         return [{"round": r, "plan": json.loads(d)} for r, d in rows]
 
-    def add_event(self, run_id: str, agent: str, type_: str, text: str, data: dict) -> dict:
+    def add_event(
+        self, run_id: str, agent: str, type_: str, text: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
         with self.session() as s:
             row = s.execute(
                 "INSERT INTO events (run_id, agent, type, text, data, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
@@ -220,7 +224,7 @@ class Storage(ABC):
             "data": data,
         }
 
-    def list_events(self, run_id: str, after_id: int = 0) -> list[dict]:
+    def list_events(self, run_id: str, after_id: int = 0) -> list[dict[str, Any]]:
         with self.session() as s:
             rows = s.execute(
                 "SELECT id, run_id, agent, type, text, data, created_at FROM events WHERE run_id = ? AND id > ? ORDER BY id",
@@ -241,14 +245,14 @@ class Storage(ABC):
 
     # ---- village states and player profiles ----
 
-    def save_village_state(self, state: dict) -> None:
+    def save_village_state(self, state: dict[str, Any]) -> None:
         with self.session() as s:
             s.execute(
                 "INSERT INTO village_states (player_tag, data, created_at) VALUES (?, ?, ?)",
                 (state["player_tag"], json.dumps(state), _now()),
             )
 
-    def latest_village_state(self, player_tag: str) -> dict | None:
+    def latest_village_state(self, player_tag: str) -> dict[str, Any] | None:
         with self.session() as s:
             row = s.execute(
                 "SELECT data FROM village_states WHERE player_tag = ? ORDER BY id DESC LIMIT 1",
@@ -256,7 +260,7 @@ class Storage(ABC):
             ).fetchone()
         return json.loads(row[0]) if row else None
 
-    def get_profile(self, tag: str, max_age_seconds: float) -> dict | None:
+    def get_profile(self, tag: str, max_age_seconds: float) -> dict[str, Any] | None:
         """A cached player profile younger than max_age_seconds, else None."""
         with self.session() as s:
             row = s.execute(
@@ -267,7 +271,7 @@ class Storage(ABC):
         age = (datetime.now(UTC) - datetime.fromisoformat(row[1])).total_seconds()
         return json.loads(row[0]) if age <= max_age_seconds else None
 
-    def save_profile(self, tag: str, data: dict) -> None:
+    def save_profile(self, tag: str, data: dict[str, Any]) -> None:
         with self.session() as s:
             s.execute(
                 "INSERT INTO player_profiles (tag, data, fetched_at) VALUES (?, ?, ?) ON CONFLICT(tag) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at",
@@ -286,7 +290,7 @@ class Storage(ABC):
                 (run_id, _now()[:10], int(replayed), input_tokens, output_tokens, _now()),
             )
 
-    def run_usage(self, run_id: str) -> dict:
+    def run_usage(self, run_id: str) -> dict[str, Any]:
         with self.session() as s:
             live = s.execute(
                 "SELECT COUNT(*), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0) FROM model_calls WHERE run_id = ? AND replayed = 0",
@@ -302,7 +306,7 @@ class Storage(ABC):
             "output_tokens": int(live[2]),
         }
 
-    def usage_totals(self) -> dict:
+    def usage_totals(self) -> dict[str, Any]:
         """Measured usage over every run in this database (what /usage shows). Read from the log, so it is the same on every instance."""
         with self.session() as s:
             live = s.execute(
@@ -337,7 +341,7 @@ class Storage(ABC):
             ).fetchone()
         return int(row[0]) if row else None
 
-    def get_outcome(self, run_id: str) -> dict | None:
+    def get_outcome(self, run_id: str) -> dict[str, Any] | None:
         with self.session() as s:
             row = s.execute(
                 "SELECT id, run_id, stars, destruction, source FROM outcomes WHERE run_id = ?",
@@ -356,7 +360,7 @@ class Storage(ABC):
                 (run_id, town_hall, text, outcome_id, _now()),
             )
 
-    def recent_lessons(self, town_hall: int | None = None, n: int = 3) -> list[dict]:
+    def recent_lessons(self, town_hall: int | None = None, n: int = 3) -> list[dict[str, Any]]:
         """Newest first. With town_hall, only lessons learned at that Town Hall level."""
         sql, args = "SELECT run_id, town_hall, text, created_at FROM lessons", []
         if town_hall is not None:
@@ -367,7 +371,7 @@ class Storage(ABC):
             dict(zip(("run_id", "town_hall", "text", "created_at"), r, strict=False)) for r in rows
         ]
 
-    def lessons_for(self, town_hall: int, n: int = 3) -> list[dict]:
+    def lessons_for(self, town_hall: int, n: int = 3) -> list[dict[str, Any]]:
         """The lessons the agents will be shown, newest first, with their ids so the feed can say which one was used."""
         with self.session() as s:
             rows = s.execute(
@@ -421,7 +425,7 @@ class SqliteStorage(Storage):
         return conn
 
     @contextmanager
-    def session(self):
+    def session(self) -> Iterator[sqlite3.Connection]:
         conn = self._open()
         try:
             yield conn
@@ -444,7 +448,7 @@ class _PostgresSession:
     def __init__(self, conn: Any) -> None:
         self._conn = conn
 
-    def execute(self, sql: str, params: tuple = ()) -> Any:
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
         return self._conn.execute(sql.replace("?", "%s"), params)
 
 
@@ -495,7 +499,7 @@ class PostgresStorage(Storage):
             return self._pool
 
     @contextmanager
-    def session(self):
+    def session(self) -> Iterator[_PostgresSession]:
         with self._get_pool().connection() as conn:  # commits on exit, rolls back on error
             yield _PostgresSession(conn)
 

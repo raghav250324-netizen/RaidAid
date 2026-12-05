@@ -1,4 +1,4 @@
-/** The War Council mark (a plan crosshair) and wordmark, as inline SVG. Colours follow the text colour. */
+/** The RaidAid mark (a plan crosshair) and wordmark, as inline SVG. Colours follow the text colour. */
 export function LogoMark({ className = "size-6" }: { className?: string }) {
   return (
     <svg
@@ -21,7 +21,7 @@ export function Wordmark() {
   return (
     <span className="flex items-center gap-2">
       <LogoMark className="size-6 text-primary" />
-      <svg viewBox="0 0 132 20" className="h-5 w-auto" role="img" aria-label="War Council">
+      <svg viewBox="0 0 86 20" className="h-5 w-auto" role="img" aria-label="RaidAid">
         <text
           x="0"
           y="16"
@@ -31,7 +31,7 @@ export function Wordmark() {
           letterSpacing="0.5"
           fill="currentColor"
         >
-          WAR COUNCIL
+          RAIDAID
         </text>
       </svg>
     </span>

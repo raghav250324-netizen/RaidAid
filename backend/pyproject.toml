@@ -32,39 +32,31 @@ target-version = "py312"
 
 [tool.ruff.lint]
 # S = flake8-bandit (security), on in full for app/. Tests use assert and fake secrets on purpose, so S is off there.
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "BLE", "S"]
+# C901 / PLR09xx keep functions small; PLR2004 asks for named constants instead of magic numbers.
+select = [
+    "E", "F", "I", "UP", "B", "SIM", "RUF", "BLE", "S",
+    "C901", "PLR0912", "PLR0913", "PLR0915", "PLR2004",
+]
 ignore = ["E501"]
 
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S"]
+# Tests assert on literal expected values (that is what makes them readable), and their data builders take
+# one argument per field.
+"tests/**" = ["S", "PLR2004", "PLR0913"]
 
 
 
 [tool.mypy]
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
-warn_unused_ignores = true
-warn_redundant_casts = true
-
+strict = true  # the whole app; CI runs `mypy --strict app`
 
 [[tool.mypy.overrides]]
-module = ["coc", "coc.*"]
+module = ["coc", "coc.*"]  # coc.py ships no type information
 ignore_missing_imports = true
-
-# mypy's --strict cannot be set per module, so these are its component flags.
-[[tool.mypy.overrides]]
-module = ["app.checks.*", "app.game_data"]
-disallow_any_generics = true
-disallow_subclassing_any = true
-disallow_untyped_calls = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
-disallow_untyped_decorators = true
-no_implicit_optional = true
-warn_return_any = true
-no_implicit_reexport = true
-strict_equality = true
 
 [tool.coverage.run]
 source = ["app"]

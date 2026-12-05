@@ -1,7 +1,7 @@
 """Shared shapes for the council: the Plan the Battle Strategist writes, the objections and verdict the Critic / Chief Reviewer returns,
 and the state that moves between graph nodes. Keeping them in one place means agents and code checks agree on every field name."""
 
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -98,44 +98,46 @@ class ConflictNotes(BaseModel):
 
 class RunState(TypedDict, total=False):
     run_id: str
-    scout_map: dict
-    village: dict
+    scout_map: dict[str, Any]
+    village: dict[str, Any]
     strategies: str
     lessons: list[str]
-    plan: dict
+    plan: dict[str, Any]
     round: int  # 0 = first draft; each revision adds 1
-    validator_errors: list[dict]
+    validator_errors: list[dict[str, Any]]
     warnings: list[str]
-    objections: list[dict]
+    objections: list[dict[str, Any]]
     unanswered: list[str]  # objection ids the Strategist has not answered yet
     verdict: str
     rationale: str  # the last model step's plain-English reason
-    human: dict  # the human's answer: {"decision": "accept" | "reject", "note": str}
+    human: dict[str, Any]  # the human's answer: {"decision": "accept" | "reject", "note": str}
     briefing: list[str]
     live_calls: int  # model calls that were not replayed
 
 
 class VillageRunState(TypedDict, total=False):
     run_id: str
-    village: dict
-    rules: dict
-    war_windows: list[dict]
+    village: dict[str, Any]
+    rules: dict[str, Any]
+    war_windows: list[dict[str, Any]]
     lessons: list[str]
     now: str  # ISO time the run started; every round schedules from the same moment
-    answers: list[dict]  # the Optimizer's answers to the previous objections
-    candidates: list[dict]
-    battle_plan: dict | None  # latest finished battle plan for the same player, if any
-    ranking: list[dict]  # [{key, reason}] best first
-    schedule: dict
+    answers: list[dict[str, Any]]  # the Optimizer's answers to the previous objections
+    candidates: list[dict[str, Any]]
+    battle_plan: dict[str, Any] | None  # latest finished battle plan for the same player, if any
+    ranking: list[dict[str, Any]]  # [{key, reason}] best first
+    schedule: dict[str, Any]
     round: int
-    validator_errors: list[dict]
+    validator_errors: list[dict[str, Any]]
     warnings: list[str]
-    objections: list[dict]
+    objections: list[dict[str, Any]]
     verdict: str
     rationale: str
     unanswered: list[str]
-    human: dict
-    conflicts: list[dict]
-    conflict_notes: list[dict]
-    constraints: dict  # {"pin": [keys], "veto": [keys]} set by the player on the upgrade timeline
+    human: dict[str, Any]
+    conflicts: list[dict[str, Any]]
+    conflict_notes: list[dict[str, Any]]
+    constraints: dict[
+        str, Any
+    ]  # {"pin": [keys], "veto": [keys]} set by the player on the upgrade timeline
     live_calls: int

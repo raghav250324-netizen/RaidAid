@@ -9,6 +9,7 @@ import asyncio
 import json
 from typing import Any
 
+import coc
 from pydantic import BaseModel
 
 from app import db, game_data, llm
@@ -41,7 +42,7 @@ class MatchFlags(BaseModel):
 # ---------- profiles ----------
 
 
-def profile_from_player(player) -> dict:
+def profile_from_player(player: coc.Player) -> dict[str, Any]:
     return {
         "tag": player.tag,
         "name": player.name,
@@ -54,11 +55,13 @@ def profile_from_player(player) -> dict:
     }
 
 
-async def fetch_profiles(client, tags: list[str]) -> tuple[dict[str, dict | None], dict]:
+async def fetch_profiles(
+    client: coc.Client, tags: list[str]
+) -> tuple[dict[str, dict[str, Any] | None], dict[str, Any]]:
     """{tag: profile or None (could not be read)} and counts. Cached in SQLite; at most CONCURRENCY requests at once."""
     sem, stats = asyncio.Semaphore(CONCURRENCY), {"cached": 0, "fetched": 0, "unknown": 0}
 
-    async def one(tag: str):
+    async def one(tag: str) -> tuple[str, dict[str, Any] | None]:
         cached = db.get_profile(tag, PROFILE_TTL_SECONDS)
         if cached is not None:
             stats["cached"] += 1
@@ -81,7 +84,9 @@ async def fetch_profiles(client, tags: list[str]) -> tuple[dict[str, dict | None
 # ---------- scoring ----------
 
 
-def hero_readiness(profile: dict, enemy_town_hall: int) -> tuple[float | None, list[dict]]:
+def hero_readiness(
+    profile: dict[str, Any], enemy_town_hall: int
+) -> tuple[float | None, list[dict[str, Any]]]:
     """Average of (level / max level at the enemy's Town Hall) over the heroes available there. None if no hero is available."""
     owned = {h["name"]: h["level"] for h in profile["heroes"]}
     detail = []
@@ -94,7 +99,9 @@ def hero_readiness(profile: dict, enemy_town_hall: int) -> tuple[float | None, l
     return sum(min(d["level"] / d["max_at_enemy_th"], 1) for d in detail) / len(detail), detail
 
 
-def score_pair(member: dict, profile: dict | None, enemy: dict) -> dict:
+def score_pair(
+    member: dict[str, Any], profile: dict[str, Any] | None, enemy: dict[str, Any]
+) -> dict[str, Any]:
     diff = member["town_hall"] - enemy["town_hall"]
     th_points = max(
         0, TH_MAX_POINTS - (PENALTY_BELOW * -diff if diff < 0 else PENALTY_ABOVE * diff)
@@ -111,7 +118,7 @@ def score_pair(member: dict, profile: dict | None, enemy: dict) -> dict:
     }
 
 
-def _reason(member: dict, enemy: dict, s: dict) -> str:
+def _reason(member: dict[str, Any], enemy: dict[str, Any], s: dict[str, Any]) -> str:
     th = (
         "same Town Hall"
         if s["th_diff"] == 0
@@ -123,8 +130,10 @@ def _reason(member: dict, enemy: dict, s: dict) -> str:
 
 
 def assign(
-    members: list[dict], enemies: list[dict], profiles: dict[str, dict | None]
-) -> tuple[list[dict], list[dict]]:
+    members: list[dict[str, Any]],
+    enemies: list[dict[str, Any]],
+    profiles: dict[str, dict[str, Any] | None],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Greedy: best-scoring pairs first, each member and each enemy base used once. Ties: the smaller map-position gap, then lower positions."""
     pairs = []
     for m in members:
@@ -173,7 +182,7 @@ def assign(
     return out, left
 
 
-def critic_flags(assignments: list[dict]) -> dict:
+def critic_flags(assignments: list[dict[str, Any]]) -> dict[str, Any]:
     """The Critic names weak matches. Flags for members that are not in the assignments are dropped."""
     if not assignments:
         return {"status": "skipped", "reason": "No assignments to check.", "flags": []}
@@ -210,8 +219,11 @@ def critic_flags(assignments: list[dict]) -> dict:
 
 
 def build_targets(
-    war: dict, profiles: dict[str, dict | None], stats: dict, with_critic: bool = True
-) -> dict:
+    war: dict[str, Any],
+    profiles: dict[str, dict[str, Any] | None],
+    stats: dict[str, Any],
+    with_critic: bool = True,
+) -> dict[str, Any]:
     members = [
         {**m, "heroes": (profiles.get(m["tag"]) or {}).get("heroes")} for m in war["members"]
     ]

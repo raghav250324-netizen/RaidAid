@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import type { Run } from "@/lib/types";
 
 type RunWithPlans = Awaited<ReturnType<typeof api.run>>;
 
@@ -26,5 +25,5 @@ export function useRun(runId: string | undefined, refreshKey: number) {
     };
   }, [runId, refreshKey]);
 
-  return { run: run as (Run & { plans: RunWithPlans["plans"] }) | null, error, loading };
+  return { run, error, loading };
 }

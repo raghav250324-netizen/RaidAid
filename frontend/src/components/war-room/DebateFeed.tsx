@@ -95,7 +95,7 @@ function ConflictCard({ conflict, note }: { conflict: Conflict; note?: ConflictN
 }
 
 function Body({ event, changes }: { event: AgentEvent; changes: Change[] }) {
-  const d = event.data as Record<string, unknown>;
+  const d = event.data;
   if (event.type === "verdict") {
     const objections = (d.objections as Objection[] | undefined) ?? [];
     return (

@@ -6,20 +6,22 @@ import asyncio
 import json
 from datetime import UTC
 from pathlib import Path
+from typing import Any
 
 import coc
 from coc.utils import correct_tag, is_valid_tag
 
 from app import db
-from app.config import BACKEND_DIR, settings
+from app.config import DEMO_PACK, VILLAGE_RULES_FILE, settings
 from app.security import UnsafePathError, safe_join
 
-RULES_FILE = BACKEND_DIR.parent / "knowledge" / "village_rules.json"
-DEMO_PACK = BACKEND_DIR.parent / "demo_pack"
+RULES_FILE = VILLAGE_RULES_FILE  # tests point this at a temporary file
 REPLAY_PLAYERS = (
     DEMO_PACK / "players"
 )  # raw API responses, saved on every live read and served when REPLAY=1
 REPLAY_WARS = DEMO_PACK / "wars"  # the war windows we derived, saved the same way
+MAX_HORIZON_DAYS = 30  # the village planner looks at most this far ahead
+MAX_PERCENT = 100
 
 
 def _saved_name(tag: str) -> str:
@@ -67,7 +69,7 @@ def normalize_tag(tag: str) -> str:
     return tag
 
 
-def village_state_from_player(player) -> dict:
+def village_state_from_player(player: coc.Player) -> dict[str, Any]:
     units = [
         {
             "name": t.name,
@@ -110,7 +112,7 @@ def village_state_from_player(player) -> dict:
     }
 
 
-def merge_known(fresh: dict, previous: dict | None) -> dict:
+def merge_known(fresh: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
     """Keep export-only facts (capacity, hero upgrading) from an earlier VillageState."""
     if not previous:
         return fresh
@@ -141,7 +143,7 @@ async def _login() -> coc.Client:
     return client
 
 
-async def fetch_village_state(tag: str) -> dict:
+async def fetch_village_state(tag: str) -> dict[str, Any]:
     if settings.replay:  # Replay: no network, only data saved from an earlier live read
         path = _replay_path(REPLAY_PLAYERS, tag)
         if not path.exists():
@@ -177,13 +179,13 @@ async def fetch_village_state(tag: str) -> dict:
     return state
 
 
-def _utc(ts) -> str:
+def _utc(ts: coc.Timestamp) -> str:
     dt = ts.time
     dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
-    return dt.isoformat()
+    return str(dt.isoformat())
 
 
-async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
+async def fetch_war_windows(clan_tag: str) -> tuple[list[dict[str, Any]], str]:
     """The clan's current war as [{start, end, state, source}] plus a note. Later wars are not known to the API, so they are Unknown.
     A live read is saved for Replay; with REPLAY=1 the saved result is served and the API is not called."""
     if settings.replay:
@@ -205,7 +207,7 @@ async def fetch_war_windows(clan_tag: str) -> tuple[list[dict], str]:
     return result
 
 
-async def _fetch_war_windows_live(clan_tag: str) -> tuple[list[dict], str]:
+async def _fetch_war_windows_live(clan_tag: str) -> tuple[list[dict[str, Any]], str]:
     client = await _login()
     try:
         war = await client.get_current_war(clan_tag)
@@ -236,7 +238,7 @@ async def _fetch_war_windows_live(clan_tag: str) -> tuple[list[dict], str]:
     ], f"{source}. Only the current war is known."
 
 
-async def fetch_player_attack(clan_tag: str, player_tag: str) -> dict:
+async def fetch_player_attack(clan_tag: str, player_tag: str) -> dict[str, Any]:
     """The player's latest attack in the clan's current war: {stars, destruction}."""
     client = await _login()
     try:
@@ -260,10 +262,10 @@ async def fetch_player_attack(clan_tag: str, player_tag: str) -> dict:
     return {"stars": attack.stars, "destruction": attack.destruction}
 
 
-def load_rules() -> dict:
+def load_rules() -> dict[str, Any]:
     """knowledge/village_rules.json, validated. Raises VillageError with a friendly message."""
     try:
-        rules = json.loads(
+        rules: dict[str, Any] = json.loads(
             RULES_FILE.read_text(encoding="utf-8-sig")
         )  # utf-8-sig: Windows editors often add a BOM
     except FileNotFoundError:
@@ -283,8 +285,11 @@ def load_rules() -> dict:
         problems.append(
             '"priority" must be a list of item names (it may be empty: then the Priority rule on the Rules page chooses the order)'
         )
-    if not isinstance(rules.get("horizon_days"), int) or not 1 <= rules["horizon_days"] <= 30:
-        problems.append('"horizon_days" must be a whole number from 1 to 30')
+    if (
+        not isinstance(rules.get("horizon_days"), int)
+        or not 1 <= rules["horizon_days"] <= MAX_HORIZON_DAYS
+    ):
+        problems.append(f'"horizon_days" must be a whole number from 1 to {MAX_HORIZON_DAYS}')
     if (
         not isinstance(rules.get("heroes_ready_hours_before_war"), (int, float))
         or rules["heroes_ready_hours_before_war"] < 0
@@ -292,9 +297,9 @@ def load_rules() -> dict:
         problems.append('"heroes_ready_hours_before_war" must be a number, 0 or more')
     if (
         not isinstance(rules.get("storage_near_full_pct"), (int, float))
-        or not 1 <= rules["storage_near_full_pct"] <= 100
+        or not 1 <= rules["storage_near_full_pct"] <= MAX_PERCENT
     ):
-        problems.append('"storage_near_full_pct" must be a number from 1 to 100')
+        problems.append(f'"storage_near_full_pct" must be a number from 1 to {MAX_PERCENT}')
     if problems:
         raise VillageError("Fix knowledge/village_rules.json: " + "; ".join(problems) + ".")
     return rules

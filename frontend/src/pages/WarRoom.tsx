@@ -157,8 +157,8 @@ export default function WarRoom() {
         mode={mode}
         onMode={setMode}
         now={now}
-        onPause={() => act(() => api.pause(runId), "Pausing before the next step.")}
-        onResume={() => act(() => api.resume(runId), "Resuming.")}
+        onPause={() => void act(() => api.pause(runId), "Pausing before the next step.")}
+        onResume={() => void act(() => api.resume(runId), "Resuming.")}
       />
       {loading && !run ? (
         <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)_360px]">
@@ -175,13 +175,12 @@ export default function WarRoom() {
             run={run}
             replay={mode === "replay"}
             deciding={deciding}
-            onDecide={async (decision) => {
+            onDecide={(decision) => {
               setDeciding(true);
-              await act(
+              void act(
                 () => api.decide(runId, decision),
                 decision === "accept" ? "Plan accepted." : "Plan rejected.",
-              );
-              setDeciding(false);
+              ).finally(() => setDeciding(false));
             }}
           />
           <div className="space-y-4">

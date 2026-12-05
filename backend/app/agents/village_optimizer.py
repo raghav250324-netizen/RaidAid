@@ -3,6 +3,7 @@ It only ranks and explains; code (app/checks/schedule.py) assigns builders, lab 
 from game_data, and checks the player's rules. The Critic reviews the result before it is shown."""
 
 import json
+from typing import Any
 
 from app import llm
 from app.agents.strategist import load_prompt
@@ -10,7 +11,7 @@ from app.config import settings
 from app.council.state import VillageRanking, VillageRunState
 
 
-def run_optimizer(state: VillageRunState) -> tuple[dict, bool]:
+def run_optimizer(state: VillageRunState) -> tuple[dict[str, Any], bool]:
     """Returns ({"ranking": [...], "answers": [...]}, replayed). Revises when a previous ranking is in the state."""
     data = {
         "candidates": state["candidates"],
@@ -39,7 +40,7 @@ def run_optimizer(state: VillageRunState) -> tuple[dict, bool]:
     return result.model_dump(), replayed
 
 
-def _summary(schedule: dict) -> dict:
+def _summary(schedule: dict[str, Any]) -> dict[str, Any]:
     return {
         "lanes": [
             {

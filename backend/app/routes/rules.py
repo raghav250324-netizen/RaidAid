@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -23,7 +23,7 @@ class RulesBody(BaseModel):
     max_calls_per_day: RuleNumber
 
 
-def _payload(current: dict) -> dict:
+def _payload(current: dict[str, Any]) -> dict[str, Any]:
     return {
         "rules": current,
         "modes": list(rules.MODES),
@@ -35,12 +35,12 @@ def _payload(current: dict) -> dict:
 
 
 @router.get("/rules")
-async def get_rules():
+async def get_rules() -> dict[str, Any]:
     return _payload(rules.load())
 
 
 @router.put("/rules")
-async def put_rules(body: RulesBody):
+async def put_rules(body: RulesBody) -> dict[str, Any]:
     """Saved to knowledge/rules.json. The next run uses them."""
     try:
         return _payload(rules.save(body.model_dump()))

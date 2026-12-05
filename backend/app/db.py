@@ -1,17 +1,15 @@
 """The app's persistent data. Every function here forwards to the active Storage (app/storage.py):
 a local SQLite file by default, or hosted Postgres when DATABASE_URL is set. Callers never know which."""
 
-import os
 import threading
-from pathlib import Path
 from typing import Any
 
-from app.config import BACKEND_DIR, settings
+from app.config import DB_FILE, settings
 from app.storage import PostgresStorage, SqliteStorage, Storage
 
-DB_PATH = Path(
-    os.environ.get("WAR_COUNCIL_DB") or BACKEND_DIR / "war_council.db"
-)  # the env var lets QA use a separate database; tests and the benchmark replace it
+DB_PATH = (
+    DB_FILE  # WAR_COUNCIL_DB lets QA use a separate database; tests and the benchmark replace this
+)
 
 _sqlite = SqliteStorage(
     lambda: DB_PATH
@@ -53,15 +51,15 @@ def storage_kind() -> str:
 # ---- scout maps ----
 
 
-def get_scout_by_key(cache_key: str) -> dict | None:
+def get_scout_by_key(cache_key: str) -> dict[str, Any] | None:
     return storage().get_scout_by_key(cache_key)
 
 
-def get_scout(scout_id: str) -> dict | None:
+def get_scout(scout_id: str) -> dict[str, Any] | None:
     return storage().get_scout(scout_id)
 
 
-def save_scout(scout_map: dict, cache_key: str | None = None) -> dict:
+def save_scout(scout_map: dict[str, Any], cache_key: str | None = None) -> dict[str, Any]:
     return storage().save_scout(scout_map, cache_key)
 
 
@@ -76,54 +74,56 @@ def get_image(scout_id: str) -> bytes | None:
 # ---- runs, plans, events ----
 
 
-def create_run(run: dict) -> dict:
+def create_run(run: dict[str, Any]) -> dict[str, Any]:
     return storage().create_run(run)
 
 
-def get_run(run_id: str) -> dict | None:
+def get_run(run_id: str) -> dict[str, Any] | None:
     return storage().get_run(run_id)
 
 
-def update_run(run_id: str, **fields: Any) -> dict:
+def update_run(run_id: str, **fields: Any) -> dict[str, Any]:
     return storage().update_run(run_id, **fields)
 
 
-def latest_run(player_tag: str, kind: str, statuses: tuple[str, ...]) -> dict | None:
+def latest_run(player_tag: str, kind: str, statuses: tuple[str, ...]) -> dict[str, Any] | None:
     return storage().latest_run(player_tag, kind, statuses)
 
 
-def save_plan(run_id: str, round_: int, plan: dict) -> None:
+def save_plan(run_id: str, round_: int, plan: dict[str, Any]) -> None:
     storage().save_plan(run_id, round_, plan)
 
 
-def list_plans(run_id: str) -> list[dict]:
+def list_plans(run_id: str) -> list[dict[str, Any]]:
     return storage().list_plans(run_id)
 
 
-def add_event(run_id: str, agent: str, type_: str, text: str, data: dict) -> dict:
+def add_event(
+    run_id: str, agent: str, type_: str, text: str, data: dict[str, Any]
+) -> dict[str, Any]:
     return storage().add_event(run_id, agent, type_, text, data)
 
 
-def list_events(run_id: str, after_id: int = 0) -> list[dict]:
+def list_events(run_id: str, after_id: int = 0) -> list[dict[str, Any]]:
     return storage().list_events(run_id, after_id)
 
 
 # ---- village states and player profiles ----
 
 
-def save_village_state(state: dict) -> None:
+def save_village_state(state: dict[str, Any]) -> None:
     storage().save_village_state(state)
 
 
-def latest_village_state(player_tag: str) -> dict | None:
+def latest_village_state(player_tag: str) -> dict[str, Any] | None:
     return storage().latest_village_state(player_tag)
 
 
-def get_profile(tag: str, max_age_seconds: float) -> dict | None:
+def get_profile(tag: str, max_age_seconds: float) -> dict[str, Any] | None:
     return storage().get_profile(tag, max_age_seconds)
 
 
-def save_profile(tag: str, data: dict) -> None:
+def save_profile(tag: str, data: dict[str, Any]) -> None:
     storage().save_profile(tag, data)
 
 
@@ -136,11 +136,11 @@ def log_call(
     storage().log_call(run_id, replayed, input_tokens, output_tokens)
 
 
-def run_usage(run_id: str) -> dict:
+def run_usage(run_id: str) -> dict[str, Any]:
     return storage().run_usage(run_id)
 
 
-def usage_totals() -> dict:
+def usage_totals() -> dict[str, Any]:
     return storage().usage_totals()
 
 

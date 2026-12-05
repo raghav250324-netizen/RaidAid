@@ -12,6 +12,9 @@ SIDES = ("12", "3", "6", "9")
 # Item ids are quoted in every agent prompt, so they may only be short plain tokens. Anything else (spaces, punctuation,
 # a sentence the model or a request tried to slip in) is replaced by a generated id.
 ITEM_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
+# Each side is the 90-degree arc centred on its clock direction, in degrees clockwise from straight up.
+FULL_TURN = 360
+RIGHT_FROM, BOTTOM_FROM, LEFT_FROM, TOP_FROM = 45, 135, 225, 315
 
 
 MAX_LEVEL = 100
@@ -88,12 +91,12 @@ def side_of(item: dict[str, Any], town_hall: dict[str, Any]) -> str:
     """Clock side of the item as seen from the Town Hall (12 = top of the screenshot)."""
     tx, ty = _center(town_hall)
     x, y = _center(item)
-    angle = math.degrees(math.atan2(x - tx, ty - y)) % 360  # 0 = up, clockwise
-    if angle >= 315 or angle < 45:
+    angle = math.degrees(math.atan2(x - tx, ty - y)) % FULL_TURN  # 0 = up, clockwise
+    if angle >= TOP_FROM or angle < RIGHT_FROM:
         return "12"
-    if angle < 135:
+    if angle < BOTTOM_FROM:
         return "3"
-    if angle < 225:
+    if angle < LEFT_FROM:
         return "6"
     return "9"
 

@@ -27,7 +27,7 @@ export function useRunEvents(runId: string | undefined) {
       const scheme = location.protocol === "https:" ? "wss" : "ws";
       socket = new WebSocket(`${scheme}://${location.host}/ws/runs/${runId}`);
       socket.onopen = () => setConnection("live");
-      socket.onmessage = (m) => add(JSON.parse(m.data) as AgentEvent);
+      socket.onmessage = (m: MessageEvent<string>) => add(JSON.parse(m.data) as AgentEvent);
       socket.onclose = () => {
         if (stopped) return;
         setConnection("reconnecting");

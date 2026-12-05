@@ -20,9 +20,13 @@ from app.council.graph import (
     CODE,
     CRITIC,
     MAX_ROUNDS,
+    Checkpointer,
+    Graph,
+    Update,
     _blocking,
     _live,
     _unresolved,
+    as_node,
     ask_human_node,
     escalate_node,
     pausable,
@@ -34,7 +38,7 @@ from app.events import emit
 OPTIMIZER = "Village Optimizer"
 
 
-def optimizer_node(state: VillageRunState):
+def optimizer_node(state: VillageRunState) -> Update:
     run_id, revising = state["run_id"], bool(state.get("ranking"))
     round_ = state["round"] + 1 if revising else 0
     emit(
@@ -57,7 +61,7 @@ def optimizer_node(state: VillageRunState):
     return {"ranking": ranking, "answers": result["answers"], "round": round_, "live_calls": live}
 
 
-def schedule_node(state: VillageRunState):
+def schedule_node(state: VillageRunState) -> Update:
     run_id = state["run_id"]
     errors = validate_ranking(
         state["ranking"], state["candidates"], (state.get("constraints") or {}).get("pin")
@@ -111,7 +115,7 @@ def schedule_node(state: VillageRunState):
     }
 
 
-def critic_node(state: VillageRunState):
+def critic_node(state: VillageRunState) -> Update:
     run_id = state["run_id"]
     emit(run_id, CRITIC, "review", "Reviewing the schedule...", {"round": state["round"]})
     result, replayed = run_critic_village(state)
@@ -140,7 +144,7 @@ def after_human(state: VillageRunState) -> str:
     return "finalize" if state["human"]["decision"] == "accept" else "rejected"
 
 
-def finalize_node(state: VillageRunState):
+def finalize_node(state: VillageRunState) -> Update:
     run_id = state["run_id"]
     conflicts: list[dict[str, Any]] = []
     notes_missing: list[str] = []
@@ -191,15 +195,15 @@ def finalize_node(state: VillageRunState):
     return {"conflicts": conflicts, "conflict_notes": notes, "live_calls": live}
 
 
-def build_village_graph(checkpointer):
+def build_village_graph(checkpointer: Checkpointer) -> Graph:
     g = StateGraph(VillageRunState)
-    g.add_node("optimizer", pausable(optimizer_node))
-    g.add_node("schedule", pausable(schedule_node))
-    g.add_node("critic", pausable(critic_node))
-    g.add_node("escalate", escalate_node)
-    g.add_node("ask_human", ask_human_node)
-    g.add_node("finalize", pausable(finalize_node))
-    g.add_node("rejected", rejected_node)
+    g.add_node("optimizer", as_node(pausable(optimizer_node)))
+    g.add_node("schedule", as_node(pausable(schedule_node)))
+    g.add_node("critic", as_node(pausable(critic_node)))
+    g.add_node("escalate", as_node(escalate_node))
+    g.add_node("ask_human", as_node(ask_human_node))
+    g.add_node("finalize", as_node(pausable(finalize_node)))
+    g.add_node("rejected", as_node(rejected_node))
     g.add_edge(START, "optimizer")
     g.add_edge("optimizer", "schedule")
     g.add_edge("schedule", "critic")

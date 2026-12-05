@@ -9,6 +9,7 @@ import json
 import tempfile
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,18 +19,16 @@ from pydantic import BaseModel
 
 from app import db, llm
 from app.agents.scout import ALLOWED_LABELS, DetectedItem, run_scout
+from app.agents.strategist import load_strategies
 from app.checks.army import validate_plan
 from app.checks.scout_counts import build_scout_view
-from app.config import BACKEND_DIR, settings
+from app.config import BENCHMARK_FILE, DEMO_PACK, settings
 from app.council.graph import run_graph
 from app.council.state import Plan
 from tests.eval_scout import (
     compare,
 )  # same matching rule as the scout evaluation (same label, boxes overlap)
 
-DEMO_PACK = BACKEND_DIR.parent / "demo_pack"
-BENCHMARK_FILE = DEMO_PACK / "benchmark.json"
-STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 IMAGE_TYPES = (".png", ".jpg", ".jpeg")
 ARMY_FIELDS = {"army", "spells", "siege_machine", "clan_castle_request", "hero_timing"}
 
@@ -42,7 +41,7 @@ class BaselineResult(BaseModel):
 # ---------- pure metrics ----------
 
 
-def _pr(found: int, missed: int, extra: int) -> dict:
+def _pr(found: int, missed: int, extra: int) -> dict[str, Any]:
     return {
         "found": found,
         "missed": missed,
@@ -52,7 +51,9 @@ def _pr(found: int, missed: int, extra: int) -> dict:
     }
 
 
-def detection_metrics(detected: list[dict], truth: list[dict]) -> dict:
+def detection_metrics(
+    detected: list[dict[str, Any]], truth: list[dict[str, Any]]
+) -> dict[str, Any]:
     """Per label and in total: found, missed, extra, precision, recall (None = nothing to divide by)."""
     per = {
         label: _pr(r["found"], r["missed"], r["extra"])
@@ -64,7 +65,7 @@ def detection_metrics(detected: list[dict], truth: list[dict]) -> dict:
     }
 
 
-def categorize_errors(errors: list[dict]) -> dict:
+def categorize_errors(errors: list[dict[str, Any]]) -> dict[str, Any]:
     """illegal_army = units/heroes the player cannot use; missing_targets = box ids not on the map."""
     out = {"illegal_army": 0, "missing_targets": 0, "entry_side": 0, "other": 0}
     for e in errors:
@@ -79,11 +80,11 @@ def categorize_errors(errors: list[dict]) -> dict:
     return out
 
 
-def _snapshot() -> dict:
+def _snapshot() -> dict[str, Any]:
     return dict(llm.usage)
 
 
-def _usage_since(before: dict) -> dict:
+def _usage_since(before: dict[str, Any]) -> dict[str, Any]:
     d = {k: llm.usage[k] - before[k] for k in before}
     return {
         "live_calls": d["live_calls"],
@@ -94,7 +95,7 @@ def _usage_since(before: dict) -> dict:
 
 
 @contextmanager
-def temp_db():
+def temp_db() -> Iterator[None]:
     """The pipeline runs the real council, which stores runs in SQLite: use a throwaway file so the app's database stays clean."""
     old = db.DB_PATH
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -110,7 +111,7 @@ def temp_db():
 # ---------- the two approaches ----------
 
 
-def _baseline_prompt(village: dict | None) -> str:
+def _baseline_prompt(village: dict[str, Any] | None) -> str:
     text = (
         "You are looking at a Clash of Clans war-scout screenshot of an enemy base.\n"
         "1. List the key defenses you can clearly see, only from: "
@@ -129,7 +130,9 @@ def _baseline_prompt(village: dict | None) -> str:
     return text
 
 
-def run_baseline(image: bytes, truth_items: list[dict], village: dict | None) -> dict:
+def run_baseline(
+    image: bytes, truth_items: list[dict[str, Any]], village: dict[str, Any] | None
+) -> dict[str, Any]:
     before, t0 = _snapshot(), time.perf_counter()
     result, replayed = llm.generate(
         model=settings.vision_model,
@@ -160,7 +163,7 @@ def run_baseline(image: bytes, truth_items: list[dict], village: dict | None) ->
     return out
 
 
-def _loop_log(run_id: str) -> list[dict]:
+def _loop_log(run_id: str) -> list[dict[str, Any]]:
     """The Critic loop, round by round: validator errors, objections, and which plan fields changed."""
     rounds, plans = [], db.list_plans(run_id)
     for ev in db.list_events(run_id):
@@ -187,7 +190,7 @@ def _loop_log(run_id: str) -> list[dict]:
     return rounds
 
 
-def run_council(scout_map: dict, village: dict) -> dict:
+def run_council(scout_map: dict[str, Any], village: dict[str, Any]) -> dict[str, Any]:
     """Run the real strategist -> validate -> critic graph in a throwaway database."""
     with temp_db():
         run = db.create_run(
@@ -206,9 +209,7 @@ def run_council(scout_map: dict, village: dict) -> dict:
             "run_id": run["id"],
             "scout_map": scout_map,
             "village": village,
-            "strategies": STRATEGIES_FILE.read_text(encoding="utf-8")
-            if STRATEGIES_FILE.exists()
-            else "",
+            "strategies": load_strategies(),
             "lessons": [],
             "round": 0,
             "live_calls": 0,
@@ -241,8 +242,8 @@ def run_council(scout_map: dict, village: dict) -> dict:
 
 
 def run_pipeline(
-    image: bytes, town_hall: int, truth_items: list[dict], village: dict | None
-) -> dict:
+    image: bytes, town_hall: int, truth_items: list[dict[str, Any]], village: dict[str, Any] | None
+) -> dict[str, Any]:
     before, t0 = _snapshot(), time.perf_counter()
     scout_map = run_scout(image, town_hall)
     scout_s = time.perf_counter() - t0
@@ -266,7 +267,7 @@ def run_pipeline(
 # ---------- the whole benchmark ----------
 
 
-def _sum_detection(runs: list[dict]) -> dict:
+def _sum_detection(runs: list[dict[str, Any]]) -> dict[str, Any]:
     per: dict[str, list[int]] = {}
     for r in runs:
         for label, m in r["detection"]["per_label"].items():
@@ -281,7 +282,7 @@ def _sum_detection(runs: list[dict]) -> dict:
     }
 
 
-def summarize(approach_runs: list[dict]) -> dict:
+def summarize(approach_runs: list[dict[str, Any]]) -> dict[str, Any]:
     usage = {
         k: sum(r["usage"][k] for r in approach_runs)
         for k in ("live_calls", "replayed_calls", "input_tokens", "output_tokens")
@@ -299,10 +300,10 @@ def summarize(approach_runs: list[dict]) -> dict:
 
 def run_benchmark(
     demo_pack: Path = DEMO_PACK,
-    village: dict | None = None,
+    village: dict[str, Any] | None = None,
     default_town_hall: int | None = None,
-    extra_approaches: dict | None = None,
-) -> dict:
+    extra_approaches: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """extra_approaches: {name: fn(image, town_hall, truth_items, village) -> result dict}, for additional scouts (e.g. Roboflow)."""
     approaches = {
         "baseline": lambda img, th, truth, v: run_baseline(img, truth, v),
@@ -349,7 +350,7 @@ def run_benchmark(
                 entry["approaches"][name] = {"error": str(e)}
         images.append(entry)
 
-    def ok(name):
+    def ok(name: str) -> list[dict[str, Any]]:
         return [
             i["approaches"][name] for i in images if "detection" in i["approaches"].get(name, {})
         ]
@@ -365,5 +366,5 @@ def run_benchmark(
         "skipped": skipped,
         "summary": {name: summarize(ok(name)) for name in approaches if ok(name)},
     }
-    (demo_pack / "benchmark.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    (demo_pack / BENCHMARK_FILE.name).write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result

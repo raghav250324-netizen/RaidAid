@@ -1,4 +1,4 @@
-# War Council: frontend
+# RaidAid: frontend
 
 React, Vite, TypeScript, Tailwind and shadcn/ui. The app is the War Room for a Clash of Clans player: scout a base, plan the attack, read the Attack Blueprint.
 

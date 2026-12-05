@@ -6,6 +6,7 @@ resources, storages) comes from the village export; when missing it is reported 
 
 import heapq
 import itertools
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -87,7 +88,278 @@ def _lock_violation(
     return None
 
 
-def build_schedule(
+SECONDS_PER_HOUR = 3600
+HOURS_DECIMALS = 2  # hours are shown with two decimals
+# A job the scheduler can start: (candidate key, next-level info from game_data, end time).
+Job = tuple[str, dict[str, Any], datetime]
+
+
+def _lane(id_: str, kind: str, name: str, free_at: datetime, keys: list[str]) -> dict[str, Any]:
+    """A builder, the lab or a hero: free from `free_at`, allowed to work on `keys` (best first)."""
+    return {
+        "id": id_,
+        "kind": kind,
+        "name": name,
+        "free_at": free_at,
+        "keys": keys,
+        "jobs": [],
+        "idle_gaps": [],
+    }
+
+
+@dataclass
+class _Scheduler:
+    """One scheduling pass. build_schedule adds the lanes, runs the simulation and reports the result."""
+
+    village: dict[str, Any]
+    wars: list[dict[str, Any]]
+    rules: dict[str, Any]
+    candidates: list[dict[str, Any]]
+    now: datetime
+    horizon_end: datetime = field(init=False)
+    lock_h: float = field(init=False)
+    by_key: dict[str, dict[str, Any]] = field(init=False)
+    level: dict[str, int] = field(init=False)
+    busy_until: dict[str, datetime] = field(
+        init=False, default_factory=dict
+    )  # an item cannot be upgraded twice at once
+    resources: dict[str, float] = field(init=False)
+    assumptions: list[str] = field(init=False, default_factory=list)
+    unknowns: list[str] = field(init=False, default_factory=list)
+    lanes: list[dict[str, Any]] = field(init=False, default_factory=list)
+    skipped: dict[str, str] = field(init=False, default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.horizon_end = self.now + timedelta(days=self.rules["horizon_days"])
+        self.lock_h = self.rules["heroes_ready_hours_before_war"]
+        self.by_key = {c["key"]: c for c in self.candidates}
+        self.level = {c["key"]: c["level"] for c in self.candidates}
+        self.resources = dict(self.village.get("resources") or {})
+
+    # ---- lanes ----
+
+    def _hero_free_at(self, hero: dict[str, Any]) -> datetime:
+        if hero.get("upgrading") is None:
+            self.assumptions.append(
+                f"{hero['name']}: whether it is upgrading is Unknown; assumed free now."
+            )
+            return self.now
+        if not hero["upgrading"]:
+            return self.now
+        ends = hero.get("upgrade_ends")
+        if not ends:
+            self.unknowns.append(
+                f"{hero['name']} is upgrading but the end time is Unknown; no new upgrade is planned for it."
+            )
+            return self.horizon_end
+        return _dt(ends)
+
+    def _add_running_hero_job(self, key: str, hero: dict[str, Any], free_at: datetime) -> None:
+        """The upgrade already in progress (from the export) is shown on the hero's lane."""
+        self.lanes[-1]["jobs"].append(
+            {
+                "key": key,
+                "item": hero["name"],
+                "from_level": hero["level"],
+                "to_level": hero["level"] + 1,
+                "start": _iso(self.now),
+                "end": hero["upgrade_ends"],
+                "hours": None,
+                "cost": None,
+                "existing": True,
+            }
+        )
+        self.level[key] = hero["level"] + 1
+        self.busy_until[key] = free_at
+
+    def add_hero_lanes(self, ranked: list[str]) -> None:
+        for key in [k for k in ranked if self.by_key[k]["lane"] == "hero"]:
+            hero = next(h for h in self.village["heroes"] if f"hero:{h['name']}" == key)
+            free_at = self._hero_free_at(hero)
+            self.lanes.append(_lane(key, "hero", hero["name"], free_at, [key]))
+            if hero.get("upgrading") and hero.get("upgrade_ends"):
+                self._add_running_hero_job(key, hero, free_at)
+
+    def add_lab_lane(self, ranked: list[str]) -> None:
+        lab_keys = [k for k in ranked if self.by_key[k]["lane"] == "lab"]
+        if not lab_keys:
+            return
+        lab = self.village.get("lab")
+        if lab is None:
+            self.assumptions.append(
+                "Laboratory: its status is Unknown (needs the village export); assumed free now."
+            )
+        free_at = _dt(lab["busy_until"]) if lab and lab.get("busy_until") else self.now
+        self.lanes.append(_lane("lab", "lab", "Laboratory", free_at, lab_keys))
+
+    def add_builder_lanes(self, ranked: list[str]) -> None:
+        building_keys = [k for k in ranked if self.by_key[k]["lane"] == "builder"]
+        builders = self.village.get("builders")
+        if builders is None:
+            self.unknowns.append(
+                "Builder count and status are Unknown (needs the village export), so there are no builder lanes."
+            )
+            return
+        for i, b in enumerate(builders, 1):
+            free_at = _dt(b["busy_until"]) if b.get("busy_until") else self.now
+            self.lanes.append(
+                _lane(f"builder-{i}", "builder", f"Builder {i}", free_at, building_keys)
+            )
+
+    def note_missing_data(self) -> None:
+        if not self.resources:
+            self.unknowns.append(
+                "Resources are Unknown (needs the village export), so affordability is not checked and spending is not tracked."
+            )
+        if self.village.get("storages") is None:
+            self.unknowns.append(
+                "Storages are Unknown (needs the village export), so near-full storage was not checked."
+            )
+        if not self.village.get("lab_level"):
+            self.unknowns.append(
+                "Laboratory level is Unknown, so lab level requirements are not checked."
+            )
+
+    # ---- choosing the next job of a lane ----
+
+    def _out_of_reach(self, key: str, info: dict[str, Any], t: datetime) -> str | None:
+        """Why the item cannot be upgraded at time t whatever the rules say, or None."""
+        if key in self.busy_until and self.busy_until[key] > t:
+            return "already being upgraded"
+        if (info["required_townhall"] or 0) > self.village["town_hall"]:
+            return "needs a higher Town Hall"
+        lab_level = self.village.get("lab_level")
+        if lab_level and info["required_lab_level"] and info["required_lab_level"] > lab_level:
+            return "needs a higher Laboratory level"
+        if info["hours"] is None or info["cost"] is None:
+            return "duration or cost Unknown"
+        return None
+
+    def _breaks_a_rule(
+        self, lane_kind: str, info: dict[str, Any], t: datetime
+    ) -> tuple[str | None, datetime | None]:
+        """(why the job would break the hero lock or overspend, when to look again) or (None, None)."""
+        end = t + timedelta(hours=info["hours"])
+        if lane_kind == "hero":
+            war = _lock_violation(t, end, self.wars, self.lock_h)
+            if war:
+                return f"would still be running {self.lock_h} h before the war starts", _dt(
+                    war["start"]
+                )
+        resource = info["resource"]
+        if (
+            self.resources
+            and resource in self.resources
+            and self.resources[resource] < info["cost"]
+        ):
+            return f"not enough {resource}", None
+        return None, None
+
+    def _pick(
+        self, lane: dict[str, Any], t: datetime
+    ) -> tuple[Job | None, dict[str, str], list[datetime]]:
+        """The lane's best startable job at time t, the reason each better item was passed over, and wake-up times."""
+        reasons: dict[str, str] = {}
+        wake: list[datetime] = []
+        for key in lane["keys"]:
+            c = self.by_key[key]
+            info = next_level_info(c["kind"], c["name"], self.level[key])
+            if info is None:
+                reasons[key] = "max level or no game data"
+                continue
+            reason = self._out_of_reach(key, info, t)
+            if reason == "already being upgraded":
+                wake.append(self.busy_until[key])
+            if reason is None:
+                reason, wake_at = self._breaks_a_rule(lane["kind"], info, t)
+                if wake_at is not None:
+                    wake.append(wake_at)
+            if reason is not None:
+                reasons[key] = reason
+                continue
+            return (key, info, t + timedelta(hours=info["hours"])), reasons, wake
+        return None, reasons, wake
+
+    def _start(self, lane: dict[str, Any], t: datetime, job: Job) -> None:
+        key, info, end = job
+        if self.resources and info["resource"] in self.resources:
+            self.resources[info["resource"]] -= info["cost"]
+        lane["jobs"].append(
+            {
+                "key": key,
+                "item": self.by_key[key]["name"],
+                "from_level": self.level[key],
+                "to_level": info["to_level"],
+                "start": _iso(t),
+                "end": _iso(end),
+                "hours": round(info["hours"], HOURS_DECIMALS),
+                "cost": {"resource": info["resource"], "amount": info["cost"]},
+                "existing": False,
+            }
+        )
+        self.level[key] = info["to_level"]
+        self.busy_until[key] = end
+
+    def _idle(
+        self, lane: dict[str, Any], t: datetime, reasons: dict[str, str], wake: list[datetime]
+    ) -> datetime | None:
+        """Nothing can start: record the idle gap and why. Returns when to look again, or None (horizon reached)."""
+        wake_at = min([w for w in wake if w > t], default=self.horizon_end)
+        why = (
+            "; ".join(f"{self.by_key[k]['name']}: {r}" for k, r in reasons.items())
+            or "nothing left in the priority list"
+        )
+        lane["idle_gaps"].append(
+            {"start": _iso(t), "end": _iso(min(wake_at, self.horizon_end)), "reason": why}
+        )
+        for k, r in reasons.items():
+            self.skipped.setdefault(k, r)
+        return wake_at if wake_at < self.horizon_end else None
+
+    def run(self) -> None:
+        """Simulate: always advance the lane that frees up first."""
+        heap = [(ln["free_at"], i) for i, ln in enumerate(self.lanes)]
+        heapq.heapify(heap)
+        while heap:
+            t, i = heapq.heappop(heap)
+            if t >= self.horizon_end:
+                continue
+            lane = self.lanes[i]
+            job, reasons, wake = self._pick(lane, t)
+            if job is not None:
+                self._start(lane, t, job)
+                heapq.heappush(heap, (job[2], i))
+                continue
+            wake_at = self._idle(lane, t, reasons, wake)
+            if wake_at is not None:
+                heapq.heappush(heap, (wake_at, i))
+
+    def report(self) -> dict[str, Any]:
+        for ln in self.lanes:
+            idle_seconds = sum(
+                (_dt(g["end"]) - _dt(g["start"])).total_seconds() for g in ln["idle_gaps"]
+            )
+            ln["idle_hours"] = round(idle_seconds / SECONDS_PER_HOUR, HOURS_DECIMALS)
+            del ln["free_at"], ln["keys"]
+        result = {
+            "now": _iso(self.now),
+            "horizon_end": _iso(self.horizon_end),
+            "war_windows": self.wars,
+            "assumptions": self.assumptions,
+            "unknowns": self.unknowns,
+            "lanes": self.lanes,
+            "skipped": [
+                {"item": self.by_key[k]["name"], "reason": r} for k, r in self.skipped.items()
+            ],
+            "storage_flags": storage_flags(self.village, self.rules),
+        }
+        result["rule_checks"] = check_rules(
+            result, self.rules, resources_known=bool(self.village.get("resources"))
+        )
+        return result
+
+
+def build_schedule(  # noqa: PLR0913 - six distinct inputs of one pure computation; tests pass them by position
     village: dict[str, Any],
     wars: list[dict[str, Any]],
     rules: dict[str, Any],
@@ -95,203 +367,15 @@ def build_schedule(
     candidates: list[dict[str, Any]],
     now: datetime,
 ) -> dict[str, Any]:
-    horizon_end = now + timedelta(days=rules["horizon_days"])
-    lock_h = rules["heroes_ready_hours_before_war"]
-    by_key = {c["key"]: c for c in candidates}
-    level = {c["key"]: c["level"] for c in candidates}
-    busy_until: dict[str, datetime] = {}  # an item cannot be upgraded twice at once
-    resources = dict(village.get("resources") or {})
-    assumptions, unknowns = [], []
-
-    # ---- lanes ----
-    lanes = []
-
-    def add_lane(id_: str, kind: str, name: str, free_at: Any, keys: list[str]) -> None:
-        lanes.append(
-            {
-                "id": id_,
-                "kind": kind,
-                "name": name,
-                "free_at": free_at,
-                "keys": keys,
-                "jobs": [],
-                "idle_gaps": [],
-            }
-        )
-
-    ranked = [k for k in ranked_keys if k in by_key and by_key[k]["lane"] != "equipment"]
-    for key in [k for k in ranked if by_key[k]["lane"] == "hero"]:
-        hero = next(h for h in village["heroes"] if f"hero:{h['name']}" == key)
-        free_at = now
-        if hero.get("upgrading") is None:
-            assumptions.append(
-                f"{hero['name']}: whether it is upgrading is Unknown; assumed free now."
-            )
-        elif hero["upgrading"]:
-            ends = hero.get("upgrade_ends")
-            free_at = _dt(ends) if ends else horizon_end
-            if not ends:
-                unknowns.append(
-                    f"{hero['name']} is upgrading but the end time is Unknown; no new upgrade is planned for it."
-                )
-        add_lane(key, "hero", hero["name"], free_at, [key])
-        if hero.get("upgrading") and hero.get("upgrade_ends"):
-            lanes[-1]["jobs"].append(
-                {
-                    "key": key,
-                    "item": hero["name"],
-                    "from_level": hero["level"],
-                    "to_level": hero["level"] + 1,
-                    "start": _iso(now),
-                    "end": hero["upgrade_ends"],
-                    "hours": None,
-                    "cost": None,
-                    "existing": True,
-                }
-            )
-            level[key] = hero["level"] + 1
-            busy_until[key] = free_at
-    lab_keys = [k for k in ranked if by_key[k]["lane"] == "lab"]
-    if lab_keys:
-        lab = village.get("lab")
-        if lab is None:
-            assumptions.append(
-                "Laboratory: its status is Unknown (needs the village export); assumed free now."
-            )
-        add_lane(
-            "lab",
-            "lab",
-            "Laboratory",
-            _dt(lab["busy_until"]) if lab and lab.get("busy_until") else now,
-            lab_keys,
-        )
-    building_keys = [k for k in ranked if by_key[k]["lane"] == "builder"]
-    builders = village.get("builders")
-    if builders is None:
-        unknowns.append(
-            "Builder count and status are Unknown (needs the village export), so there are no builder lanes."
-        )
-    else:
-        for i, b in enumerate(builders, 1):
-            add_lane(
-                f"builder-{i}",
-                "builder",
-                f"Builder {i}",
-                _dt(b["busy_until"]) if b.get("busy_until") else now,
-                building_keys,
-            )
-    if not resources:
-        unknowns.append(
-            "Resources are Unknown (needs the village export), so affordability is not checked and spending is not tracked."
-        )
-    if village.get("storages") is None:
-        unknowns.append(
-            "Storages are Unknown (needs the village export), so near-full storage was not checked."
-        )
-    if not village.get("lab_level"):
-        unknowns.append("Laboratory level is Unknown, so lab level requirements are not checked.")
-
-    # ---- simulate: always advance the lane that frees up first ----
-    heap = [(ln["free_at"], i) for i, ln in enumerate(lanes)]
-    heapq.heapify(heap)
-    skipped: dict[str, str] = {}
-    while heap:
-        t, i = heapq.heappop(heap)
-        ln = lanes[i]
-        if t >= horizon_end:
-            continue
-        pick, reasons, wake_candidates = None, {}, []
-        for key in ln["keys"]:
-            c = by_key[key]
-            info = next_level_info(c["kind"], c["name"], level[key])
-            if info is None:
-                reasons[key] = "max level or no game data"
-                continue
-            if key in busy_until and busy_until[key] > t:
-                reasons[key] = "already being upgraded"
-                wake_candidates.append(busy_until[key])
-                continue
-            if (info["required_townhall"] or 0) > village["town_hall"]:
-                reasons[key] = "needs a higher Town Hall"
-                continue
-            lab_level = village.get("lab_level")
-            if lab_level and info["required_lab_level"] and info["required_lab_level"] > lab_level:
-                reasons[key] = "needs a higher Laboratory level"
-                continue
-            if info["hours"] is None or info["cost"] is None:
-                reasons[key] = "duration or cost Unknown"
-                continue
-            end = t + timedelta(hours=info["hours"])
-            if ln["kind"] == "hero":
-                war = _lock_violation(t, end, wars, lock_h)
-                if war:
-                    reasons[key] = f"would still be running {lock_h} h before the war starts"
-                    wake_candidates.append(_dt(war["start"]))
-                    continue
-            if (
-                resources
-                and info["resource"] in resources
-                and resources[info["resource"]] < info["cost"]
-            ):
-                reasons[key] = f"not enough {info['resource']}"
-                continue
-            pick = (key, info, end)
-            break
-        if pick:
-            key, info, end = pick
-            if resources and info["resource"] in resources:
-                resources[info["resource"]] -= info["cost"]
-            ln["jobs"].append(
-                {
-                    "key": key,
-                    "item": by_key[key]["name"],
-                    "from_level": level[key],
-                    "to_level": info["to_level"],
-                    "start": _iso(t),
-                    "end": _iso(end),
-                    "hours": round(info["hours"], 2),
-                    "cost": {"resource": info["resource"], "amount": info["cost"]},
-                    "existing": False,
-                }
-            )
-            level[key] = info["to_level"]
-            busy_until[key] = end
-            heapq.heappush(heap, (end, i))
-        else:
-            wake = min([w for w in wake_candidates if w > t], default=horizon_end)
-            why = (
-                "; ".join(f"{by_key[k]['name']}: {r}" for k, r in reasons.items())
-                or "nothing left in the priority list"
-            )
-            ln["idle_gaps"].append(
-                {"start": _iso(t), "end": _iso(min(wake, horizon_end)), "reason": why}
-            )
-            if wake < horizon_end:
-                heapq.heappush(heap, (wake, i))
-            for k, r in reasons.items():
-                skipped.setdefault(k, r)
-
-    for ln in lanes:
-        ln["idle_hours"] = round(
-            sum((_dt(g["end"]) - _dt(g["start"])).total_seconds() for g in ln["idle_gaps"]) / 3600,
-            2,
-        )
-        del ln["free_at"], ln["keys"]
-
-    result = {
-        "now": _iso(now),
-        "horizon_end": _iso(horizon_end),
-        "war_windows": wars,
-        "assumptions": assumptions,
-        "unknowns": unknowns,
-        "lanes": lanes,
-        "skipped": [{"item": by_key[k]["name"], "reason": r} for k, r in skipped.items()],
-        "storage_flags": storage_flags(village, rules),
-    }
-    result["rule_checks"] = check_rules(
-        result, rules, resources_known=bool(village.get("resources"))
-    )
-    return result
+    """Fill every builder, the lab and each hero with upgrades in `ranked_keys` order, within the rules."""
+    s = _Scheduler(village, wars, rules, candidates, now)
+    ranked = [k for k in ranked_keys if k in s.by_key and s.by_key[k]["lane"] != "equipment"]
+    s.add_hero_lanes(ranked)
+    s.add_lab_lane(ranked)
+    s.add_builder_lanes(ranked)
+    s.note_missing_data()
+    s.run()
+    return s.report()
 
 
 def storage_flags(village: dict[str, Any], rules: dict[str, Any]) -> list[dict[str, Any]]:

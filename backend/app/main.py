@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from typing import Annotated
+from typing import Annotated, Any
 
 import coc
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -30,7 +30,7 @@ from app.village import VillageError, normalize_tag
 install_log_redaction()  # no secret may reach a log line, even inside a traceback
 logger = logging.getLogger("war_council")
 
-app = FastAPI(title="War Council")
+app = FastAPI(title="RaidAid")
 # The last middleware added is the outermost: headers wrap everything, then CORS, then the rate limit, then the body limit.
 app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(RateLimitMiddleware)
@@ -44,7 +44,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.exception_handler(Exception)
-async def unexpected_error(request: Request, exc: Exception):
+async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """Any bug we did not foresee: log it (redacted) and answer with a plain message, never a stack trace."""
     logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
     return JSONResponse(
@@ -65,12 +65,12 @@ app.include_router(ws_router)
 
 
 @app.get("/health")
-async def health():
+async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
 @app.get("/usage")
-async def usage():
+async def usage() -> dict[str, Any]:
     """Measured model usage since the server started (for the budget meter). Nothing here is estimated."""
     state = llm.budget_state(None)
     r = rules.load()
@@ -105,7 +105,7 @@ async def usage():
 
 
 @app.get("/health/coc")
-async def health_coc(tag: Annotated[str, Query(max_length=TAG_MAX_LENGTH)]):
+async def health_coc(tag: Annotated[str, Query(max_length=TAG_MAX_LENGTH)]) -> dict[str, Any]:
     try:
         tag = normalize_tag(tag)
     except VillageError as e:

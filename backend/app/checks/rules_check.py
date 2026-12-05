@@ -10,7 +10,7 @@ def _rule(rule: str, label: str, status: str, detail: str) -> dict[str, Any]:
     return {"rule": rule, "label": label, "status": status, "detail": detail}
 
 
-def check_run(
+def check_run(  # noqa: PLR0913 - six distinct inputs of one pure computation; tests pass them by position
     run: dict[str, Any],
     village: dict[str, Any] | None,
     candidates: list[dict[str, Any]],

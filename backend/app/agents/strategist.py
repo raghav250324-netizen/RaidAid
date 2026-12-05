@@ -4,13 +4,13 @@ It may only use units the player owns; code (app/checks/army.py) validates the p
 
 import json
 from pathlib import Path
+from typing import Any
 
 from app import llm
-from app.config import settings
+from app.config import PROMPTS_DIR, STRATEGIES_FILE, settings
 from app.council.state import Plan, RunState
 from app.security import safe_join
 
-PROMPTS_DIR = Path(__file__).parent / "prompts"
 PLAYER_NAME_MAX_LENGTH = 32  # in-game names are much shorter; anything longer is cut
 
 
@@ -18,7 +18,12 @@ def load_prompt(name: str) -> str:
     return safe_join(PROMPTS_DIR, f"{name}.md").read_text(encoding="utf-8")
 
 
-def scout_view(scout_map: dict) -> dict:
+def load_strategies(path: Path = STRATEGIES_FILE) -> str:
+    """knowledge/strategies.md, the attack strategies the Strategist may draw on; empty when the file is missing."""
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def scout_view(scout_map: dict[str, Any]) -> dict[str, Any]:
     """What the agents are allowed to see of the map (no raw image data)."""
     return {
         "items": [
@@ -29,7 +34,7 @@ def scout_view(scout_map: dict) -> dict:
     }
 
 
-def village_view(village: dict) -> dict:
+def village_view(village: dict[str, Any]) -> dict[str, Any]:
     """The village as the agents see it. The player's in-game name is text the player chose, so it is fenced as player text."""
     return {
         **village,
@@ -37,9 +42,9 @@ def village_view(village: dict) -> dict:
     }
 
 
-def run_strategist(state: RunState) -> tuple[dict, bool]:
+def run_strategist(state: RunState) -> tuple[dict[str, Any], bool]:
     """Returns (plan dict, replayed). Revises when a previous plan is in the state."""
-    data = {
+    data: dict[str, Any] = {
         "scout": scout_view(state["scout_map"]),
         "village": village_view(state["village"]),
         "strategies": state["strategies"],

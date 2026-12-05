@@ -3,6 +3,7 @@ It cannot see traps, Clan Castle troops or defense levels in a scout view, and n
 Code (app/checks/scout_counts.py) does the counting; the model only reads the picture and explains."""
 
 import re
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -74,7 +75,7 @@ def _vision_prompt() -> str:
     )
 
 
-def _text_prompt(items: list[dict], side_counts: dict) -> str:
+def _text_prompt(items: list[dict[str, Any]], side_counts: dict[str, Any]) -> str:
     lines = [f"{i['id']}: {i['label']} on side {i['side']}" for i in items if i["side"]]
     counts = {s: side_counts[s]["total"] for s in SIDES}
     return (
@@ -91,8 +92,8 @@ def _text_prompt(items: list[dict], side_counts: dict) -> str:
 
 
 def validate_weak_points(
-    weak_points: list[dict], items: list[dict], side_counts: dict
-) -> list[dict]:
+    weak_points: list[dict[str, Any]], items: list[dict[str, Any]], side_counts: dict[str, Any]
+) -> list[dict[str, Any]]:
     """Code check: keep a weak point only if its citations match the real data."""
     ids = {i["id"] for i in items}
     kept = []
@@ -108,7 +109,7 @@ def validate_weak_points(
     return kept[:3]
 
 
-def run_scout(image_jpeg: bytes, town_hall: int) -> dict:
+def run_scout(image_jpeg: bytes, town_hall: int) -> dict[str, Any]:
     """Two model calls around a code-only step. Returns a draft ScoutMap (without id)."""
     detection, replayed1 = llm.generate(
         model=settings.vision_model, prompt=_vision_prompt(), schema=Detection, image=image_jpeg

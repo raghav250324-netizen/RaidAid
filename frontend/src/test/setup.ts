@@ -11,17 +11,19 @@ class NoopObserver {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= NoopObserver as unknown as typeof ResizeObserver;
-Element.prototype.scrollIntoView ??= () => {};
-window.matchMedia ??= ((query: string) => ({
-  matches: false,
-  media: query,
-  onchange: null,
-  addEventListener() {},
-  removeEventListener() {},
-  addListener() {},
-  removeListener() {},
-  dispatchEvent: () => false,
-})) as unknown as typeof window.matchMedia;
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+const fakeMatchMedia = (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  }) as unknown as MediaQueryList;
+if (!window.matchMedia) window.matchMedia = fakeMatchMedia;
 
 // The War Room opens /ws/runs/{id}. Tests never talk to a server, so the socket never connects.
 class SilentSocket {

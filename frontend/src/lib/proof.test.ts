@@ -44,7 +44,7 @@ function bench(over: Partial<Benchmark> = {}, repairs: number | undefined = 2): 
       },
     },
     ...over,
-  } as Benchmark;
+  };
 }
 
 describe("proofChips", () => {

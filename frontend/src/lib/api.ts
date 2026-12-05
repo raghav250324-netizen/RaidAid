@@ -17,9 +17,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let message = `Something went wrong (${res.status}).`;
     try {
-      const body = await res.json();
-      if (typeof body.detail === "string") message = body.detail;
-      else if (Array.isArray(body.detail)) message = "Some of the values sent are not valid.";
+      const body = (await res.json()) as { detail?: unknown } | null;
+      if (typeof body?.detail === "string") message = body.detail;
+      else if (Array.isArray(body?.detail)) message = "Some of the values sent are not valid.";
     } catch {
       /* keep the generic message: never show raw server output */
     }

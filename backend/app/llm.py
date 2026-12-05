@@ -4,18 +4,19 @@ import contextvars
 import hashlib
 import json
 import re
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
 from app import db, rules
-from app.config import BACKEND_DIR, settings
+from app.config import REPLAY_DIR, settings
 from app.security import safe_join
 
-REPLAY_DIR = BACKEND_DIR / "replay"
 MAX_CALLS = 50  # live calls per server run
 
 usage = {"live_calls": 0, "replayed_calls": 0, "input_tokens": 0, "output_tokens": 0}
@@ -39,7 +40,7 @@ current_run: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 
 
 @contextmanager
-def run_context(run_id: str | None):
+def run_context(run_id: str | None) -> Iterator[None]:
     """Model calls made inside this block are counted against the run (and its caps)."""
     token = current_run.set(run_id)
     try:
@@ -48,7 +49,7 @@ def run_context(run_id: str | None):
         current_run.reset(token)
 
 
-def budget_state(run_id: str | None = None) -> dict:
+def budget_state(run_id: str | None = None) -> dict[str, Any]:
     """{"blocked": bool, "kind": str | None, "message": str | None}: would the next live call be allowed?"""
     r = rules.load()
     day_cap, run_cap, token_cap = (
@@ -123,7 +124,7 @@ def player_text(text: str, max_length: int = PLAYER_TEXT_MAX_LENGTH) -> str:
     return f"{PLAYER_TEXT_OPEN}{clean}{PLAYER_TEXT_CLOSE}" if clean else ""
 
 
-def unknown_fields(raw, parsed, path: str = "") -> list[str]:
+def unknown_fields(raw: Any, parsed: Any, path: str = "") -> list[str]:
     """Keys the model sent that the schema does not define. Pydantic would silently drop them; we want to know.
     `raw` is the decoded model JSON, `parsed` is the same data after validation (model_dump)."""
     found: list[str] = []
@@ -139,7 +140,7 @@ def unknown_fields(raw, parsed, path: str = "") -> list[str]:
     return found
 
 
-def parse_model_output(schema: type[BaseModel], text: str):
+def parse_model_output[M: BaseModel](schema: type[M], text: str) -> M:
     """Validate the model's JSON against the schema and refuse anything extra. The result is only ever used as data:
     never as a file path, a URL or code."""
     parsed = schema.model_validate_json(text)
@@ -149,7 +150,7 @@ def parse_model_output(schema: type[BaseModel], text: str):
     return parsed
 
 
-_clients: dict[tuple, genai.Client] = {}
+_clients: dict[tuple[object, str, int], genai.Client] = {}
 
 
 def _client(api_key: str, timeout_ms: int) -> genai.Client:
@@ -163,7 +164,9 @@ def _client(api_key: str, timeout_ms: int) -> genai.Client:
     return _clients[key]
 
 
-def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes | None = None):
+def generate[M: BaseModel](
+    *, model: str, prompt: str, schema: type[M], image: bytes | None = None
+) -> tuple[M, bool]:
     """Returns (parsed schema instance, replayed: bool)."""
     if not model:
         raise LLMError("Model id is not set. Fill VISION_MODEL and TEXT_MODEL in backend/.env.")
@@ -198,7 +201,7 @@ def generate(*, model: str, prompt: str, schema: type[BaseModel], image: bytes |
     if state["blocked"]:
         raise BudgetError(state["kind"], state["message"])
 
-    contents: list = [prompt]
+    contents: list[types.PartUnionDict] = [prompt]
     if image:
         contents.insert(0, types.Part.from_bytes(data=image, mime_type="image/jpeg"))
     client = _client(settings.gemini_api_key, int(settings.llm_timeout_seconds * 1000))

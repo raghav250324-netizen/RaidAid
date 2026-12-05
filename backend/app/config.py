@@ -1,12 +1,26 @@
-"""All settings, read from environment variables (or backend/.env, which is only a way to set them).
-Secrets live nowhere else: not in source, not in the database, not in logs (see app/security.py)."""
+"""All settings, read from environment variables (or backend/.env, which is only a way to set them), and every file path
+the app uses. Secrets live nowhere else: not in source, not in the database, not in logs (see app/security.py)."""
 
+import os
 from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# ---- paths (one place; modules import these instead of building their own) ----
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BACKEND_DIR.parent
+PROMPTS_DIR = BACKEND_DIR / "app" / "agents" / "prompts"  # one Markdown prompt per agent step
+REPLAY_DIR = BACKEND_DIR / "replay"  # recorded model responses (Replay mode)
+KNOWLEDGE_DIR = ROOT_DIR / "knowledge"
+STRATEGIES_FILE = KNOWLEDGE_DIR / "strategies.md"  # attack strategies the Strategist reads
+VILLAGE_RULES_FILE = KNOWLEDGE_DIR / "village_rules.json"  # the village planner's rules file
+DEMO_PACK = ROOT_DIR / "demo_pack"  # saved API data, screenshots, ground truth, benchmark
+BENCHMARK_FILE = DEMO_PACK / "benchmark.json"
+# The environment variable names keep the project's original name so existing setups keep working.
+DB_FILE = Path(os.environ.get("WAR_COUNCIL_DB") or BACKEND_DIR / "war_council.db")
+PLAYER_RULES_FILE = Path(os.environ.get("WAR_COUNCIL_RULES") or KNOWLEDGE_DIR / "rules.json")
+
 MIN_SECRET_LENGTH = (
     6  # shorter values are not treated as secrets when redacting (they would match ordinary words)
 )

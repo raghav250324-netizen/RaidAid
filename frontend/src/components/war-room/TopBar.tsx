@@ -28,10 +28,9 @@ function WarCountdown({ run, now }: { run: Run | null; now: number }) {
       <Tooltip>
         <TooltipTrigger
           render={
-            <span
+            <button
+              type="button"
               className="flex items-center gap-1 font-mono text-xs text-muted-foreground"
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose so keyboard users can reach this tooltip or detail
-              tabIndex={0}
             />
           }
         >

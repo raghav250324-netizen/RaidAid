@@ -28,7 +28,7 @@ jobs:
       - run: uv sync
       - run: uv run ruff check app tests
       - run: uv run ruff format --check app tests
-      - run: uv run mypy app
+      - run: uv run mypy --strict app
       - run: uv run pytest -q --cov=app --cov-report=term
       - name: Coverage targets (85% core areas, 75% overall)
         run: uv run python ../scripts/check_coverage.py

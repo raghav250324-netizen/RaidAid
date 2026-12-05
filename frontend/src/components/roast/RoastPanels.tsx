@@ -100,26 +100,28 @@ export function RoastResults({
   onPick: (id: string) => void;
 }) {
   const [run, setRun] = useState<Run | null>(null);
+  const status = run?.status;
+  // Poll the roast run until it is finished; restart the poll when the id or the status changes.
   useEffect(() => {
     if (!runId) return;
     let alive = true;
-    const load = () =>
+    const load = () => {
       api
         .run(runId)
         .then((r) => {
           if (alive) setRun(r);
         })
         .catch(() => {});
+    };
     load();
     const t = window.setInterval(() => {
-      if (!run || !DONE.includes(run.status)) load();
+      if (!status || !DONE.includes(status)) load();
     }, 2000);
     return () => {
       alive = false;
       window.clearInterval(t);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id or status on purpose; depending on the whole object would re-run on every edit
-  }, [runId, run?.status]);
+  }, [runId, status]);
 
   if (!runId) return null;
   const plan = run?.plan as

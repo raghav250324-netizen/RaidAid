@@ -10,9 +10,8 @@ from typing import Any
 
 from app import game_data
 from app.checks.scout_counts import find_town_hall
-from app.config import BACKEND_DIR
+from app.config import STRATEGIES_FILE
 
-STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 SPELLS = ("Lightning Spell", "Earthquake Spell")
 THREAT_LABELS = (
     "Scattershot",
@@ -93,7 +92,7 @@ def _priority_score(labels: list[str], priority: list[str]) -> int:
     return sum(len(priority) - priority.index(label) for label in labels if label in priority)
 
 
-def best_spots(
+def best_spots(  # noqa: PLR0913 - each argument is a separate measured input; tests and callers pass them by name or position
     items: list[dict[str, Any]],
     radius_px: float,
     tile_px: float,

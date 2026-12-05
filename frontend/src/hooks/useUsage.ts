@@ -11,7 +11,7 @@ export function useUsage(refreshKey: number) {
         .usage()
         .then(setUsage)
         .catch(() => setUsage(null));
-    load();
+    void load();
     const t = window.setInterval(load, 10000);
     return () => window.clearInterval(t);
   }, [refreshKey]);

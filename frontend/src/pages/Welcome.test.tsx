@@ -26,7 +26,7 @@ describe("Welcome", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("has one h1 with the tagline and one primary button, and no chips when the server is down", async () => {
+  it("has one h1 with the tagline and one primary button, and no chips when the server is down", () => {
     vi.spyOn(api, "benchmark").mockRejectedValue(new ApiError("none", 500));
     draw();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

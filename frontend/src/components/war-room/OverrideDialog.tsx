@@ -145,7 +145,7 @@ export function OverrideDialog({ run }: { run: Run | null }) {
           )}
         </div>
         <DialogFooter>
-          <Button onClick={submit} disabled={!field || busy}>
+          <Button onClick={() => void submit()} disabled={!field || busy}>
             {busy ? "Sending…" : "Send override"}
           </Button>
         </DialogFooter>

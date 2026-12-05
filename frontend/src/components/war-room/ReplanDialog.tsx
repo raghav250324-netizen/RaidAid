@@ -193,7 +193,7 @@ export function ReplanDialog({ run }: { run: Run | null }) {
           )}
         </div>
         <DialogFooter>
-          <Button onClick={submit} disabled={busy}>
+          <Button onClick={() => void submit()} disabled={busy}>
             {busy ? "Re-planning…" : "Re-plan"}
           </Button>
         </DialogFooter>

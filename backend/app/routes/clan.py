@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 import coc
 from fastapi import APIRouter, HTTPException
@@ -12,8 +12,8 @@ from app.village import VillageError, _login, normalize_tag
 router = APIRouter()
 
 
-def _war_data(war) -> dict:
-    def side(clan):
+def _war_data(war: coc.ClanWar) -> dict[str, Any]:
+    def side(clan: coc.WarClan) -> list[dict[str, Any]]:
         return [
             {"tag": m.tag, "name": m.name, "town_hall": m.town_hall, "map_position": m.map_position}
             for m in clan.members
@@ -29,7 +29,9 @@ def _war_data(war) -> dict:
 
 
 @router.get("/clan/{tag}/war/targets")
-async def war_target_suggestions(tag: Annotated[str, PathParam(max_length=TAG_MAX_LENGTH)]):
+async def war_target_suggestions(
+    tag: Annotated[str, PathParam(max_length=TAG_MAX_LENGTH)],
+) -> dict[str, Any]:
     """For the clan's current war: suggested attack targets, each with a transparent score. Encode the # as %23 in the URL."""
     try:
         clan_tag = normalize_tag(tag)
