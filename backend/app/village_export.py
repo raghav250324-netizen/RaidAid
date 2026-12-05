@@ -1,7 +1,8 @@
 """Reads the in-game village export (JSON) into a VillageState. Pure code, no LLM.
 
 Names come from the ids in coc.py's bundled game data. Timers are seconds remaining when the export was made.
-Anything the export does not contain stays None (= Unknown): army and spell capacity, storages, resources (unless the export lists them by name)."""
+Anything the export does not contain stays None (= Unknown): army and spell capacity, resources (unless the export lists
+them by name). Storage buildings are read with their levels; their capacity comes from game_data (Unknown until filled)."""
 
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -198,6 +199,37 @@ def _resources(export: dict[str, Any]) -> dict[str, float]:
     return resources
 
 
+def _storages(
+    buildings: list[dict[str, Any]], resources: dict[str, float]
+) -> list[dict[str, Any]] | None:
+    """The storage buildings the export lists, one entry per resource: how many, their levels, the total capacity
+    from game data (None = Unknown when any level's capacity is unknown) and the amount stored when the export names
+    it (None = Unknown; the player can type it on the Village page). None when the export lists no storage."""
+    names = _by_id("buildings")
+    levels: dict[str, list[int]] = {}
+    for e in buildings:
+        name = names.get(e["data"], {}).get("name")
+        if name in game_data.STORAGE_RESOURCE and isinstance(e.get("lvl"), int):
+            levels.setdefault(name, []).extend([e["lvl"]] * max(1, int(e.get("cnt", 1))))
+    if not levels:
+        return None
+    out = []
+    for kind, lv in levels.items():
+        caps = [game_data.storage_capacity(kind, level) for level in lv]
+        resource = game_data.STORAGE_RESOURCE[kind]
+        out.append(
+            {
+                "kind": kind,
+                "resource": resource,
+                "count": len(lv),
+                "levels": sorted(lv, reverse=True),
+                "capacity": None if None in caps else sum(c for c in caps if c is not None),
+                "current": resources.get(resource),
+            }
+        )
+    return out
+
+
 def parse_export(
     export: Any, previous: dict[str, Any] | None = None, now: datetime | None = None
 ) -> dict[str, Any]:
@@ -223,7 +255,7 @@ def parse_export(
         "lab": {"busy_until": _busy(max(lab_timers), base, now) if lab_timers else None},
         "lab_level": _lab_level(buildings),
         "resources": resources or None,
-        "storages": None,
+        "storages": _storages(buildings, resources),
         "buildings": rows,
         "source": "export",
         "export_time": base.isoformat(),

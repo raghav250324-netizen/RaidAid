@@ -4,15 +4,11 @@ Every number comes from the village state, the schedule or the war windows; anyt
 from datetime import datetime, timedelta
 from typing import Any
 
+from app.checks.schedule import known_storages
+
 SOON_HOURS = 3  # "finishing soon"
 SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
-PERCENT = 100
-STORAGE_RESOURCE = {
-    "Gold Storage": "Gold",
-    "Elixir Storage": "Elixir",
-    "Dark Elixir Storage": "Dark Elixir",
-}
 
 
 def _dt(value: str) -> datetime:
@@ -88,14 +84,14 @@ def _hero_war_callouts(
 
 def _storage_callout(storage: dict[str, Any], schedule: dict[str, Any]) -> dict[str, Any]:
     """A near-full storage: when the plan first spends that resource, or a warning that it will overflow."""
-    resource = STORAGE_RESOURCE.get(storage["kind"])
+    resource = storage["resource"]
     spend = [
         j
         for ln in schedule.get("lanes", [])
         for j in ln["jobs"]
         if not j["existing"] and j.get("cost") and j["cost"]["resource"] == resource
     ]
-    pct = round(PERCENT * storage["current"] / storage["capacity"])
+    pct = round(storage["percent"])
     if not spend:
         return _item(
             "storage",
@@ -116,8 +112,8 @@ def _storage_callouts(
 ) -> list[dict[str, Any]]:
     return [
         _storage_callout(s, schedule)
-        for s in village.get("storages") or []
-        if s.get("capacity") and PERCENT * s["current"] / s["capacity"] >= near_full_pct
+        for s in known_storages(village)
+        if s["percent"] >= near_full_pct
     ]
 
 

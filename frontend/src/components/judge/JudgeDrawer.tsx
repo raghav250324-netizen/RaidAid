@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
+import { ScriptCoordinates } from "./ScriptCoordinates";
 import { isNotMeasured, type Benchmark, type BenchmarkRun } from "@/lib/types";
 
 const NAMES: Record<string, string> = {
@@ -160,7 +161,8 @@ function Loop({ run }: { run: BenchmarkRun }) {
   );
 }
 
-export function JudgeDrawer() {
+/** `runId`: the run on screen, if any; its attack-script coordinates are listed first. */
+export function JudgeDrawer({ runId = null }: { runId?: string | null }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const load = () => {
@@ -194,6 +196,12 @@ export function JudgeDrawer() {
           </SheetDescription>
         </SheetHeader>
         <ScrollArea className="h-[calc(100vh-8rem)] px-4">
+          {runId && (
+            <section className="mb-6 space-y-2">
+              <h3 className="font-medium">Attack script coordinates (0-1000 scale)</h3>
+              <ScriptCoordinates runId={runId} />
+            </section>
+          )}
           {state.kind === "loading" && (
             <div className="space-y-2">
               <Skeleton className="h-6 w-2/3" />

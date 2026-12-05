@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JudgeDrawer } from "@/components/judge/JudgeDrawer";
+import { runInView } from "@/components/judge/ScriptCoordinates";
 import { Rail } from "@/components/shell/Rail";
 import { Wordmark } from "@/components/shell/Logo";
 import { useLastRun } from "@/hooks/useLastRun";
@@ -56,7 +57,7 @@ export default function App() {
               <Wordmark />
             </Link>
             <div className="ml-auto">
-              <JudgeDrawer />
+              <JudgeDrawer runId={runInView(pathname)} />
             </div>
           </header>
           <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">

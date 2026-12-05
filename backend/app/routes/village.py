@@ -84,5 +84,10 @@ async def import_village(
             k
             for k in ("army_capacity", "spell_capacity", "storages", "resources")
             if state[k] is None
-        ],
+        ]
+        + (
+            ["storage_capacity"]
+            if any(s["capacity"] is None for s in state["storages"] or [])
+            else []
+        ),
     }

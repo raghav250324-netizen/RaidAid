@@ -32,7 +32,7 @@ Status: **done** / **partial** / **missing**.
 | U1 | Pulls village state | done | Player-to-state mapping tested; raw API responses are saved and served in Replay (tested offline) | not run (needs CoC credentials) | Village |
 | U2 | Spots an idle lab and builders finishing soon | done | Village export importer (tested) gives builders, lab and hero timers; callouts for "builder finishes within 3 h" and "laboratory is idle" (tests + browser). Without an export these say Unknown | not run (the importer has never seen a real export) | War Room Village tab, briefing |
 | U3 | Reads the clan war / CWL schedule so heroes are not down on war day | done | The war or CWL window is read, its source and times are shown, the hero lock is applied and re-checked, a hero still upgrading at war start is called out. CWL round number is Unknown | not run | War Room Village tab |
-| U4 | Optimises builders, lab, heroes and loot within real game constraints | partial | Scheduler uses game-data costs and times, tested. Loot: typed gold, elixir and dark elixir (export amounts win). **Gap:** storage capacity is not read from the export, so "storage near full" and "spend before overflow" fire only if storages are supplied, which nothing supplies yet | not run | Village |
+| U4 | Optimises builders, lab, heroes and loot within real game constraints | partial | Scheduler uses game-data costs and times, tested. Loot: typed gold, elixir and dark elixir (export amounts win). Storage buildings are read from the export (kind, count, levels), and "storage near full" and "spend before overflow" run on them through one shared check (tests, with a test-only capacity table). **Gap:** coc.py's bundled game data has no storage capacities (its storage levels list only cost, time, hitpoints and dps), so every capacity is Unknown and near-full storage is not checked; the import says "storage capacity: Unknown" and the schedule explains why. Filling `STORAGE_CAPACITY` in `backend/app/game_data.py` from a trusted source switches it on | not run | Village |
 | U5 | Verified before it is shown | done | The Village tab shows nothing but "the Critic is checking" until the run is approved or accepted with issues (browser check on a finished run; test on the states) | n/a | War Room Village tab |
 
 ## Agent Teamwork & Guardrails (25%)
@@ -57,6 +57,7 @@ Status: **done** / **partial** / **missing**.
 ## Known limits
 
 - Defense and Clan Castle ranges are not in the bundled game data: rings say "range unknown" and the Roast vulnerability factor that needs them is Unknown. Fill `DEFENSE_RANGES` in `backend/app/game_data.py` from a source you trust.
+- Storage capacities are not in the bundled game data: storages from the export are listed with their levels, but their capacity is Unknown and near-full storage is not checked. Fill `STORAGE_CAPACITY` in `backend/app/game_data.py` from a source you trust.
 - `knowledge/strategies.md` has no `Spell priority:` line, so spell-spot ties are broken by position only.
 - Trap zones are estimates ("Estimated - traps are invisible in scout view").
 - The village export is read using coc.py's ids and a `timer` field. It has not been checked against a real export.

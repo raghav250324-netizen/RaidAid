@@ -10,10 +10,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from app.game_data import next_level_info
+from app.game_data import STORAGE_RESOURCE, next_level_info
 
 # VillageState unit kind -> game_data kind
 UNIT_KINDS = {"troop": "troop", "siege": "troop", "spell": "spell"}
+PERCENT = 100
 
 
 def _iso(dt: datetime) -> str:
@@ -211,9 +212,15 @@ class _Scheduler:
             self.unknowns.append(
                 "Resources are Unknown (needs the village export), so affordability is not checked and spending is not tracked."
             )
-        if self.village.get("storages") is None:
+        storages = self.village.get("storages")
+        if storages is None:
             self.unknowns.append(
                 "Storages are Unknown (needs the village export), so near-full storage was not checked."
+            )
+        elif any(s.get("capacity") is None for s in storages):
+            self.unknowns.append(
+                "Storage capacity is Unknown (the bundled game data has no storage capacities), "
+                "so near-full storage was not checked."
             )
         if not self.village.get("lab_level"):
             self.unknowns.append(
@@ -378,17 +385,29 @@ def build_schedule(  # noqa: PLR0913 - six distinct inputs of one pure computati
     return s.report()
 
 
+def known_storages(village: dict[str, Any]) -> list[dict[str, Any]]:
+    """The storages whose fill level can be measured: capacity known (game data) and amount known (the export,
+    or the amount the player typed). Each as {kind, resource, current, capacity, percent}."""
+    resources = village.get("resources") or {}
+    out = []
+    for s in village.get("storages") or []:
+        resource = s.get("resource") or STORAGE_RESOURCE.get(s["kind"])
+        current = s.get("current")
+        if current is None:
+            current = resources.get(resource)
+        if s.get("capacity") and current is not None:
+            percent = PERCENT * current / s["capacity"]
+            out.append({**s, "resource": resource, "current": current, "percent": percent})
+    return out
+
+
 def storage_flags(village: dict[str, Any], rules: dict[str, Any]) -> list[dict[str, Any]]:
-    """Storages near full. Empty when the export has no storages (build_schedule reports that as Unknown)."""
+    """Storages near full. Empty when no storage can be measured (build_schedule says why under unknowns)."""
     limit = rules["storage_near_full_pct"]
     return [
-        {
-            "storage": s["kind"],
-            "percent": round(100 * s["current"] / s["capacity"]),
-            "limit_percent": limit,
-        }
-        for s in village.get("storages") or []
-        if s["capacity"] and 100 * s["current"] / s["capacity"] >= limit
+        {"storage": s["kind"], "percent": round(s["percent"]), "limit_percent": limit}
+        for s in known_storages(village)
+        if s["percent"] >= limit
     ]
 
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { clamp, isLow } from "@/lib/geometry";
 import type { Overlays, ScoutItem } from "@/lib/types";
 
@@ -32,6 +32,7 @@ const SPELL_COLOR: Record<string, string> = {
 const SUCCESS = "var(--success)";
 
 const MIN_SIZE = 12; // smallest box a drag can draw, on the 0-1000 scale
+const MAX_HEIGHT_VH = 70; // the screenshot is never taller than this share of the viewport
 const SCOUT = "var(--agent-scout)";
 const ACCENT = "var(--action)";
 const WARNING = "var(--warning)";
@@ -53,6 +54,7 @@ export function ScoutCanvas({
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [ratio, setRatio] = useState<number | null>(null); // the screenshot's width / height, once it has loaded
 
   const toUnits = (e: PointerEvent) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -142,17 +144,125 @@ export function ScoutCanvas({
   };
 
   return (
-    <div className="relative w-full select-none overflow-hidden rounded-xl border border-border bg-card">
-      {imageUrl ? (
-        <img
-          src={imageUrl}
-          alt="War-scout screenshot"
-          className="block max-h-[70vh] w-full object-contain"
-          draggable={false}
-        />
-      ) : (
-        <div className="aspect-[4/3] w-full" />
-      )}
+    <div className="w-full select-none overflow-hidden rounded-xl border border-border bg-card">
+      {/* The frame is exactly the size of the drawn image (never wider, never letterboxed), so the boxes, the
+          overlay layers, the labels and the pointer maths all share one coordinate box with the picture. */}
+      <div className="relative mx-auto" style={frameStyle(ratio)} data-testid="scout-frame">
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            alt="War-scout screenshot"
+            className="absolute inset-0 block h-full w-full object-contain"
+            draggable={false}
+            onLoad={(e) => {
+              const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+              if (w > 0 && h > 0) setRatio(w / h);
+            }}
+          />
+        )}
+        <CanvasLayers overlays={overlays} showRings={showRings} showSpots={showSpots} items={items}>
+          <svg
+            ref={svgRef}
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+            className={`absolute inset-0 h-full w-full touch-none ${drawMode ? "cursor-crosshair" : ""}`}
+            role="group"
+            aria-label="Detected defenses. Use Tab to focus a box, arrow keys to move it, Delete to remove it."
+            onPointerDown={startDraw}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+          >
+            {items.map((item) => (
+              <ItemBox
+                key={item.id}
+                item={item}
+                selected={item.id === selectedId}
+                highlighted={highlightIds.includes(item.id)}
+                drawMode={drawMode}
+                onPointerDown={(e) => startMove(e, item)}
+                onKeyDown={(e) => onKey(e, item)}
+                onFocus={() => onSelect(item.id)}
+              />
+            ))}
+          </svg>
+        </CanvasLayers>
+      </div>
+    </div>
+  );
+}
+
+/** Size of the image frame: the image's own aspect ratio, as wide as possible but never taller than 70% of the
+ * viewport. Before the image has loaded (or without one) a 4:3 placeholder is used. */
+export function frameStyle(ratio: number | null): CSSProperties {
+  if (!ratio) return { aspectRatio: "4 / 3", width: "100%" };
+  return { aspectRatio: String(ratio), width: `min(100%, calc(${MAX_HEIGHT_VH}vh * ${ratio}))` };
+}
+
+function ItemBox({
+  item,
+  selected,
+  highlighted,
+  drawMode,
+  ...handlers
+}: {
+  item: ScoutItem;
+  selected: boolean;
+  highlighted: boolean;
+  drawMode: boolean;
+  onPointerDown: (e: PointerEvent) => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  onFocus: () => void;
+}) {
+  const [y1, x1, y2, x2] = item.box_2d;
+  const low = isLow(item);
+  const color = selected
+    ? TEXT
+    : low
+      ? WARNING
+      : highlighted
+        ? SUCCESS
+        : item.label === "Town Hall"
+          ? ACCENT
+          : SCOUT;
+  return (
+    <rect
+      x={x1}
+      y={y1}
+      width={x2 - x1}
+      height={y2 - y1}
+      fill={color}
+      fillOpacity={selected ? 0.28 : 0.14}
+      stroke={color}
+      strokeWidth={selected || highlighted ? 3 : 2}
+      strokeDasharray={low ? "6 4" : undefined}
+      vectorEffect="non-scaling-stroke"
+      tabIndex={0}
+      role="button"
+      aria-label={`${item.label}, ${Math.round(item.confidence * 100)} percent confidence${low ? ", low confidence, please check" : ""}${selected ? ", selected" : ""}`}
+      className={`outline-none focus-visible:stroke-foreground ${drawMode ? "pointer-events-none" : "cursor-move"}`}
+      {...handlers}
+    />
+  );
+}
+
+/** Everything drawn over the screenshot inside the image frame: the overlay layers (under the boxes), the boxes
+ * (`children`), then the HTML labels. */
+function CanvasLayers({
+  overlays,
+  showRings,
+  showSpots,
+  items,
+  children,
+}: {
+  overlays: Overlays | null;
+  showRings: boolean;
+  showSpots: boolean;
+  items: ScoutItem[];
+  children: ReactNode;
+}) {
+  return (
+    <>
       {/* Overlay layers use image pixels (not the 0-1000 scale) so a range circle stays a circle. */}
       {overlays && (showRings || showSpots) && (
         <svg
@@ -197,56 +307,7 @@ export function ScoutCanvas({
             )}
         </svg>
       )}
-      <svg
-        ref={svgRef}
-        viewBox="0 0 1000 1000"
-        preserveAspectRatio="none"
-        className={`absolute inset-0 h-full w-full touch-none ${drawMode ? "cursor-crosshair" : ""}`}
-        role="group"
-        aria-label="Detected defenses. Use Tab to focus a box, arrow keys to move it, Delete to remove it."
-        onPointerDown={startDraw}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      >
-        {items.map((item) => {
-          const [y1, x1, y2, x2] = item.box_2d;
-          const selected = item.id === selectedId;
-          const highlighted = highlightIds.includes(item.id);
-          const low = isLow(item);
-          const color = selected
-            ? TEXT
-            : low
-              ? WARNING
-              : highlighted
-                ? SUCCESS
-                : item.label === "Town Hall"
-                  ? ACCENT
-                  : SCOUT;
-          return (
-            <rect
-              key={item.id}
-              x={x1}
-              y={y1}
-              width={x2 - x1}
-              height={y2 - y1}
-              fill={color}
-              fillOpacity={selected ? 0.28 : 0.14}
-              stroke={color}
-              strokeWidth={selected || highlighted ? 3 : 2}
-              strokeDasharray={low ? "6 4" : undefined}
-              vectorEffect="non-scaling-stroke"
-              tabIndex={0}
-              role="button"
-              aria-label={`${item.label}, ${Math.round(item.confidence * 100)} percent confidence${low ? ", low confidence, please check" : ""}${selected ? ", selected" : ""}`}
-              className={`outline-none focus-visible:stroke-foreground ${drawMode ? "pointer-events-none" : "cursor-move"}`}
-              onPointerDown={(e) => startMove(e, item)}
-              onKeyDown={(e) => onKey(e, item)}
-              onFocus={() => onSelect(item.id)}
-            />
-          );
-        })}
-      </svg>
+      {children}
       {/* Labels are HTML (not SVG text) so they do not stretch with the image. */}
       {items.map((item) => (
         <span
@@ -277,6 +338,6 @@ export function ScoutCanvas({
             </span>
           )),
         )}
-    </div>
+    </>
   );
 }

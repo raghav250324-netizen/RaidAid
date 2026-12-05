@@ -412,6 +412,8 @@ export interface TimelineStep {
   ref: string;
   box_ids: string[];
   estimated: boolean;
+  /** The exact points on the 0-1000 scale (shown in the Judge view; `text` uses words). */
+  coords?: string;
 }
 export interface AttackScript {
   entry: {

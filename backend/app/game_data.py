@@ -23,6 +23,25 @@ def defense_ranges(label: str) -> dict[str, float | None] | None:
     return DEFENSE_RANGES.get(label)
 
 
+# The resource each storage building holds (its name says so in the game).
+STORAGE_RESOURCE = {
+    "Gold Storage": "Gold",
+    "Elixir Storage": "Elixir",
+    "Dark Elixir Storage": "Dark Elixir",
+}
+
+# How much one storage holds at each level: {storage name: {level: amount}}.
+# Left empty on purpose: coc.py's static data has no storage capacities (its storage levels only list cost, time,
+# hitpoints and dps), and capacities must never be guessed. Fill from game data you trust; until then every
+# storage capacity is "Unknown" and near-full storage is not checked.
+STORAGE_CAPACITY: dict[str, dict[int, int]] = {}
+
+
+def storage_capacity(name: str, level: int) -> int | None:
+    """Capacity of one storage building at this level, or None (= Unknown)."""
+    return STORAGE_CAPACITY.get(name, {}).get(level)
+
+
 def max_count(label: str, town_hall: int) -> int | None:
     if label == "Town Hall":
         return 1  # a village only ever has one

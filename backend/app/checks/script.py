@@ -2,6 +2,7 @@
 (unit levels, spell radii, hero equipment, side scores, hero paths, trap zones) and builds the timeline the UI plays.
 All coordinates are on the scout's 0-1000 scale."""
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
@@ -318,16 +319,87 @@ def side_scores(scout_map: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _label(unit_count: UnitCount, levels: dict[str, int | None]) -> str:
-    level = levels.get(unit_count.unit)
-    return f"{unit_count.count} {unit_count.unit}" + (
-        f" (level {level})" if level else " (level Unknown)"
-    )
-
-
 def _pt(p: Pt | dict[str, Any]) -> str:
     x, y = (p.x, p.y) if isinstance(p, Pt) else (p["x"], p["y"])
     return f"({x:g}, {y:g})"
+
+
+# ---- player-facing words (the timeline text): directions, defense names, plurals; coordinates stay out ----
+
+# Eight directions around the middle of the base, clockwise from "right" (screen y grows downwards).
+DIRECTIONS = (
+    "right",
+    "bottom-right",
+    "bottom",
+    "bottom-left",
+    "left",
+    "top-left",
+    "top",
+    "top-right",
+)
+FULL_TURN = 360
+SECTOR = FULL_TURN / len(DIRECTIONS)
+
+
+def _join(parts: list[str]) -> str:
+    """'a', 'a and b', 'a, b and c'."""
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _plural(name: str, count: int) -> str:
+    """The unit name for `count` of them: 1 Giant, 4 Giants, 2 Witches."""
+    if count == 1:
+        return name
+    if name.endswith(("s", "x", "ch", "sh")):
+        return name + "es"
+    return name + "s"
+
+
+def _with_level(text: str, level: int | None) -> str:
+    """The level is added only when it is known; an unknown level is simply not mentioned."""
+    return f"{text} (level {level})" if level else text
+
+
+@dataclass
+class _Words:
+    """What the timeline text may refer to: the middle of the base and the defenses on the confirmed map."""
+
+    centre: tuple[float, float]
+    items: dict[str, dict[str, Any]]
+
+    @staticmethod
+    def of(items: list[dict[str, Any]]) -> "_Words":
+        xs = [v for i in items for v in (i["box_2d"][1], i["box_2d"][3])] or [SCALE / 2]
+        ys = [v for i in items for v in (i["box_2d"][0], i["box_2d"][2])] or [SCALE / 2]
+        centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        return _Words(centre, {i["id"]: i for i in items})
+
+    def direction(self, x: float, y: float) -> str:
+        """Which way (x, y) lies from the middle of the base."""
+        angle = math.degrees(math.atan2(y - self.centre[1], x - self.centre[0])) % FULL_TURN
+        return DIRECTIONS[int(((angle + SECTOR / 2) % FULL_TURN) // SECTOR)]
+
+    def edges(self, points: list[dict[str, Any]]) -> str:
+        """'on the bottom-left edge' or 'on the bottom-left and bottom edges' ('' without points)."""
+        names = list(dict.fromkeys(self.direction(p["x"], p["y"]) for p in points))
+        if not names:
+            return ""
+        return f"on the {_join(names)} edge{'s' if len(names) > 1 else ''}"
+
+    def defense(self, box_id: str) -> str:
+        item = self.items.get(box_id)
+        return f"the {item['label']} ({box_id})" if item else f"box {box_id}"
+
+    def near(self, p: dict[str, Any]) -> str:
+        """Where a spell lands, named after the closest defense (or the part of the base when there is none)."""
+        if not self.items:
+            return f"in the {self.direction(p['x'], p['y'])} part of the base"
+        closest = min(self.items, key=lambda i: math.dist(_centre(self.items[i]), (p["x"], p["y"])))
+        return f"next to {self.defense(closest)}"
+
+
+def _sentence(*parts: str) -> str:
+    return " ".join(p for p in parts if p) + "."
 
 
 @dataclass
@@ -340,9 +412,10 @@ class _Step:
     why: str
     ref: str  # the id of the wave, spell or hero it belongs to
     box_ids: list[str]
-    estimated: bool = (
-        False  # True when the time depends on a condition ("when the Queen reaches...")
-    )
+    # True when the time depends on a condition ("when the Queen reaches...").
+    estimated: bool = False
+    # The exact points on the 0-1000 scale, for the Judge view; the text itself uses words.
+    coords: str = ""
 
 
 STEP_ORDER = {"troop": 0, "hero": 1, "siege": 2, "castle": 3, "spell": 4, "ability": 5}
@@ -445,59 +518,70 @@ def _condition(trigger: dict[str, Any]) -> str:
     return f" {trigger['when']}" if trigger["when"] else ""
 
 
-def _wave_steps(waves: list[dict[str, Any]], levels: dict[str, Any]) -> list[_Step]:
-    return [
-        _Step(
-            second=wv["second"],
-            kind="troop",
-            text="Deploy "
-            + ", ".join(_label(UnitCount(**u), levels) for u in wv["units"])
-            + " at "
-            + " and ".join(_pt(p) for p in wv["deploy_points"])
-            + ".",
-            why=f"{wv['purpose'].replace('_', ' ').capitalize()}: {wv['reason']}",
-            ref=wv["id"],
-            box_ids=wv["target_box_ids"],
-        )
-        for wv in waves
-    ]
-
-
-def _spell_steps(spells: list[dict[str, Any]]) -> list[_Step]:
+def _wave_steps(waves: list[dict[str, Any]], words: _Words) -> list[_Step]:
     steps = []
-    for sp in spells:
-        where = (
-            _pt(sp["target_point"])
-            if sp["target_point"]
-            else "box " + ", ".join(sp["target_box_ids"])
-        )
-        cond = _condition(sp["trigger"])
+    for wv in waves:
+        units = [
+            _with_level(f"{u['count']} {_plural(u['unit'], u['count'])}", u["level"])
+            for u in wv["units"]
+        ]
         steps.append(
             _Step(
-                second=sp["trigger"]["at_second"],
-                kind="spell",
-                text=f"Cast {sp['spell']} at {where}." + (f" Trigger:{cond}" if cond else ""),
-                why=sp["reason"],
-                ref=sp["id"],
-                box_ids=sp["target_box_ids"],
-                estimated=bool(cond),
+                second=wv["second"],
+                kind="troop",
+                text=_sentence(
+                    "Deploy", _join(units) if units else "troops", words.edges(wv["deploy_points"])
+                ),
+                why=f"{wv['purpose'].replace('_', ' ').capitalize()}: {wv['reason']}",
+                ref=wv["id"],
+                box_ids=wv["target_box_ids"],
+                coords=" and ".join(_pt(p) for p in wv["deploy_points"]),
             )
         )
     return steps
 
 
-def _hero_steps(heroes: list[dict[str, Any]]) -> list[_Step]:
+def _spell_steps(spells: list[dict[str, Any]], words: _Words) -> list[_Step]:
+    steps = []
+    for sp in spells:
+        if sp["target_box_ids"]:
+            where = "on " + _join([words.defense(b) for b in sp["target_box_ids"]])
+            coords = "box " + ", ".join(sp["target_box_ids"])
+        else:
+            where, coords = words.near(sp["target_point"]), _pt(sp["target_point"])
+        cond = _condition(sp["trigger"])
+        steps.append(
+            _Step(
+                second=sp["trigger"]["at_second"],
+                kind="spell",
+                text=_sentence("Cast the", sp["spell"], where)
+                + (f" Trigger:{cond}" if cond else ""),
+                why=sp["reason"],
+                ref=sp["id"],
+                box_ids=sp["target_box_ids"],
+                estimated=bool(cond),
+                coords=coords,
+            )
+        )
+    return steps
+
+
+def _hero_steps(heroes: list[dict[str, Any]], words: _Words) -> list[_Step]:
     steps = []
     for hr in heroes:
-        lvl = f"level {hr['level']}" if hr["level"] else "level Unknown"
         steps.append(
             _Step(
                 second=hr["deploy_second"],
                 kind="hero",
-                text=f"Deploy {hr['hero']} ({lvl}) at {_pt(hr['deploy_point'])}.",
+                text=_sentence(
+                    "Deploy",
+                    _with_level(f"the {hr['hero']}", hr["level"]),
+                    words.edges([hr["deploy_point"]]),
+                ),
                 why="Path: " + (" > ".join(hr["target_box_ids"]) or "no target boxes"),
                 ref=hr["id"],
                 box_ids=hr["target_box_ids"],
+                coords=_pt(hr["deploy_point"]),
             )
         )
         cond = _condition(hr["ability"])
@@ -515,29 +599,36 @@ def _hero_steps(heroes: list[dict[str, Any]]) -> list[_Step]:
     return steps
 
 
-def _release_steps(siege: dict[str, Any] | None, castle: dict[str, Any] | None) -> list[_Step]:
+def _release_steps(
+    siege: dict[str, Any] | None, castle: dict[str, Any] | None, words: _Words
+) -> list[_Step]:
     steps = []
     if siege:
         steps.append(
             _Step(
                 second=siege["second"],
                 kind="siege",
-                text=f"Release the {siege['machine']} at {_pt(siege['point'])}.",
+                text=_sentence(f"Release the {siege['machine']}", words.edges([siege["point"]])),
                 why=siege["reason"],
                 ref="siege",
                 box_ids=[],
+                coords=_pt(siege["point"]),
             )
         )
     if castle:
-        troops = ", ".join(f"{u['count']} {u['unit']}" for u in castle["request"])
+        troops = [f"{u['count']} {_plural(u['unit'], u['count'])}" for u in castle["request"]]
         steps.append(
             _Step(
                 second=castle["second"],
                 kind="castle",
-                text=f"Release the Clan Castle troops ({troops}) at {_pt(castle['point'])}.",
+                text=_sentence(
+                    "Release the Clan Castle troops" + (f" ({_join(troops)})" if troops else ""),
+                    words.edges([castle["point"]]),
+                ),
                 why=castle["reason"],
                 ref="castle",
                 box_ids=[],
+                coords=_pt(castle["point"]),
             )
         )
     return steps
@@ -562,11 +653,12 @@ def derive_script(
     paths, funnel, air = _trap_inputs(draft, heroes, items)
     zones = trap_zones(scout_map["items"], width, height, tile, paths, funnel, air)
 
+    words = _Words.of(scout_map["items"])
     steps = (
-        _wave_steps(waves, levels)
-        + _spell_steps(spells)
-        + _hero_steps(heroes)
-        + _release_steps(siege, castle)
+        _wave_steps(waves, words)
+        + _spell_steps(spells, words)
+        + _hero_steps(heroes, words)
+        + _release_steps(siege, castle, words)
     )
     steps.sort(
         key=lambda s: (s.second, STEP_ORDER[s.kind])
