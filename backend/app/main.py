@@ -74,20 +74,23 @@ async def usage():
     """Measured model usage since the server started (for the budget meter). Nothing here is estimated."""
     state = llm.budget_state(None)
     r = rules.load()
-    server_cap = llm.usage["live_calls"] >= llm.MAX_CALLS
+    # One process (local): the in-memory counters. Hosted, where requests land on different instances: the shared call log.
+    totals = db.usage_totals() if db.storage_kind() != "sqlite" else llm.usage
+    server_cap = totals["live_calls"] >= llm.MAX_CALLS
     cost = None
     if (
         settings.price_input_per_mtok is not None and settings.price_output_per_mtok is not None
     ):  # a cost is shown only when the player set a price table
         cost = {
-            "amount": llm.usage["input_tokens"] / 1e6 * settings.price_input_per_mtok
-            + llm.usage["output_tokens"] / 1e6 * settings.price_output_per_mtok,
+            "amount": totals["input_tokens"] / 1e6 * settings.price_input_per_mtok
+            + totals["output_tokens"] / 1e6 * settings.price_output_per_mtok,
             "currency": settings.price_currency,
         }
     return {
-        **llm.usage,
+        **totals,
         "max_live_calls": llm.MAX_CALLS,
         "replay_mode": settings.replay,
+        "storage": db.storage_kind(),
         "blocked": state["blocked"] or server_cap,
         "blocked_reason": state["message"]
         or ("Model call budget reached. Restart the server to reset it." if server_cap else None),

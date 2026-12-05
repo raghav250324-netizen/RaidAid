@@ -5,9 +5,12 @@ import json
 import os
 from pathlib import Path
 
-from app import game_data
+from app import db, game_data
 from app.config import BACKEND_DIR
 
+RULES_SETTING = (
+    "rules"  # the settings-table key used instead of the file when storage is not a local file
+)
 RULES_FILE = Path(
     os.environ.get("WAR_COUNCIL_RULES") or BACKEND_DIR.parent / "knowledge" / "rules.json"
 )
@@ -56,6 +59,11 @@ def validate(data: dict) -> dict:
 def load() -> dict:
     """The saved rules, with defaults for anything missing. A broken file falls back to the defaults (the editor shows them and can repair it)."""
     try:
+        if (
+            db.storage_kind() != "sqlite"
+        ):  # hosted: the filesystem is read-only, so the rules live in the database
+            text = db.get_setting(RULES_SETTING)
+            return validate({**DEFAULTS, **(json.loads(text) if text else {})})
         return validate({**DEFAULTS, **json.loads(RULES_FILE.read_text(encoding="utf-8-sig"))})
     except (OSError, ValueError):
         return dict(DEFAULTS)
@@ -63,6 +71,9 @@ def load() -> dict:
 
 def save(data: dict) -> dict:
     rules = validate(data)
+    if db.storage_kind() != "sqlite":
+        db.set_setting(RULES_SETTING, json.dumps(rules))
+        return rules
     RULES_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = RULES_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(rules, indent=2) + "\n", encoding="utf-8")

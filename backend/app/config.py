@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     coc_email: str = Field("", repr=False)
     coc_password: str = Field("", repr=False)
     gemini_api_key: str = Field("", repr=False)
+    # Empty = local SQLite file (default for development and CI). A postgres:// URL = hosted Postgres (Vercel).
+    database_url: str = Field("", repr=False)
 
     vision_model: str = ""
     text_model: str = ""
@@ -40,7 +42,7 @@ class Settings(BaseSettings):
 
     def secret_values(self) -> list[str]:
         """The configured secrets that are long enough to redact."""
-        values = (self.coc_email, self.coc_password, self.gemini_api_key)
+        values = (self.coc_email, self.coc_password, self.gemini_api_key, self.database_url)
         return [v for v in values if len(v) >= MIN_SECRET_LENGTH]
 
     def allowed_origins(self) -> list[str]:

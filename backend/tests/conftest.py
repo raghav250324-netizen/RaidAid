@@ -1,6 +1,11 @@
+import os
+
 import pytest
 
-from app import security
+from app import db, security
+from app.storage import PostgresStorage
+
+_postgres: list[PostgresStorage] = []  # one pool for the whole test session
 
 
 @pytest.fixture(autouse=True)
@@ -9,3 +14,19 @@ def fresh_rate_limits():
     security.reset_rate_limits()
     yield
     security.reset_rate_limits()
+
+
+@pytest.fixture(autouse=True)
+def postgres_when_asked():
+    """With TEST_DATABASE_URL set (the CI Postgres job), every test runs against an emptied Postgres database
+    instead of its own SQLite file. Without it nothing changes: SQLite is the default."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        yield
+        return
+    if not _postgres:
+        _postgres.append(PostgresStorage(url))
+    _postgres[0].clear_for_tests()
+    previous = db.use_storage(_postgres[0])
+    yield
+    db.use_storage(previous)

@@ -7,11 +7,9 @@ Max two revision rounds, then a human accepts or rejects. A run can be paused be
 
 import functools
 import logging
-import sqlite3
 from collections.abc import Mapping
 from typing import Any
 
-from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
@@ -234,14 +232,14 @@ _graphs: dict = {}
 
 
 def get_graph(kind: str = "battle"):
-    """One compiled graph per database file and run kind, using the SQLite checkpointer."""
+    """One compiled graph per database and run kind, using the checkpointer of the storage in use."""
     from app.council.village_graph import (
         build_village_graph,
     )  # imported here: village_graph imports this module
 
-    key = (str(db.DB_PATH), kind)
+    key = (db.storage().cache_key(), kind)
     if key not in _graphs:
-        saver = SqliteSaver(sqlite3.connect(key[0], check_same_thread=False))
+        saver = db.storage().checkpointer()
         _graphs[key] = build_village_graph(saver) if kind == "village" else build_graph(saver)
     return _graphs[key]
 

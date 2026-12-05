@@ -204,3 +204,6 @@ secrets/
 
 # Visual QA screenshots and fixture database
 qa/
+
+# Vercel link
+.vercel/

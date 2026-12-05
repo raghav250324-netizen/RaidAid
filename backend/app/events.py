@@ -16,7 +16,8 @@ async def stream(run_id: str, disconnected: asyncio.Future):
     The graph runs in a worker thread, so we read from SQLite instead of sharing in-memory queues."""
     last_id = 0
     while not disconnected.done():
-        for event in db.list_events(run_id, last_id):
+        # In a thread: with a hosted database this is a network call, and it must not block the event loop.
+        for event in await asyncio.to_thread(db.list_events, run_id, last_id):
             last_id = event["id"]
             yield event
         await asyncio.wait([disconnected], timeout=POLL_SECONDS)

@@ -99,9 +99,11 @@ def temp_db():
     old = db.DB_PATH
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         db.DB_PATH = Path(tmp) / "benchmark.db"
+        previous = db.use_storage(db.local_sqlite())  # even when DATABASE_URL points at Postgres
         try:
             yield
         finally:
+            db.use_storage(previous)
             db.DB_PATH = old
 
 
