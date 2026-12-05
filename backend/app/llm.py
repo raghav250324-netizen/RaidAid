@@ -17,7 +17,7 @@ from app import db, rules
 from app.config import REPLAY_DIR, settings
 from app.security import safe_join
 
-MAX_CALLS = 50  # live calls per server run
+MAX_CALLS = settings.llm_max_calls  # live calls per server process (LLM_MAX_CALLS, default 50)
 
 usage = {"live_calls": 0, "replayed_calls": 0, "input_tokens": 0, "output_tokens": 0}
 

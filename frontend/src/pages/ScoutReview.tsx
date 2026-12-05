@@ -12,16 +12,15 @@ import {
 } from "@/components/scout/ScoutPanels";
 import { MapLegend } from "@/components/MapLegend";
 import { BOX_LEGEND } from "@/components/scout/OverlayPanel";
-import { ConfirmCard, ReviewToolbar, ScoutReviewIntro } from "@/components/scout/ReviewControls";
+import { PlanCard } from "@/components/scout/PlanCard";
+import { ReviewToolbar, ScoutReviewIntro } from "@/components/scout/ReviewControls";
 import { UploadCard } from "@/components/scout/UploadCard";
 import { RoastResults, VulnerabilityCard } from "@/components/roast/RoastPanels";
 import { useScreenshotInput } from "@/hooks/useScreenshotInput";
 import { message, useDraftSync, useScoutOverlays, useVulnerability } from "@/hooks/useScoutSync";
 import { api } from "@/lib/api";
 import { itemsSignature } from "@/lib/geometry";
-import type { DefenseMove, ScoutItem, ScoutMap } from "@/lib/types";
-
-const TAG_PATTERN = /^#?[0289PYLQGRJCUV]{3,}$/i; // characters allowed in Clash of Clans tags
+import type { Attacker, DefenseMove, ScoutItem, ScoutMap } from "@/lib/types";
 
 type Step = "upload" | "scanning" | "review" | "starting";
 
@@ -32,7 +31,6 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
   const [step, setStep] = useState<Step>("upload");
   const [error, setError] = useState<string | null>(null);
   const [townHall, setTownHall] = useState("");
-  const [playerTag, setPlayerTag] = useState("");
   const [labels, setLabels] = useState<string[]>([]);
   const [map, setMap] = useState<ScoutMap | null>(null);
   const [items, setItems] = useState<ScoutItem[]>([]);
@@ -116,10 +114,9 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
     }
   };
 
-  const confirm = async () => {
-    if (!map) return;
-    if (!TAG_PATTERN.test(playerTag.trim()))
-      return setError("Enter your player tag, for example #2PP.");
+  /** Confirm the boxes and start the council. Resolves to an error message (shown on the plan card), or null. */
+  const confirm = async (attacker: Attacker): Promise<string | null> => {
+    if (!map) return null;
     setError(null);
     setStep("starting");
     try {
@@ -127,19 +124,21 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
       setMap(confirmed);
       setItems(confirmed.items);
       setSyncedSig(itemsSignature(confirmed.items));
-      const { run_id } = await api.startBattle(confirmed.id, playerTag.trim(), roast);
+      // A battle plan goes straight on to the attack script, so the player lands on a playable attack plan.
+      const { run_id } = await api.startBattle(confirmed.id, attacker, roast, !roast);
       if (roast) {
         toast.success("Planning the strongest attack against your base.");
         setRoastRunId(run_id);
         setStep("review");
         void loadMoves(confirmed.id);
-        return;
+        return null;
       }
       toast.success("Map confirmed. The council is starting.");
       void navigate(`/war-room/${run_id}`);
+      return null;
     } catch (e) {
-      setError(message(e));
       setStep("review");
+      return message(e);
     }
   };
 
@@ -245,14 +244,12 @@ export default function ScoutReview({ mode = "battle" }: { mode?: "battle" | "ro
               }}
             />
             <DetectionList items={items} selectedId={selectedId} onSelect={setSelectedId} />
-            <ConfirmCard
+            <PlanCard
               roast={roast}
               roasted={roastRunId !== null}
               starting={step === "starting"}
-              canConfirm={items.length > 0}
-              playerTag={playerTag}
-              onPlayerTag={setPlayerTag}
-              onConfirm={() => void confirm()}
+              canStart={items.length > 0}
+              onStart={confirm}
               onReset={reset}
             />
           </aside>

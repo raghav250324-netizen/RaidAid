@@ -17,6 +17,7 @@ from app.checks.schedule import build_candidates
 from app.council.graph import MAX_ROUNDS, run_graph
 from app.council.state import Plan, RankedItem
 from app.events import emit
+from app.manual_army import ArmyError, ManualArmy, village_from_army
 from app.replan import ReplanError, ReplanRequest, build_replan
 from app.security import NOTE_MAX_LENGTH, RESOURCE_ID_PATTERN, ResourceId, TagField
 from app.village import (
@@ -26,6 +27,7 @@ from app.village import (
     fetch_war_windows,
     load_rules,
     normalize_tag,
+    village_for_run,
 )
 
 router = APIRouter()
@@ -43,8 +45,40 @@ MAX_EVENT_ID = 2**53  # event ids are database row ids; larger values cannot be 
 
 class BattleRequest(BaseModel):
     scout_id: Annotated[str, Field(pattern=RESOURCE_ID_PATTERN)]
-    player_tag: TagField
+    # One of the two: a player tag (the army is read from the Clash of Clans API) or an army the player typed.
+    player_tag: TagField | None = None
+    army: ManualArmy | None = None
     roast: bool = False  # Roast My Base: the map is the player's own base, the plan is the strongest attack against it
+    auto_script: bool = False  # write the attack script as soon as the council accepts the plan
+
+
+async def _battle_village(body: BattleRequest) -> dict[str, Any]:
+    """The attacker's village: read for the tag, or built from the typed army. HTTP 400 says what to change."""
+    if (body.player_tag is None) == (body.army is None):
+        raise HTTPException(400, "Give your player tag, or type your army.")
+    try:
+        if body.army is not None:
+            return village_from_army(body.army)
+        return await fetch_village_state(normalize_tag(body.player_tag or ""))
+    except (VillageError, ArmyError) as e:
+        raise HTTPException(400, str(e)) from None
+
+
+def _council_then_script(
+    run_id: str, start: dict[str, Any] | None = None, resume: dict[str, Any] | None = None
+) -> None:
+    """Run (or resume) the battle council. When it ends with an accepted plan, write the attack script straight away,
+    so the player goes from the debate to a playable attack plan without another click."""
+    run_graph(run_id, start, resume)
+    run = db.get_run(run_id)
+    if (
+        run
+        and run.get("status") in FINISHED
+        and not run.get("script")
+        and run.get("script_status") != "running"
+    ):
+        db.update_run(run_id, script_status="running", script_error=None)
+        run_attack_script(run_id)
 
 
 class Loot(BaseModel):
@@ -134,7 +168,7 @@ def _announce_memory(run_id: str, lessons: list[dict[str, Any]]) -> None:
 
 def _rules_check(run: dict[str, Any]) -> dict[str, Any]:
     """Does the plan obey the player rules right now? Computed on every read, so editing the rules updates it."""
-    village = db.latest_village_state(run["player_tag"]) if run.get("player_tag") else None
+    village = village_for_run(run)
     candidates = build_candidates(village) if village and run.get("kind") == "village" else []
     return check_run(
         run, village, candidates, player_rules.load(), db.run_usage(run["id"]), db.calls_today()
@@ -155,10 +189,8 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks) -> dict
         raise HTTPException(404, "Scout map not found.")
     if scout_map["status"] != "confirmed":
         raise HTTPException(409, "Confirm the scout map first (PUT /scout/{id}).")
-    try:
-        village = await fetch_village_state(normalize_tag(body.player_tag))
-    except VillageError as e:
-        raise HTTPException(400, str(e)) from None
+    village = await _battle_village(body)
+    typed = village.get("source") == "typed"
 
     run = db.create_run(
         {
@@ -172,6 +204,12 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks) -> dict
             "kind": "battle",
             "roast": body.roast,
             "data_replay": bool(village.get("replay")),
+            # "api" (read for the tag) or "typed" (typed by the player)
+            "army_source": village.get("source"),
+            "auto_script": body.auto_script,
+            **(
+                {"village": village} if typed else {}
+            ),  # a typed army has no tag to look it up by later
         }
     )
     lessons = memory.lessons_for(village["town_hall"])
@@ -188,7 +226,7 @@ async def start_battle(body: BattleRequest, background: BackgroundTasks) -> dict
         "objections": [],
     }
     _announce_memory(run["id"], lessons)
-    background.add_task(run_graph, run["id"], state)
+    background.add_task(_council_then_script if body.auto_script else run_graph, run["id"], state)
     return {"run_id": run["id"], "status": "running"}
 
 
@@ -357,7 +395,8 @@ async def resume_run(
         if body is None:
             raise HTTPException(422, 'Send {"decision": "accept" | "reject", "note": ""}.')
         db.update_run(run_id, status="running")
-        background.add_task(run_graph, run_id, None, body.model_dump())
+        task = _council_then_script if run.get("auto_script") else run_graph
+        background.add_task(task, run_id, None, body.model_dump())
     else:
         raise HTTPException(409, "This run is neither paused nor waiting for a human decision.")
     return {"run_id": run_id, "status": "running"}
@@ -446,7 +485,7 @@ async def start_script(run_id: ResourceId, background: BackgroundTasks) -> dict[
         raise HTTPException(409, "The attack script is written from an approved battle plan.")
     if run.get("script_status") == "running":
         raise HTTPException(409, "The attack script is already being written.")
-    if db.get_scout(run["scout_id"]) is None or db.latest_village_state(run["player_tag"]) is None:
+    if db.get_scout(run["scout_id"]) is None or village_for_run(run) is None:
         raise HTTPException(
             409, "The scout map or the village data is missing. Start a new battle run."
         )
@@ -502,6 +541,12 @@ async def record_outcome(run_id: ResourceId, body: OutcomeRequest) -> dict[str, 
         if not body.clan_tag:
             raise HTTPException(
                 400, "clan_tag is required to read the attack from the current war."
+            )
+        if not run.get("player_tag"):
+            raise HTTPException(
+                400,
+                "This plan was made from a typed army, so the attack cannot be read from the war. "
+                "Type the stars and destruction instead.",
             )
         try:
             attack = await fetch_player_attack(normalize_tag(body.clan_tag), run["player_tag"])

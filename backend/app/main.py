@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app import db, llm, rules
 from app.config import settings
+from app.routes.army import router as army_router
 from app.routes.benchmark import router as benchmark_router
 from app.routes.clan import router as clan_router
 from app.routes.memory import router as memory_router
@@ -61,6 +62,7 @@ app.include_router(benchmark_router)
 app.include_router(clan_router)
 app.include_router(village_router)
 app.include_router(rules_router)
+app.include_router(army_router)
 app.include_router(ws_router)
 
 
@@ -86,19 +88,27 @@ async def usage() -> dict[str, Any]:
             + totals["output_tokens"] / 1e6 * settings.price_output_per_mtok,
             "currency": settings.price_currency,
         }
+    calls_today = db.calls_today()
     return {
         **totals,
         "max_live_calls": llm.MAX_CALLS,
+        # What is left before a cap stops new model calls: this server process (LLM_MAX_CALLS) and today (Rules).
+        "remaining_live_calls": max(0, llm.MAX_CALLS - totals["live_calls"]),
+        "remaining_calls_today": max(0, r["max_calls_per_day"] - calls_today),
         "replay_mode": settings.replay,
         "storage": db.storage_kind(),
         "blocked": state["blocked"] or server_cap,
         "blocked_reason": state["message"]
-        or ("Model call budget reached. Restart the server to reset it." if server_cap else None),
+        or (
+            "Model call budget reached. Restart the server (or raise LLM_MAX_CALLS) to reset it."
+            if server_cap
+            else None
+        ),
         "budget": {
             "max_calls_per_run": r["max_calls_per_run"],
             "max_tokens_per_run": r["max_tokens_per_run"],
             "max_calls_per_day": r["max_calls_per_day"],
-            "calls_today": db.calls_today(),
+            "calls_today": calls_today,
         },
         "estimated_cost": cost,
     }

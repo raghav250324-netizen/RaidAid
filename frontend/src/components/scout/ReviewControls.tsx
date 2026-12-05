@@ -1,10 +1,7 @@
-// The Scout Review's page intro, the toolbar above the canvas and the confirm card in the side panel.
-import { AlertCircle, CheckCircle2, Loader2, PencilRuler, RotateCcw } from "lucide-react";
+// The Scout Review's page intro and the toolbar above the canvas.
+import { AlertCircle, CheckCircle2, PencilRuler, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Toggle } from "@/components/ui/toggle";
 import type { ScoutMap } from "@/lib/types";
 
@@ -74,59 +71,5 @@ export function ReviewToolbar({
         </Badge>
       </div>
     </div>
-  );
-}
-
-export function ConfirmCard({
-  roast,
-  roasted,
-  starting,
-  canConfirm,
-  playerTag,
-  onPlayerTag,
-  onConfirm,
-  onReset,
-}: {
-  roast: boolean;
-  roasted: boolean;
-  starting: boolean;
-  canConfirm: boolean;
-  playerTag: string;
-  onPlayerTag: (tag: string) => void;
-  onConfirm: () => void;
-  onReset: () => void;
-}) {
-  const label = roast
-    ? roasted
-      ? "Roast again with these boxes"
-      : "Roast my base"
-    : "Confirm map and start";
-  return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
-        <div className="space-y-2">
-          <Label htmlFor="tag">Your player tag</Label>
-          <Input
-            id="tag"
-            placeholder="#2PP"
-            value={playerTag}
-            onChange={(e) => onPlayerTag(e.target.value)}
-            disabled={starting}
-          />
-        </div>
-        <Button className="w-full" onClick={onConfirm} disabled={starting || !canConfirm}>
-          {starting ? (
-            <>
-              <Loader2 className="animate-spin" /> Starting…
-            </>
-          ) : (
-            label
-          )}
-        </Button>
-        <Button variant="ghost" className="w-full" onClick={onReset} disabled={starting}>
-          Scan a different screenshot
-        </Button>
-      </CardContent>
-    </Card>
   );
 }

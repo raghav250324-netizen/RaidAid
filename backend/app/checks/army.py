@@ -32,6 +32,14 @@ def _check_units(
             )
         elif e["count"] < 1:
             errors.append(_err(field, f'"{e["unit"]}" has count {e["count"]}; use at least 1.'))
+        elif unit.get("count") is not None and e["count"] > unit["count"]:
+            # A typed army says how many of each unit the player brings; the plan may not use more.
+            errors.append(
+                _err(
+                    field,
+                    f"The plan uses {e['count']} {e['unit']} but the typed army has {unit['count']}.",
+                )
+            )
         else:
             total += unit["housing_space"] * e["count"]
     return total

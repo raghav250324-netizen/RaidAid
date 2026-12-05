@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,16 @@ export function UploadCard({
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [elapsed, setElapsed] = useState(0); // seconds since the scan started, measured
   const th = Number(townHall);
+
+  useEffect(() => {
+    if (!scanning) return;
+    const started = Date.now();
+    setElapsed(0);
+    const t = window.setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, [scanning]);
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -105,10 +114,14 @@ export function UploadCard({
             )}
           </Button>
           {scanning && (
-            <div className="space-y-2" aria-live="polite">
+            <div className="space-y-2" role="status" aria-live="polite">
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-2/3" />
-              <p className="text-xs text-muted-foreground">This can take up to a minute.</p>
+              <p className="text-xs text-muted-foreground">
+                The Base Scout reads the screenshot for the key defenses, then names the weak sides.
+                This can take up to a minute.{" "}
+                <span className="font-mono tabular-nums">{elapsed} s</span>
+              </p>
             </div>
           )}
         </div>

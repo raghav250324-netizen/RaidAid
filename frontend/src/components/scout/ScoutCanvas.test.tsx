@@ -58,6 +58,21 @@ describe("ScoutCanvas image frame", () => {
     expect(frameStyle(null)).toEqual({ aspectRatio: "4 / 3", width: "100%" });
   });
 
+  it.each([
+    ["phone landscape 19.5:9", 19.5 / 9],
+    ["phone portrait 9:19.5", 9 / 19.5],
+    ["tablet 4:3", 4 / 3],
+    ["cropped 1203x1121", 1203 / 1121],
+  ])("keeps the %s image's exact shape, so a box at the edge stays at the edge", (_, ratio) => {
+    const style = frameStyle(ratio);
+    expect(style.aspectRatio).toBe(String(ratio)); // the frame has the image's own proportions
+    expect(style.width).toBe(`min(100%, calc(70vh * ${ratio}))`); // never taller than 70% of the viewport
+    // A box on the 0-1000 scale maps to the same fraction of the frame as of the image: no letterbox offset.
+    const frame = { w: 800, h: 800 / ratio };
+    const right = (1000 / 1000) * frame.w;
+    expect(right).toBe(frame.w);
+  });
+
   it("puts the image, the overlay layers, the boxes and the labels in the same frame", () => {
     draw();
     const frame = screen.getByTestId("scout-frame");

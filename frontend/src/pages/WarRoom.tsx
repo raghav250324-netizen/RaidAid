@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentRoster } from "@/components/war-room/AgentRoster";
 import { VillageTab } from "@/components/village/VillageTab";
 import { QuickStart } from "@/components/war-room/QuickStart";
+import { PlanReadyBanner } from "@/components/war-room/PlanReadyBanner";
 import { BattleMapCard } from "@/components/war-room/BattleMapCard";
 import { BriefingCard } from "@/components/war-room/BriefingCard";
 import { DebateFeed } from "@/components/war-room/DebateFeed";
@@ -132,10 +133,14 @@ export default function WarRoom() {
         <h1 className="font-title text-[length:var(--text-title)] leading-tight">War Room</h1>
         <div className="flex items-center gap-2">
           <RulesBadge run={run} />
+          {run?.army_source === "typed" && (
+            <Badge variant="outline">Army typed by the player</Badge>
+          )}
           {run?.data_replay && <Badge variant="outline">Replay: saved player data</Badge>}
           {run?.replayed && <Badge variant="outline">Replay: recorded model responses</Badge>}
         </div>
       </div>
+      <PlanReadyBanner run={run} />
       {run?.budget_stop && (
         <div
           role="alert"

@@ -112,6 +112,14 @@ def village_state_from_player(player: coc.Player) -> dict[str, Any]:
     }
 
 
+def village_for_run(run: dict[str, Any]) -> dict[str, Any] | None:
+    """The village a run planned with: the typed army stored on the run, or else the latest state for its player tag."""
+    stored: dict[str, Any] | None = run.get("village")
+    if stored:
+        return stored
+    return db.latest_village_state(run["player_tag"]) if run.get("player_tag") else None
+
+
 def merge_known(fresh: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
     """Keep export-only facts (capacity, hero upgrading) from an earlier VillageState."""
     if not previous:

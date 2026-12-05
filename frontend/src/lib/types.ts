@@ -117,8 +117,10 @@ export interface Run {
   status: RunStatus;
   round: number;
   scout_id?: string | null;
-  player_tag?: string;
+  player_tag?: string | null;
   player_name?: string;
+  army_source?: "api" | "typed" | null; // where the attacker's army came from
+  auto_script?: boolean; // the attack script is written as soon as the plan is accepted
   clan_tag?: string;
   town_hall?: number;
   plan?: Plan;
@@ -174,12 +176,41 @@ export interface Usage {
   input_tokens: number;
   output_tokens: number;
   max_live_calls: number;
+  remaining_live_calls?: number;
+  remaining_calls_today?: number;
   replay_mode: boolean;
   blocked?: boolean;
   blocked_reason?: string | null;
   budget?: BudgetInfo;
   estimated_cost?: { amount: number; currency: string } | null;
 }
+// ---- a typed army (GET /army/options, POST /runs/battle with "army") ----
+export interface ArmyOption {
+  name: string;
+  housing_space: number | null;
+  unlock_town_hall: number;
+}
+export interface ArmyOptions {
+  town_hall: number;
+  max_town_hall: number;
+  troops: ArmyOption[];
+  sieges: ArmyOption[];
+  spells: ArmyOption[];
+  heroes: { name: string; max_level: number | null }[];
+  army_capacity: number | null; // null = not in the game data
+  spell_capacity: number | null;
+  notes: string[];
+}
+export interface TypedArmy {
+  town_hall: number;
+  troops: { name: string; count: number }[];
+  spells: { name: string; count: number }[];
+  heroes: { name: string; level: number | null }[];
+  siege_machine: string;
+}
+/** Who attacks: a player tag (army read from the API) or a typed army. */
+export type Attacker = { player_tag: string } | { army: TypedArmy };
+
 export interface BudgetInfo {
   max_calls_per_run: number;
   max_tokens_per_run: number;

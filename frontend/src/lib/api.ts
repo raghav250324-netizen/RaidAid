@@ -36,6 +36,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 import type {
   AgentEvent,
+  ArmyOptions,
+  Attacker,
   Benchmark,
   NotMeasured,
   DefenseMove,
@@ -69,11 +71,19 @@ export const api = {
       `/scout/${id}/roast-moves`,
       json("POST"),
     ),
-  startBattle: (scoutId: string, playerTag: string, roast = false) =>
+  /** Start the battle council. `attacker` is a player tag (or `{ player_tag }`) or `{ army }` typed by the player;
+   * with `autoScript` the attack script is written as soon as the plan is accepted. */
+  startBattle: (scoutId: string, attacker: string | Attacker, roast = false, autoScript = false) =>
     request<{ run_id: string }>(
       "/runs/battle",
-      json("POST", { scout_id: scoutId, player_tag: playerTag, roast }),
+      json("POST", {
+        scout_id: scoutId,
+        ...(typeof attacker === "string" ? { player_tag: attacker } : attacker),
+        roast,
+        ...(autoScript ? { auto_script: true } : {}),
+      }),
     ),
+  armyOptions: (townHall: number) => request<ArmyOptions>(`/army/options?town_hall=${townHall}`),
   run: (id: string) => request<Run & { plans: { round: number; plan: Plan }[] }>(`/runs/${id}`),
   events: (id: string) => request<AgentEvent[]>(`/runs/${id}/events`),
   pause: (id: string) => request<unknown>(`/runs/${id}/pause`, json("POST")),

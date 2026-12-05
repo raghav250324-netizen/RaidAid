@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # (command-line tools and tests may turn it on).
     ws_allow_missing_origin: bool = False
     coc_timeout_seconds: float = 20.0  # every call to the Clash of Clans API
+    # Live model calls one server process may make before it refuses more (restart to reset). The daily and per-run
+    # caps from the Rules page apply on top of this.
+    llm_max_calls: int = Field(50, ge=1, le=100_000)
     llm_timeout_seconds: float = 90.0  # every call to Gemini
 
     def secret_values(self) -> list[str]:

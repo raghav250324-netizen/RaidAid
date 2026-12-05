@@ -1,3 +1,4 @@
+import { callsLeftText } from "@/components/CallsLeft";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Usage } from "@/lib/types";
@@ -20,6 +21,9 @@ export function BudgetMeter({ usage }: { usage: Usage | null }) {
             {usage.live_calls}/{usage.max_live_calls}
           </span>
         </div>
+        <span className="block font-mono text-xs text-muted-foreground">
+          {usage.remaining_live_calls ?? Math.max(0, usage.max_live_calls - usage.live_calls)} left
+        </span>
         <Progress
           value={pct}
           className="h-1.5"
@@ -29,6 +33,8 @@ export function BudgetMeter({ usage }: { usage: Usage | null }) {
       <TooltipContent>
         <p className="font-mono text-xs">
           {usage.live_calls} live · {usage.replayed_calls} replayed calls
+          <br />
+          {callsLeftText(usage)}
           <br />
           {usage.input_tokens} tokens in · {usage.output_tokens} out
           {usage.budget && (

@@ -18,6 +18,7 @@ from app.checks.script import (
 from app.config import settings
 from app.council.state import Critique
 from app.events import emit
+from app.village import village_for_run
 
 logger = logging.getLogger("war_council")
 MAX_REVISIONS = 2
@@ -61,7 +62,7 @@ def build_attack_script(run_id: str) -> None:
             raise llm.LLMError("This run no longer exists. Start a new battle run.")
         scout_map, village, plan = (
             db.get_scout(run["scout_id"]),
-            db.latest_village_state(run["player_tag"]),
+            village_for_run(run),
             run["plan"],
         )
         if scout_map is None or village is None:
