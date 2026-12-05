@@ -1,6 +1,7 @@
 import hashlib
 import io
 import warnings
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
@@ -111,16 +112,25 @@ async def get_scout_image(scout_id: ResourceId):
 MAX_SCOUT_ITEMS = (
     500  # far more than any base has; stops a request from carrying thousands of boxes
 )
+ITEM_ID_MAX_LENGTH = 32
+LABEL_MAX_LENGTH = 64
+BOX_SCALE = 1000  # boxes are [ymin, xmin, ymax, xmax] on a 0-1000 scale
+MAX_TYPED_LEVEL = (
+    1000  # sanity bound only; levels above MAX_LEVEL are stored as Unknown by clean_items
+)
+
+
+BoxCoordinate = Annotated[float, Field(ge=0, le=BOX_SCALE)]
 
 
 class CorrectedItem(BaseModel):
-    id: str = Field(max_length=32)
-    label: str = Field(max_length=64)
-    box_2d: list[float] = Field(
+    id: str = Field(max_length=ITEM_ID_MAX_LENGTH)  # odd ids are replaced by clean_items
+    label: str = Field(max_length=LABEL_MAX_LENGTH)
+    box_2d: list[BoxCoordinate] = Field(
         max_length=4
-    )  # [ymin, xmin, ymax, xmax]; shorter lists are dropped by clean_items
-    confidence: float = 1.0
-    level: int | None = Field(None, ge=0, le=1000)  # typed by the player; None = Unknown
+    )  # [ymin, xmin, ymax, xmax] on the 0-1000 scale; shorter lists are dropped by clean_items
+    confidence: float = Field(1.0, ge=0, le=1)
+    level: int | None = Field(None, ge=0, le=MAX_TYPED_LEVEL)  # typed by the player; None = Unknown
 
 
 class ScoutUpdate(BaseModel):

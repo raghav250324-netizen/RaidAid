@@ -46,6 +46,49 @@ def test_security_headers_on_every_response(env):
         assert r.headers["x-frame-options"] == "DENY"
 
 
+def test_hsts_and_permissions_policy_on_every_response(env, monkeypatch):
+    def boom(run_id=None):
+        raise RuntimeError("unexpected")
+
+    ok, missing = client.get("/health"), client.get("/runs/nope")
+    monkeypatch.setattr(llm, "budget_state", boom)
+    crashed = client.get("/usage")  # the 500 handler builds its own response
+    for r in (ok, missing, crashed):
+        assert r.headers["strict-transport-security"] == "max-age=63072000; includeSubDomains"
+        policy = r.headers["permissions-policy"]
+        for feature in ("camera=()", "microphone=()", "geolocation=()", "display-capture=()"):
+            assert feature in policy
+    assert crashed.status_code == 500
+
+
+def test_the_rate_limit_ignores_x_forwarded_for_unless_a_proxy_is_trusted(monkeypatch):
+    scope = {"client": ("10.0.0.5", 1234), "headers": [(b"x-forwarded-for", b"1.2.3.4, 5.6.7.8")]}
+    monkeypatch.setattr(settings, "trusted_proxy", False)
+    assert security.client_ip(scope) == "10.0.0.5"  # a client cannot pick its own address
+    monkeypatch.setattr(settings, "trusted_proxy", True)
+    assert security.client_ip(scope) == "5.6.7.8"  # the entry the trusted proxy appended
+    assert security.client_ip({"client": ("10.0.0.5", 1), "headers": []}) == "10.0.0.5"
+    assert security.client_ip({"client": None, "headers": []}) == "unknown"
+
+
+def test_spoofed_forwarded_addresses_do_not_dodge_the_limit(env, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_per_minute", 2)
+    monkeypatch.setattr(settings, "trusted_proxy", False)
+    codes = [
+        client.post(
+            "/scout?town_hall=10", content=b"x", headers={"x-forwarded-for": f"9.9.9.{n}"}
+        ).status_code
+        for n in range(4)
+    ]
+    assert codes == [400, 400, 429, 429]
+
+
+def test_trusted_proxy_is_off_by_default():
+    from app.config import Settings
+
+    assert Settings.model_fields["trusted_proxy"].default is False
+
+
 def test_docs_keep_working_with_a_looser_csp(env):
     r = client.get("/docs")
     assert r.status_code == 200 and "default-src" not in r.headers["content-security-policy"]

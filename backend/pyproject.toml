@@ -14,7 +14,6 @@ dependencies = [
     "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
-    "pytest>=9.2.0",
     "uvicorn[standard]>=0.55.0",
 ]
 
@@ -22,6 +21,7 @@ dependencies = [
 dev = [
     "mypy>=2.4.1",
     "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
@@ -31,9 +31,12 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "BLE", "S110"]
+# S = flake8-bandit (security), on in full for app/. Tests use assert and fake secrets on purpose, so S is off there.
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "BLE", "S"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
 
 
 

@@ -162,7 +162,9 @@ class Storage(ABC):
         """Read-modify-write of one run. The lock keeps it atomic inside this process; `row_lock` keeps it atomic across instances."""
         with self._run_lock, self.session() as s:
             row = s.execute(
-                "SELECT data FROM runs WHERE id = ?" + self.row_lock, (run_id,)
+                # row_lock is a class constant ("" or " FOR UPDATE"), never request data; run_id is a bound parameter
+                "SELECT data FROM runs WHERE id = ?" + self.row_lock,  # noqa: S608
+                (run_id,),
             ).fetchone()
             run = json.loads(row[0]) if row else {}
             run.update(fields)
@@ -176,7 +178,8 @@ class Storage(ABC):
         """Newest run of this kind for the player whose status is one of `statuses`."""
         with self.session() as s:
             rows = s.execute(
-                f"SELECT data FROM runs ORDER BY created_at DESC, {self.run_order_tiebreak} DESC"
+                # run_order_tiebreak is a class constant column name ("rowid" or "seq"), never request data
+                f"SELECT data FROM runs ORDER BY created_at DESC, {self.run_order_tiebreak} DESC"  # noqa: S608
             ).fetchall()
         for (data,) in rows:
             run = json.loads(data)

@@ -17,6 +17,14 @@ CLOSE_NOT_FOUND = 4404
 CLOSE_TOO_BIG = 1009  # the standard "message too big" code
 
 
+def origin_allowed(origin: str | None) -> bool:
+    """Browsers always send Origin on a WebSocket, so a missing one means a non-browser client: refused unless
+    WS_ALLOW_MISSING_ORIGIN is on. A present Origin must be one of the configured frontends (FRONTEND_ORIGIN)."""
+    if origin is None:
+        return settings.ws_allow_missing_origin
+    return origin.rstrip("/") in settings.allowed_origins()
+
+
 async def _watch_client(ws: WebSocket) -> None:
     """Returns when the client disconnects or sends something too large (which closes the socket).
     Small messages are ignored: the stream is one-way, server to browser."""
@@ -33,8 +41,7 @@ async def _watch_client(ws: WebSocket) -> None:
 @router.websocket("/ws/runs/{run_id}")
 async def run_events(ws: WebSocket, run_id: str):
     """Sends all past events of the run, then each new event as JSON, until the client disconnects."""
-    origin = ws.headers.get("origin")  # browsers always send it; command-line clients may not
-    if origin is not None and origin.rstrip("/") not in settings.allowed_origins():
+    if not origin_allowed(ws.headers.get("origin")):
         await ws.close(code=CLOSE_FORBIDDEN)  # before accept: the handshake is refused
         return
     await ws.accept()

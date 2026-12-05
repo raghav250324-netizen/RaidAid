@@ -17,6 +17,15 @@ def fresh_rate_limits():
 
 
 @pytest.fixture(autouse=True)
+def websocket_without_origin(monkeypatch):
+    """The test client sends no Origin header, so tests opt in to origin-less WebSockets (the server refuses them
+    by default; tests/test_security_ws.py turns this off again to check that)."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ws_allow_missing_origin", True)
+
+
+@pytest.fixture(autouse=True)
 def postgres_when_asked():
     """With TEST_DATABASE_URL set (the CI Postgres job), every test runs against an emptied Postgres database
     instead of its own SQLite file. Without it nothing changes: SQLite is the default."""

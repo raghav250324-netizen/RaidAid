@@ -1,9 +1,10 @@
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app import db, llm, memory
@@ -32,6 +33,13 @@ router = APIRouter()
 STRATEGIES_FILE = BACKEND_DIR.parent / "knowledge" / "strategies.md"
 FINISHED = ("approved", "accepted_with_issues")
 MAX_CONSTRAINTS = 500  # pins or vetoes in one request; a village has far fewer upgrade candidates
+CONSTRAINT_KEY_MAX_LENGTH = (
+    200  # an upgrade key such as "building:Cannon:3"; each is checked against the candidates
+)
+MAX_TYPED_LOOT = 1_000_000_000  # far above any storage; only rejects nonsense
+FIELD_MAX_LENGTH = 64  # a Plan field name
+MAX_OVERRIDE_JSON_CHARS = 200_000  # a whole ranking of a big village fits easily
+MAX_EVENT_ID = 2**53  # event ids are database row ids; larger values cannot be one
 
 
 class BattleRequest(BaseModel):
@@ -43,9 +51,9 @@ class BattleRequest(BaseModel):
 class Loot(BaseModel):
     """Current amounts the player typed in. Used only for the resources the village export did not give."""
 
-    gold: int | None = Field(None, ge=0)
-    elixir: int | None = Field(None, ge=0)
-    dark_elixir: int | None = Field(None, ge=0)
+    gold: int | None = Field(None, ge=0, le=MAX_TYPED_LOOT)
+    elixir: int | None = Field(None, ge=0, le=MAX_TYPED_LOOT)
+    dark_elixir: int | None = Field(None, ge=0, le=MAX_TYPED_LOOT)
 
 
 class VillageRequest(BaseModel):
@@ -54,11 +62,14 @@ class VillageRequest(BaseModel):
     loot: Loot | None = None
 
 
+ConstraintKey = Annotated[str, Field(max_length=CONSTRAINT_KEY_MAX_LENGTH)]
+
+
 class ConstraintsRequest(BaseModel):
-    pin: list[Annotated[str, Field(max_length=200)]] = Field(
+    pin: list[ConstraintKey] = Field(
         [], max_length=MAX_CONSTRAINTS
     )  # upgrade keys that must be ranked first, in this order
-    veto: list[Annotated[str, Field(max_length=200)]] = Field(
+    veto: list[ConstraintKey] = Field(
         [], max_length=MAX_CONSTRAINTS
     )  # upgrade keys that must not be planned
 
@@ -68,9 +79,37 @@ class HumanAnswer(BaseModel):
     note: str = Field("", max_length=NOTE_MAX_LENGTH)
 
 
+def _clean_strings(value: Any) -> Any:
+    """Every string inside an override is player text: control characters removed and each one capped."""
+    if isinstance(value, str):
+        return llm.clean_player_text(value, NOTE_MAX_LENGTH)
+    if isinstance(value, list):
+        return [_clean_strings(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k)[:FIELD_MAX_LENGTH]: _clean_strings(v) for k, v in value.items()}
+    return value
+
+
+def _checked_override_value(value: Any) -> Any:
+    """An override value may be any JSON (the plan field or ranking decides its shape), so its total size is capped
+    here and its strings are cleaned before anything else reads it. Its shape is checked against Plan or RankedItem later."""
+    try:
+        size = len(json.dumps(value))
+        cleaned = _clean_strings(value)
+    except (RecursionError, TypeError, ValueError):
+        raise ValueError("That value cannot be read.") from None
+    if size > MAX_OVERRIDE_JSON_CHARS:
+        raise ValueError(
+            f"That value is too large (the limit is {MAX_OVERRIDE_JSON_CHARS:,} characters)."
+        )
+    return cleaned
+
+
 class OverrideRequest(BaseModel):
-    field: str = Field(max_length=64)  # a Plan field (battle run) or "ranking" (village run)
-    value: Any
+    field: str = Field(
+        max_length=FIELD_MAX_LENGTH
+    )  # a Plan field (battle run) or "ranking" (village run)
+    value: Annotated[Any, AfterValidator(_checked_override_value)]
     note: str = Field("", max_length=NOTE_MAX_LENGTH)
 
 
@@ -292,7 +331,7 @@ async def get_run(run_id: ResourceId):
 
 
 @router.get("/runs/{run_id}/events")
-async def get_events(run_id: ResourceId, after: int = Query(0, ge=0)):
+async def get_events(run_id: ResourceId, after: int = Query(0, ge=0, le=MAX_EVENT_ID)):
     _get_run_or_404(run_id)
     return db.list_events(run_id, after)
 

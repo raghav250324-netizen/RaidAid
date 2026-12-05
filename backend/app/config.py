@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = (
         30  # per client IP on the expensive endpoints; 0 turns the limit off
     )
+    # Set TRUSTED_PROXY=1 only when the API sits behind a reverse proxy that writes X-Forwarded-For itself (a hosting
+    # platform, nginx). Then the rate limit counts the address the proxy saw. Off by default: the header is ignored.
+    trusted_proxy: bool = False
+    # Browsers always send an Origin header on a WebSocket. A connection without one is refused unless this is on
+    # (command-line tools and tests may turn it on).
+    ws_allow_missing_origin: bool = False
     coc_timeout_seconds: float = 20.0  # every call to the Clash of Clans API
     llm_timeout_seconds: float = 90.0  # every call to Gemini
 

@@ -9,6 +9,7 @@ from PIL import Image
 
 from app import db, village
 from app.main import app
+from app.rules import DEFAULTS as RULE_DEFAULTS
 
 client = TestClient(app)
 
@@ -103,6 +104,107 @@ def test_text_fields_and_lists_have_size_limits(env):
         ).status_code
         == 422
     )
+
+
+def item_body(**over):
+    return {"items": [{"id": "d1", "label": "Cannon", "box_2d": [1, 2, 3, 4], **over}]}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        # free text
+        ("post", "/runs/r1/replan", {"surprise": "custom", "custom_text": "x" * 301}),
+        ("post", "/runs/r1/resume", {"decision": "accept", "note": "x" * 1001}),
+        ("post", "/runs/r1/override", {"field": "x" * 65, "value": "6"}),
+        ("post", "/runs/r1/override", {"field": "steps", "value": ["x" * 200_001]}),
+        ("put", "/rules", {**RULE_DEFAULTS, "priority_mode": "x" * 17}),
+        ("put", "/scout/s1", item_body(id="x" * 33)),
+        # lists
+        (
+            "post",
+            "/runs/r1/replan",
+            {"surprise": "hero_died_early", "used_so_far": {"heroes_dead": ["King"] * 21}},
+        ),
+        (
+            "post",
+            "/runs/r1/replan",
+            {
+                "surprise": "custom",
+                "used_so_far": {"spells": [{"unit": "Rage Spell", "count": 1}] * 21},
+            },
+        ),
+        ("put", "/scout/s1", {"items": [item_body()["items"][0]] * 501}),
+        # numbers
+        (
+            "post",
+            "/runs/r1/replan",
+            {"surprise": "custom", "used_so_far": {"seconds_elapsed": 601}},
+        ),
+        (
+            "post",
+            "/runs/r1/replan",
+            {
+                "surprise": "custom",
+                "used_so_far": {"spells": [{"unit": "Rage Spell", "count": 1001}]},
+            },
+        ),
+        (
+            "post",
+            "/runs/r1/replan",
+            {"surprise": "custom", "used_so_far": {"spells": [{"unit": "R", "count": -1}]}},
+        ),
+        (
+            "post",
+            "/runs/village",
+            {"player_tag": "#2PP", "clan_tag": "#8PYL", "loot": {"elixir": 10**12}},
+        ),
+        ("post", "/runs/r1/outcome", {"stars": 4, "destruction": 50}),
+        ("post", "/runs/r1/outcome", {"stars": 1, "destruction": 100.5}),
+        ("put", "/scout/s1", item_body(box_2d=[-1, 2, 3, 4])),
+        ("put", "/scout/s1", item_body(box_2d=[1, 2, 3, 1001])),
+        ("put", "/scout/s1", item_body(confidence=1.5)),
+        ("put", "/scout/s1", item_body(level=1001)),
+    ],
+)
+def test_out_of_bounds_request_fields_get_422(env, method, path, body):
+    r = getattr(client, method)(path, json=body)
+    assert r.status_code == 422, (path, body, r.status_code)
+
+
+def test_rule_numbers_have_a_sanity_bound_and_keep_their_friendly_message(env, monkeypatch):
+    from app import rules
+
+    monkeypatch.setattr(rules, "RULES_FILE", env / "rules.json")
+    good = {**rules.DEFAULTS}
+    assert client.put("/rules", json={**good, "max_calls_per_day": -1}).status_code == 422
+    assert client.put("/rules", json={**good, "max_tokens_per_run": 10**9}).status_code == 422
+    r = client.put("/rules", json={**good, "max_calls_per_run": 0})  # inside the sanity bound
+    assert r.status_code == 400 and "from 1 to 1,000" in r.json()["detail"]
+
+
+def test_query_numbers_are_bounded(env):
+    assert client.get("/runs/r1/events", params={"after": 2**60}).status_code == 422
+    assert client.get("/memory", params={"limit": 10_001}).status_code == 422
+    assert client.get("/memory", params={"limit": -1}).status_code == 422
+
+
+def test_override_strings_are_cleaned_before_anything_reads_them():
+    from app.routes.runs import OverrideRequest
+
+    body = OverrideRequest(
+        field="steps", value=[{"second": 1, "text": " go\x00 now‮ ", "box_id": "a"}]
+    )
+    assert body.value == [{"second": 1, "text": "go now", "box_id": "a"}]
+    with pytest.raises(ValueError, match="too large"):
+        OverrideRequest(field="steps", value="x" * 200_001)
+
+
+def test_an_export_with_an_impossible_timestamp_is_refused(env):
+    r = client.post(
+        "/village/import", content=json.dumps({"timestamp": 10**15, "buildings": [{"data": 1}]})
+    )
+    assert r.status_code == 400 and "village export" in r.json()["detail"]
 
 
 def test_oversized_json_bodies_get_413(env):

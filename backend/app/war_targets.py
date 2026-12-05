@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from app import db, game_data, llm
-from app.agents.strategist import load_prompt
+from app.agents.strategist import PLAYER_NAME_MAX_LENGTH, load_prompt
 from app.config import settings
 
 TH_MAX_POINTS, HERO_MAX_POINTS = 50, 50
@@ -180,7 +180,9 @@ def critic_flags(assignments: list[dict]) -> dict:
     data = [
         {
             "member_tag": a["member"]["tag"],
-            "member": a["member"]["name"],
+            "member": llm.player_text(
+                str(a["member"]["name"]), PLAYER_NAME_MAX_LENGTH
+            ),  # names are chosen by other players: fenced as untrusted text
             "member_town_hall": a["member"]["town_hall"],
             "enemy_position": a["enemy"]["map_position"],
             "enemy_town_hall": a["enemy"]["town_hall"],

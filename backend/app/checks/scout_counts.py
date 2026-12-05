@@ -2,12 +2,16 @@
 and groups the defenses by side of the Town Hall. The model reads the picture; this module does all the counting."""
 
 import math
+import re
 from collections import Counter
 from typing import Any
 
 from app.game_data import max_count
 
 SIDES = ("12", "3", "6", "9")
+# Item ids are quoted in every agent prompt, so they may only be short plain tokens. Anything else (spaces, punctuation,
+# a sentence the model or a request tried to slip in) is replaced by a generated id.
+ITEM_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
 
 
 MAX_LEVEL = 100
@@ -38,7 +42,7 @@ def clean_items(
         if label is None or y2 - y1 < 1 or x2 - x1 < 1:
             continue
         item_id = str(raw.get("id") or "").strip()
-        if not item_id or item_id in used_ids:
+        if not ITEM_ID.fullmatch(item_id) or item_id in used_ids:
             n = len(items) + 1
             while f"d{n}" in used_ids:
                 n += 1

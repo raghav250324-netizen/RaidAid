@@ -129,6 +129,13 @@ SECURITY_HEADERS = [
     (b"x-frame-options", b"DENY"),
     # The API only serves JSON and images; the interactive docs (/docs) load their assets from a CDN, so they get a looser policy.
     (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"),
+    # Browsers only honour this over HTTPS (a deployment); on http://localhost it is ignored, so development is unaffected.
+    (b"strict-transport-security", b"max-age=63072000; includeSubDomains"),
+    # The API never needs a powerful browser feature.
+    (
+        b"permissions-policy",
+        b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()",
+    ),
 ]
 DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 DOCS_CSP = b"frame-ancestors 'none'; base-uri 'none'"
@@ -172,10 +179,29 @@ RATE_LIMITED_PREFIXES = (
     "/village",
 )  # POST only; reads, the WebSocket and /health are never limited
 _hits: dict[str, list[float]] = {}
+MAX_TRACKED_CLIENTS = (
+    10_000  # a memory guard: above this, clients with nothing recent are forgotten
+)
+FORWARDED_IP_MAX_LENGTH = (
+    64  # longer than any IPv6 address; keeps a forged header from growing the table keys
+)
 
 
 def reset_rate_limits() -> None:
     _hits.clear()
+
+
+def client_ip(scope: Scope) -> str:
+    """The address the rate limit counts. By default the TCP peer, which a client cannot fake.
+    Behind a reverse proxy every request has the proxy's address, so with TRUSTED_PROXY=1 the last X-Forwarded-For entry
+    (the one the proxy itself appended) is used instead. Without that setting the header is ignored, because any client
+    can send one with a made-up address to dodge the limit."""
+    peer = (scope.get("client") or ("unknown", 0))[0]
+    if not settings.trusted_proxy:
+        return str(peer)
+    forwarded = dict(scope["headers"]).get(b"x-forwarded-for", b"").decode("latin-1")
+    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+    return hops[-1][:FORWARDED_IP_MAX_LENGTH] if hops else str(peer)
 
 
 def rate_limit_hit(ip: str, now: float, limit: int) -> int | None:
@@ -188,7 +214,7 @@ def rate_limit_hit(ip: str, now: float, limit: int) -> int | None:
         return max(1, int(RATE_WINDOW_SECONDS - (now - recent[0])) + 1)
     recent.append(now)
     _hits[ip] = recent
-    if len(_hits) > 10_000:  # a memory guard: forget clients with nothing recent
+    if len(_hits) > MAX_TRACKED_CLIENTS:
         for key in [k for k, v in _hits.items() if not v or now - v[-1] >= RATE_WINDOW_SECONDS]:
             del _hits[key]
     return None
@@ -208,8 +234,7 @@ class RateLimitMiddleware:
         ):
             await self.app(scope, receive, send)
             return
-        ip = (scope.get("client") or ("unknown", 0))[0]
-        wait = rate_limit_hit(ip, time.monotonic(), settings.rate_limit_per_minute)
+        wait = rate_limit_hit(client_ip(scope), time.monotonic(), settings.rate_limit_per_minute)
         if wait is None:
             await self.app(scope, receive, send)
             return

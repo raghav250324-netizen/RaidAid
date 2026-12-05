@@ -219,7 +219,10 @@ def run_council(scout_map: dict, village: dict) -> dict:
         run_graph(run["id"], state)
         final = db.get_run(run["id"])
         rounds = _loop_log(run["id"])
-    assert final is not None  # the run was just created above
+    if (
+        final is None
+    ):  # the run was created above, so this only guards against a broken temporary database
+        raise RuntimeError("The benchmark run is missing from its temporary database.")
     first = {(e["field"], e["text"]) for e in (rounds[0]["errors"] if rounds else [])}
     last = {(e["field"], e["text"]) for e in final.get("validator_errors", [])}
     return {

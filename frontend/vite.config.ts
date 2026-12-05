@@ -2,6 +2,7 @@ import path from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
+import { deployedHeaders } from "./securityHeaders.ts"
 
 // The UI talks to the backend through /api (prefix stripped) and /ws (websocket), both on port 8000.
 // API_TARGET / WS_TARGET only exist so tests can point at another port; the defaults are the normal setup.
@@ -17,4 +18,7 @@ export default defineConfig({
       "/ws": { target: WS_TARGET, ws: true },
     },
   },
+  // The built app is served with the deployed security headers (CSP included), so the smoke test checks them.
+  // Only the preview server: the dev server injects inline scripts for hot reload, which the CSP would block.
+  preview: { headers: deployedHeaders() },
 })

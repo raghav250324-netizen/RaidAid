@@ -1,14 +1,14 @@
 """Mid-raid re-planner. Code works out what is left, the Strategist suggests, code validates, the Critic checks."""
 
 import json
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
 from app import llm
 from app.agents.strategist import load_prompt, scout_view
 from app.config import settings
-from app.council.state import Critique, UnitCount
+from app.council.state import Critique
 
 SURPRISES = {
     "hidden_teslas": "Hidden Teslas appeared",
@@ -19,17 +19,33 @@ SURPRISES = {
 }
 
 
+CUSTOM_TEXT_MAX_LENGTH = 300  # "what went wrong", typed by the player
+MAX_USED_ENTRIES = 20  # spells or heroes in one report; an army has far fewer kinds
+NAME_MAX_LENGTH = 64  # a spell or hero name; each one is checked against the plan anyway
+MAX_RAID_SECONDS = 600  # a raid lasts 3 minutes; this only rejects nonsense
+MAX_SPELLS_USED = 1000  # per spell; the plan's own count is the real limit (checked in remaining())
+
+
+class UsedSpell(BaseModel):
+    unit: str = Field(max_length=NAME_MAX_LENGTH)
+    count: int = Field(
+        ge=0, le=MAX_SPELLS_USED
+    )  # 0 reaches remaining(), which explains the problem
+
+
 class UsedSoFar(BaseModel):
-    spells: list[UnitCount] = []
-    heroes_dead: list[str] = []
-    seconds_elapsed: int | None = Field(None, ge=0)
+    spells: list[UsedSpell] = Field([], max_length=MAX_USED_ENTRIES)
+    heroes_dead: list[Annotated[str, Field(max_length=NAME_MAX_LENGTH)]] = Field(
+        [], max_length=MAX_USED_ENTRIES
+    )
+    seconds_elapsed: int | None = Field(None, ge=0, le=MAX_RAID_SECONDS)
 
 
 class ReplanRequest(BaseModel):
     surprise: Literal[
         "hidden_teslas", "tornado_trap", "clan_castle_troops", "hero_died_early", "custom"
     ]
-    custom_text: str = Field("", max_length=300)
+    custom_text: str = Field("", max_length=CUSTOM_TEXT_MAX_LENGTH)
     used_so_far: UsedSoFar = UsedSoFar()
 
 
@@ -121,7 +137,7 @@ def build_replan(run: dict, scout_map: dict, request: ReplanRequest, strategies:
         "surprise": {
             "kind": request.surprise,
             "what": SURPRISES[request.surprise],
-            "player_note": request.custom_text.strip(),
+            "player_note": llm.player_text(request.custom_text, CUSTOM_TEXT_MAX_LENGTH),
             "reported_by": "the player",
         },
         "seconds_elapsed": request.used_so_far.seconds_elapsed,

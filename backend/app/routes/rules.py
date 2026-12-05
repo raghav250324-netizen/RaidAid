@@ -1,5 +1,7 @@
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import rules
 from app.config import settings
@@ -7,12 +9,18 @@ from app.config import settings
 router = APIRouter()
 
 
+MODE_MAX_LENGTH = 16
+# A sanity bound for every number. The exact range of each rule (rules.LIMITS) is checked by rules.validate,
+# which answers with a message that names the rule and its range.
+RuleNumber = Annotated[int, Field(ge=0, le=100_000_000)]
+
+
 class RulesBody(BaseModel):
-    priority_mode: str
-    heroes_ready_hours_before_war: int
-    max_calls_per_run: int
-    max_tokens_per_run: int
-    max_calls_per_day: int
+    priority_mode: str = Field(max_length=MODE_MAX_LENGTH)
+    heroes_ready_hours_before_war: RuleNumber
+    max_calls_per_run: RuleNumber
+    max_tokens_per_run: RuleNumber
+    max_calls_per_day: RuleNumber
 
 
 def _payload(current: dict) -> dict:

@@ -6,7 +6,7 @@ import json
 import re
 
 from app import llm
-from app.agents.strategist import load_prompt, scout_view
+from app.agents.strategist import load_prompt, scout_view, village_view
 from app.config import settings
 from app.council.state import Briefing, ConflictNotes, Critique, Lesson, RunState, VillageRunState
 
@@ -15,7 +15,7 @@ def run_critic(state: RunState) -> tuple[dict, bool]:
     """Returns ({"objections": [...], "verdict": str}, replayed). Code gives each objection a unique id."""
     data = {
         "scout": scout_view(state["scout_map"]),
-        "village": state["village"],
+        "village": village_view(state["village"]),
         "plan": state["plan"],
         "validator_errors": state["validator_errors"],
         "warnings": state["warnings"],
@@ -64,7 +64,7 @@ def run_briefing(state: RunState, unresolved: list[str]) -> tuple[list[str], boo
         "scout": scout_view(state["scout_map"]),
         "plan": state["plan"],
         "unresolved": unresolved,
-        "human_note": state.get("human", {}).get("note", ""),
+        "human_note": llm.player_text(str(state.get("human", {}).get("note", ""))),
     }
     prompt = load_prompt("briefing") + "\n\nDATA:\n" + json.dumps(data, indent=1)
     briefing, replayed = llm.generate(model=settings.text_model, prompt=prompt, schema=Briefing)

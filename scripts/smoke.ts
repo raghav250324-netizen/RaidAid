@@ -39,14 +39,21 @@ const page = await (
   await browser.newContext({ viewport: { width: 1366, height: 768 } })
 ).newPage();
 const pageErrors: string[] = [];
+const cspErrors: string[] = [];
 page.on("pageerror", (e: Error) => pageErrors.push(e.message));
 page.on("console", (m: { type(): string; text(): string }) => {
   if (m.type() === "error") pageErrors.push(`console: ${m.text()}`);
+  if (/Content Security Policy/i.test(m.text())) cspErrors.push(m.text());
 });
 
-// 1. Replay mode
+// 1. Replay mode, and the UI is served with its Content-Security-Policy (vite preview sends public/_headers)
 const usage = await (await fetch(`${API}/usage`)).json();
 check(usage.replay_mode === true, "server is in Replay mode (REPLAY=1)");
+const home = await fetch(`${BASE}/`);
+check(
+  (home.headers.get("content-security-policy") ?? "").includes("script-src 'self'"),
+  "the UI is served with its Content-Security-Policy",
+);
 
 // 2. WebSocket frames reach the debate feed
 let frames = 0;
@@ -146,6 +153,10 @@ if (bench.status === "not_measured") {
   check(true, "Judge view says 'Not measured yet'");
 }
 
+check(
+  cspErrors.length === 0,
+  `no Content-Security-Policy violations${cspErrors.length ? ": " + cspErrors[0] : ""}`,
+);
 check(
   pageErrors.length === 0,
   `no uncaught page errors or console errors${pageErrors.length ? ": " + pageErrors[0] : ""}`,

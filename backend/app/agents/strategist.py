@@ -11,6 +11,7 @@ from app.council.state import Plan, RunState
 from app.security import safe_join
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
+PLAYER_NAME_MAX_LENGTH = 32  # in-game names are much shorter; anything longer is cut
 
 
 def load_prompt(name: str) -> str:
@@ -28,11 +29,19 @@ def scout_view(scout_map: dict) -> dict:
     }
 
 
+def village_view(village: dict) -> dict:
+    """The village as the agents see it. The player's in-game name is text the player chose, so it is fenced as player text."""
+    return {
+        **village,
+        "name": llm.player_text(str(village.get("name") or ""), PLAYER_NAME_MAX_LENGTH),
+    }
+
+
 def run_strategist(state: RunState) -> tuple[dict, bool]:
     """Returns (plan dict, replayed). Revises when a previous plan is in the state."""
     data = {
         "scout": scout_view(state["scout_map"]),
-        "village": state["village"],
+        "village": village_view(state["village"]),
         "strategies": state["strategies"],
         "lessons": state["lessons"],
     }

@@ -60,6 +60,23 @@ def test_the_configured_origin_and_no_origin_are_accepted(env):
             assert ws.receive_json()["type"] == "hello"
 
 
+def test_a_missing_origin_is_refused_unless_allowed(env, monkeypatch):
+    from app.config import Settings, settings
+
+    assert Settings.model_fields["ws_allow_missing_origin"].default is False
+    monkeypatch.setattr(settings, "ws_allow_missing_origin", False)
+    with pytest.raises(WebSocketDisconnect) as e, client.websocket_connect("/ws/runs/r1"):
+        pass
+    assert e.value.code == 4403
+    with client.websocket_connect(
+        "/ws/runs/r1", headers={"origin": "http://localhost:5173/"}
+    ) as ws:  # a browser still connects
+        from app import events
+
+        events.emit("r1", "System", "hello", "first", {})
+        assert ws.receive_json()["type"] == "hello"
+
+
 def test_oversized_client_messages_close_the_socket(env):
     with client.websocket_connect("/ws/runs/r1") as ws:
         ws.send_text("x" * 5000)

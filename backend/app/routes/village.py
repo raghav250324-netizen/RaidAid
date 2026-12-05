@@ -15,6 +15,9 @@ router = APIRouter()
 
 MAX_EXPORT_BYTES = 5 * 1024 * 1024
 MAX_EXPORT_ENTRIES = 20_000  # per list; a real export has a few hundred buildings
+MAX_EXPORT_TIMESTAMP = (
+    32_503_680_000  # Unix seconds for the year 3000: anything later is not a real export time
+)
 NOT_AN_EXPORT = 'That does not look like a village export. Paste the whole JSON from the in-game village export; it has a "buildings" list.'
 
 
@@ -24,7 +27,7 @@ class ExportShape(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     tag: str | None = Field(None, max_length=TAG_MAX_LENGTH)
-    timestamp: float | None = None
+    timestamp: float | None = Field(None, ge=0, le=MAX_EXPORT_TIMESTAMP)
     buildings: list[dict[str, Any]] = Field(max_length=MAX_EXPORT_ENTRIES)
     heroes: list[Any] | None = Field(None, max_length=MAX_EXPORT_ENTRIES)
     equipment: list[Any] | None = Field(None, max_length=MAX_EXPORT_ENTRIES)

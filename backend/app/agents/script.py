@@ -56,9 +56,8 @@ def _review(
 def build_attack_script(run_id: str) -> None:
     try:
         run = db.get_run(run_id)
-        assert (
-            run is not None
-        )  # narrowing for the type checker; a missing run failed here before too
+        if run is None:
+            raise llm.LLMError("This run no longer exists. Start a new battle run.")
         scout_map, village, plan = (
             db.get_scout(run["scout_id"]),
             db.latest_village_state(run["player_tag"]),
@@ -175,7 +174,10 @@ def build_attack_script(run_id: str) -> None:
             if not _blocking(errors, objections) or verdict == "needs_human":
                 break
         status = "accepted_with_issues" if _blocking(errors, previous) else "approved"
-        assert draft is not None  # at least one round always runs
+        if (
+            draft is None
+        ):  # the loop always runs at least once, so this only guards against a future edit
+            raise RuntimeError("No attack script draft was written.")
         script = derive_script(draft, plan, village, scout_map)
         db.update_run(
             run_id,
