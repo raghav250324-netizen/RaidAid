@@ -5,9 +5,10 @@ The rows below are the four judging metrics and the sub-items given in the task 
 **What "verified" means here.** There are no CoC API credentials, Gemini key, real screenshots or village exports on this machine
 (`backend/.env` is blank), so **nothing has been run against real data**. Every row has two proofs, and the last column says which kind is missing:
 
-1. **Tests:** `cd backend; uv run pytest -q` (244 passed, 1 skipped, 94% line coverage of `backend/app`; the model is stubbed, the validators, scheduler, budgets and rules are the real code).
+1. **Tests:** `cd backend; uv run pytest -q` (315 passed, 12 skipped Postgres-only tests, 95% line coverage of `backend/app`; the model is stubbed, the validators, scheduler, budgets and rules are the real code).
+   Prompt-injection text ("ignore previous instructions...") is fed through every path where player or screenshot text meets a model, and the validators, budgets and rules still hold (`tests/test_security_injection.py`).
 2. **Fixture in a real browser:** `scripts/seed_qa.py` builds a synthetic base and a village (clearly named "QA fixture", never real data) through the real code,
-   and `scripts/flows.ts` drives Chromium through each flow (31 checks, all passing), `scripts/snap.ts` saves screenshots at 1366x768 and 1920x1080.
+   and `scripts/flows.ts` drives Chromium through each flow, `scripts/smoke.ts` checks every route with axe at 1366x768 and 390x844 (51 checks, all passing), `scripts/snap.ts` saves screenshots at 1366x768 and 1920x1080.
 
 "Real data: not run" means the path was proven with the stub and the fixture, and still needs one run with a real key, a real screenshot or a real export.
 
@@ -17,11 +18,11 @@ Status: **done** / **partial** / **missing**.
 
 | # | Requirement | Status | How verified | Real data | Where to see it |
 |---|---|---|---|---|---|
-| B1 | Reads real enemy layouts from a screenshot | partial | Scout pipeline, validators and side counts tested with a stubbed model; upload, paste, drop and the friendly "no model key" error checked in the browser | not run (needs a Gemini key and a real screenshot) | Scout |
+| B1 | Reads real enemy layouts from a screenshot | partial | Scout pipeline, validators and side counts tested with a stubbed model; upload, paste, drop and the friendly "no model key" error checked in the browser. The review boxes sit on the image's own frame, so they stay on the buildings at any image shape (test, and a Chromium layout check) | not run (needs a Gemini key and a real screenshot) | Scout |
 | B2 | Maps key threats: Scattershots, Infernos, Air Defenses, Clan Castle range | done | Key threats card lists them with box ids (test + browser). The Clan Castle is a scout label (building only). Its range ring says "range unknown" because the bundled game data has no Clan Castle range | not run | Scout sidebar, Blueprint |
 | B3 | Viable plan: army, funnel entry, spell timings | done | Council tests (validate, Critic loop, human escalation); timed Attack Script with waves, spells, heroes, siege, Clan Castle | not run | War Room, Attack Blueprint |
 | B4 | Critic checks trap zones and pathing before the plan is shown | done | Trap zones and per-route path findings are computed in code and given to the Critic (test asserts they are in its prompt). The script is stored only after the loop ends | not run | War Room feed, Blueprint "How the council decided" |
-| B5 | Annotated blueprint | done | Browser: entry arrows, funnel zone, spell circles at true radius, hero paths, hatched trap zones, PNG export downloads | not run | Attack Blueprint; War Room Battle tab |
+| B5 | Annotated blueprint | done | Browser: entry arrows, funnel zone, spell circles at true radius, hero paths, hatched trap zones, a legend for each layer's colour and line style, PNG export downloads. The script reads like a call ("Deploy 4 Giants on the bottom-left edge"); exact points are in the Judge view (test) | not run | Attack Blueprint; War Room Battle tab |
 | B6 | Live raid callouts | done | Raid Call reads each step aloud and shows it large as the replay reaches it (browser check on the banner). Start it when you deploy; it is timed, not synced to the game | n/a | Blueprint: Play, Voice |
 | B7 | Accepts a screenshot or a live stream | done | Screenshot upload, paste, drop; Live scout via screen share with "Scan this frame" and optional auto-scan that stops at the budget cap (browser check with a fake capture source) | not run (a real emulator window, a real scan) | Scout |
 
